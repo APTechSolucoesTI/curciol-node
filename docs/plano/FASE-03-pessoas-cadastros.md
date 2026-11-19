@@ -1,0 +1,68 @@
+# Fase 03 — Pessoas e cadastros gerais
+
+> Leia `docs/PROMPT-MESTRE.md` (receita do §6). Branch: `fase-03-pessoas`.
+> **Fonte principal:** `docs/engenharia-reversa/01-pessoas-cadastros.md` (RN-PES-001 a RN-PES-092).
+> **Mudanças:** `MUDANCAS` §3 e §4/01, e as decisões 01-2, 01-4, 01-5 e 01-6.
+
+## Tarefa 03.1 — Schema
+**Tabelas:**
+- Globais: `estado`, `cidade`, `cep_cache`, `nacionalidade`, `sexo`, `estado_civil`.
+- Por escritório: `pessoa`, `pessoa_contato`, `pessoa_endereco`, `pessoa_grupo`, `pessoa_especialidade`, `pessoa_representantes_legais`, `grupo` (o grupo da pessoa; não confundir com o grupo de acesso: nomeie a tabela **`pessoa_papel_tipo`**), `tipo_pessoa`, `especialidade`, `tipo_profissional` (com a coluna nova `exige_registro boolean`), `situacao_profissional`, `classificacoes`, `classificacoes_cliente`, `classificacoes_contraparte`, `classificacoes_contraparte_dados`, `contraparte`, `parceiro`, `escritorio_parceiro`, `conta_profissional`.
+
+**Regras de modelagem:**
+- `pessoa.excluido_em`.
+- CPF/CNPJ só com dígitos e `unique (escritorio_id, cpf_cnpj) where excluido_em is null`.
+- Os índices únicos do contato principal (RN-PES-027): no máximo 1 principal por pessoa e cada telefone principal em uma pessoa só.
+- `idapchat` em `pessoa` e em `pessoa_contato`.
+- A senha do portal **não** fica em `pessoa`: vai para a tabela `portal_acesso`, da fase 13.
+
+- [ ] Esquema e fixtures (`criarPessoa`, `criarCliente`, `criarProfissional`) → commit.
+
+## Tarefa 03.2 — Services de pessoa
+Arquivos em `packages/core/src/pessoas/`: `pessoa.service.ts`, `contato.service.ts`, `documento.rules.ts`, `telefone.rules.ts`.
+
+Implementar todas as RN-PES da seção 4 do relatório, com estes destaques:
+- telefone válido segundo a regra do APChat (RN-PES-021);
+- sincronização do contato principal nos dois sentidos (RN-PES-027);
+- duplicidade de CPF/CNPJ, RG e registro, com a resposta "editar o existente / adicionar ao grupo" (RN-PES-007 a 009): o service devolve `{ conflito: 'cpf' | 'rg' | 'registro', pessoaId }`;
+- grupos implícitos (RN-PES-010);
+- exclusão (RN-PES-070, trocada por inativação, `MUDANCAS` §3.2).
+
+**Mudanças aplicadas:**
+- RG duplicado só avisa: `{ aviso: 'rg_duplicado' }`, sem bloquear.
+- O registro profissional é obrigatório quando `tipo_profissional.exige_registro`.
+- Nome obrigatório em todos os papéis.
+- Parte contrária e representante **não** recebem acesso ao portal.
+
+**Testes:** um por RN, com o prefixo `01/RN-PES-NNN`. Os casos de borda da seção 9 viram testes.
+
+- [ ] Commit por grupo de regras: documento, contatos, grupos, exclusão.
+
+## Tarefa 03.3 — Integrações de cadastro
+- `packages/integrations/brasilapi/`: `consultarCep(cep)` e `consultarCnpj(cnpj)`, com fake.
+- O CEP usa `cep_cache` antes da API (relatório 01, CEPCacheService).
+
+**Testes:** cache acertado não chama a API; uma API fora do ar devolve `null` e não quebra o formulário.
+
+- [ ] Commit.
+
+## Tarefa 03.4 — API e telas de pessoas
+**Telas** (relatório §3.1–3.10): os 6 formulários de pessoa (Cliente, Profissional, Fornecedor, Parceiro, Parte contrária, Representante legal) com as abas Dados cadastrais, Endereços e Contatos e as abas específicas de cada papel, mais as 6 listas com os filtros e as colunas do relatório.
+
+- Monte **um** componente de formulário de pessoa com as variações por papel (`papel` como prop), sem 6 cópias.
+- Programas: `pessoas.clientes`, `pessoas.parceiros`, `pessoas.representantes`, `pessoas.contraparte`, `pessoas.profissionais`, `pessoas.fornecedores`.
+
+**Testes:** autorização (401/403/404) em todas as rotas; E2E "cadastrar cliente com contato principal e endereço por CEP".
+
+- [ ] Commit.
+
+## Tarefa 03.5 — Configurações do módulo
+**Telas** (relatório §3.11): Especialidades, Tipos de profissional (com "Exige registro"), Classificação de clientes, Classificação de parte contrária, Parceiros (convênios **não**: `MUDANCAS` 6.3), Cidades, Estados e CEPs.
+
+Todas usam uma lista e um formulário padrão (`ConfigurableTable` + `Sheet`).
+
+- [ ] Commit.
+
+## Revisão da fase
+- [ ] A tabela RN-PES → teste está completa no fim deste arquivo; RN sem teste entra em `PENDENCIAS.md`.
+- [ ] Merge.

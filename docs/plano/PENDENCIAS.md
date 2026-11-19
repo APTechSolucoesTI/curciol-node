@@ -1,0 +1,19 @@
+# Pendências da implementação
+
+## BLOQUEIO PRE.2 — Docker Desktop (2026-11-19)
+
+BLOQUEIO PRE.2 | Instalar e abrir o Docker Desktop | A CLI docker está indisponível e o Docker Desktop não foi localizado no Windows. A instalação altera arquivos fora do workspace e deve ser feita pelo usuário.
+
+1. Em um PowerShell como administrador, execute:
+   winget install --id Docker.DockerDesktop -e --accept-source-agreements --accept-package-agreements
+2. Se o instalador solicitar WSL 2, execute wsl --install como administrador e reinicie o Windows. Reinicie também se o instalador do Docker solicitar.
+3. Abra o Docker Desktop, aceite os termos e aguarde o engine iniciar.
+4. Em Settings > General, marque Start Docker Desktop when you sign in.
+5. Abra um PowerShell novo e confira docker version. A saída deve mostrar Client e Server.
+6. Apague .codex-parar na raiz do Curciol Node e mande o Codex continuar.
+
+**Resolvido em 2026-11-19.** O usuário ativou a Plataforma de Máquina Virtual do Windows. O Docker Desktop respondeu nos testes da PRE.2 e executou o contêiner `hello-world`.
+
+| ID | Fase/tarefa | Dúvida | Opção adotada |
+|---|---|---|---|
+| PEND-001 | PRE.3 | Identidade do git ausente | Identidade local Curciol Dev <dev@curciol.local>. O usuário pode trocá-la via git config --local. |

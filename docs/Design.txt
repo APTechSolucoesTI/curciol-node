@@ -1,0 +1,774 @@
+# PROMPT MESTRE — DESIGN SYSTEM E ARQUITETURA PADRÃO APTECH
+
+## 1. Objetivo
+
+Você deverá desenvolver ou adaptar este sistema seguindo o **Design System padrão APTech**, garantindo uma interface moderna, profissional, organizada, consistente e de alta qualidade.
+
+Este design system será utilizado como identidade visual e padrão de experiência em diferentes aplicações empresariais.
+
+O objetivo é construir sistemas que transmitam a sensação de um produto SaaS profissional, com excelente usabilidade, organização de informações, densidade operacional e atenção aos detalhes.
+
+**Não quero interfaces genéricas, excesso de efeitos visuais, cards gigantes, espaçamentos exagerados ou componentes visualmente inconsistentes.**
+
+Quero um padrão visual único e reutilizável, com a mesma identidade entre os diferentes sistemas, respeitando as particularidades funcionais de cada produto.
+
+Antes de implementar qualquer coisa, analise a estrutura atual do repositório. Se o projeto já existir, preserve sua arquitetura, seus dados, suas integrações e suas funcionalidades.
+
+---
+
+## 2. Stack tecnológica oficial
+
+O padrão tecnológico dos sistemas é:
+
+| Camada | Tecnologia |
+|---|---|
+| Frontend | Next.js (App Router) |
+| Linguagem | TypeScript com strict mode |
+| Interface | React |
+| Estilização | Tailwind CSS |
+| Componentes | shadcn/ui — estilo New York |
+| Primitivas acessíveis | Radix UI |
+| Ícones | Lucide React |
+| Formulários | React Hook Form + Zod |
+| Validação | Zod |
+| Variantes de componentes | Class Variance Authority |
+| Notificações | Sonner |
+| Datas | date-fns, locale pt-BR |
+| Banco de dados | PostgreSQL |
+| Backend | Node.js / API existente do projeto |
+| Containers | Docker |
+| Orquestração/deploy | Dokploy |
+| Estrutura | Monorepo |
+
+Utilize versões estáveis e compatíveis com o projeto.
+
+TanStack Query pode ser utilizado para cache, sincronização e gerenciamento de estados remotos quando necessário.
+
+**Não introduza frameworks, ORMs, filas, serviços ou dependências adicionais sem necessidade real.**
+
+Se o sistema já utilizar NestJS, Prisma, Drizzle, Redis ou outra tecnologia complementar, mantenha o padrão existente.
+
+### 2.1 Organização do monorepo
+
+Uma estrutura de referência é:
+
+```text
+/
+├── apps/
+│   ├── web/                  # Next.js
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   ├── components/
+│   │   │   │   ├── ui/
+│   │   │   │   ├── layout/
+│   │   │   │   └── shared/
+│   │   │   ├── hooks/
+│   │   │   ├── lib/
+│   │   │   ├── features/
+│   │   │   └── styles/
+│   │   └── components.json
+│   └── api/                  # Backend, se separado
+├── packages/
+│   ├── ui/                   # Design System compartilhado
+│   ├── config/               # Configurações comuns
+│   └── shared/               # Tipos e contratos comuns
+├── docker/
+├── Dockerfile
+├── docker-compose.yml
+└── package.json
+```
+
+Esta estrutura é uma referência, não uma obrigação de reorganizar projetos existentes.
+
+Regras:
+
+- Priorizar a arquitetura já utilizada pelo sistema.
+- Separar claramente componentes visuais e regras de negócio.
+- Manter componentes reutilizáveis independentes de telas específicas.
+- Evitar duplicação de componentes e estilos.
+- Centralizar tokens visuais e configurações globais.
+- Reutilizar código compartilhado entre aplicativos quando fizer sentido.
+- Não criar abstrações desnecessárias para funcionalidades simples.
+- Não instalar novamente o shadcn/ui caso já esteja configurado.
+
+---
+
+# 3. Identidade visual oficial
+
+A identidade utiliza três pilares:
+
+**Deep Navy:** confiança, estabilidade e tecnologia.
+
+**Teal/Cyan:** modernidade, interatividade e ações principais.
+
+**Superfícies neutras:** organização, legibilidade e eficiência operacional.
+
+O resultado precisa ser elegante, técnico e contemporâneo.
+
+### Diretrizes
+
+- Interfaces predominantemente neutras.
+- Cor primária utilizada estrategicamente.
+- Bordas discretas.
+- Sombras leves.
+- Hierarquia construída com tipografia e espaçamento.
+- Cantos levemente arredondados.
+- Ícones consistentes.
+- Gradientes apenas em situações especiais.
+
+O gradiente institucional é:
+
+```css
+linear-gradient(
+  135deg,
+  #0D2B5E 0%,
+  #1A6B8A 55%,
+  #00C2CB 100%
+);
+```
+
+Utilize-o apenas em identidade, onboarding, autenticação, materiais institucionais ou destaques especiais.
+
+**Não utilizar gradientes em tabelas, formulários comuns, alertas ou grandes superfícies operacionais.**
+
+---
+
+# 4. Paleta oficial de cores
+
+Todas as cores deverão ser implementadas por meio de tokens semânticos.
+
+Componentes devem utilizar classes como `bg-primary`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` e `ring-ring`.
+
+Evite inserir hexadecimais diretamente nos componentes.
+
+## 4.1 Cores da marca
+
+| Token | Light | Dark |
+|---|---|---|
+| brand-dark | #0D2B5E | #0D2B5E |
+| brand-medium | #1A6B8A | #168DB8 |
+| brand-accent | #00C2CB | #47C4DD |
+| primary | #1686A7 | #47C4DD |
+| primary-foreground | #FFFFFF | #041115 |
+| ring | #45BDD6 | #47C4DD |
+
+## 4.2 Cores secundárias
+
+| Token | Light | Dark |
+|---|---|---|
+| secondary | #E9F6F9 | #17191D |
+| secondary-foreground | #155E75 | #F4F6F8 |
+| accent | #DDF4F8 | #47C4DD |
+| accent-foreground | #155E75 | #041115 |
+
+## 4.3 Superfícies e cores neutras
+
+| Token | Light | Dark |
+|---|---|---|
+| background | #F7F8FA | #060608 |
+| foreground | #111827 | #F4F6F8 |
+| card | #FFFFFF | #0D0E11 |
+| card-foreground | #111827 | #F4F6F8 |
+| popover | #FFFFFF | #121317 |
+| popover-foreground | #111827 | #F4F6F8 |
+| muted | #F1F3F5 | #191B20 |
+| muted-foreground | #667085 | #9CA3AF |
+| border | #E4E7EC | #27292F |
+| input | #DDE1E7 | #30323A |
+| sidebar | #FFFFFF | #18191D |
+| sidebar-foreground | #344054 | #F1F3F5 |
+
+## 4.4 Cores semânticas
+
+| Estado | Base | Fundo Light | Texto Light | Fundo Dark | Texto Dark |
+|---|---|---|---|---|---|
+| Sucesso | #22C55E | #DCFCE7 | #166534 | #14532D | #86EFAC |
+| Atenção | #EAB308 | #FEF9C3 | #854D0E | #422006 | #FDE047 |
+| Erro | #E7000B | #FEE2E2 | #991B1B | #450A0A | #FF6467 |
+| Informação | #3B82F6 | #DBEAFE | #1E40AF | #172554 | #93C5FD |
+
+As cores precisam comunicar significado.
+
+- Verde: concluído, ativo, sucesso.
+- Amarelo: atenção, pendência.
+- Vermelho: erro, perigo, exclusão.
+- Azul: informação, atualização.
+- Cinza: inativo, neutro.
+
+Nunca representar um estado exclusivamente pela cor.
+
+---
+
+# 5. Tipografia
+
+Utilize apenas duas famílias principais:
+
+**Inter:** toda a interface, títulos, formulários, botões e textos.
+
+**JetBrains Mono:** IDs, códigos, protocolos, referências e dados técnicos.
+
+No Next.js, utilizar preferencialmente `next/font/google`, preservando fallbacks adequados.
+
+### Escala oficial
+
+| Elemento | Tamanho | Line-height | Peso |
+|---|---|---|---|
+| Display | 36 px | 44 px | 700 |
+| H1 | 30 px | 36 px | 700 |
+| H2 | 24 px | 32 px | 600 |
+| H3 | 20 px | 28 px | 600 |
+| Subtitle | 16 px | 24 px | 500 |
+| Body | 14 px | 20 px | 400 |
+| Body Strong | 14 px | 20 px | 600 |
+| Small | 12 px | 16 px | 400 |
+| Small Strong | 12 px | 16 px | 600 |
+| Support | 11 px | 16 px | 400 |
+| Micro | 10 px | 14 px | 500 |
+| Mono | 12 px | 16 px | 500 |
+
+Regras:
+
+- Cada página deve possuir apenas um H1.
+- Títulos usam `letter-spacing: -0.02em`.
+- O texto padrão é de 14 px.
+- 12 px é adequado para tabelas e informações compactas.
+- Textos de 10–11 px ficam restritos a metadados secundários.
+- Não utilizar negrito excessivamente.
+- Dados monetários e numéricos devem possuir alinhamento consistente.
+- Textos truncados precisam permitir acesso ao conteúdo completo.
+
+---
+
+# 6. Espaçamento, bordas e elevação
+
+A interface utiliza uma grade base de **4 px**.
+
+### Espaçamentos
+
+| Token | Valor |
+|---|---|
+| space-1 | 4 px |
+| space-2 | 8 px |
+| space-3 | 12 px |
+| space-4 | 16 px |
+| space-6 | 24 px |
+| space-8 | 32 px |
+
+### Arredondamentos
+
+| Token | Valor |
+|---|---|
+| radius-sm | 4 px |
+| radius-md | 8 px |
+| radius-lg | 12 px |
+| radius-xl | 16 px |
+
+### Sombra padrão
+
+```css
+box-shadow:
+  0 1px 2px rgba(16, 24, 40, 0.04),
+  0 1px 3px rgba(16, 24, 40, 0.06);
+```
+
+Evitar sombras exageradas, bordas muito fortes, interfaces excessivamente arredondadas e grandes espaços vazios sem propósito.
+
+A elevação deve seguir a hierarquia: conteúdo, card, popover e modal.
+
+---
+
+# 7. Layout geral da aplicação
+
+As páginas precisam seguir uma composição visual consistente.
+
+Quando o produto utilizar navegação lateral, criar um layout com:
+
+- Sidebar organizada por seções funcionais.
+- Identificação visual clara do item selecionado.
+- Suporte a navegação recolhida, quando necessário.
+- Cabeçalho contextual.
+- Área de conteúdo principal.
+- Navegação por breadcrumbs em telas profundas.
+- Menu de usuário e configurações.
+- Alternância de tema claro/escuro, quando disponibilizada.
+
+### Cabeçalho padrão de página
+
+Uma página administrativa deve apresentar:
+
+1. Título claro e objetivo.
+2. Descrição curta, quando necessária.
+3. Ação principal destacada à direita.
+4. Filtros e ferramentas abaixo do cabeçalho.
+5. Conteúdo organizado em tabelas, cards ou painéis.
+
+Evitar títulos centralizados sem necessidade, cabeçalhos gigantes e excesso de elementos decorativos.
+
+### Cards
+
+Cards devem possuir:
+
+- Fundo `bg-card`.
+- Borda `border-border`.
+- Raio de 12 px.
+- Padding padrão de 16 px.
+- Sombras leves, quando aplicáveis.
+- Hierarquia tipográfica clara.
+
+Cards de métricas devem destacar o valor, não a decoração.
+
+Não colocar todos os campos e elementos da página dentro de cards separados sem necessidade.
+
+---
+
+# 8. Tabelas e listagens — padrão obrigatório
+
+As tabelas são um dos componentes mais importantes do sistema.
+
+Quero tabelas compactas, profissionais, configuráveis e adequadas para sistemas com grande volume de informações.
+
+### Anatomia da listagem
+
+1. Cabeçalho da página.
+2. Barra de busca e filtros.
+3. Ações de visualização e configuração.
+4. Resumo da quantidade de registros.
+5. Tabela principal.
+6. Paginação.
+7. Estados de carregamento, erro e vazio.
+
+### Padrão visual
+
+| Elemento | Especificação |
+|---|---|
+| Cabeçalho | 11 px, peso 600 |
+| Altura do cabeçalho | 32 px |
+| Texto das células | 12 px |
+| Padding vertical | 6 px |
+| Padding horizontal | 8 px |
+| Borda da linha | 1 px inferior |
+| Hover | `muted/50` |
+| Linha selecionada | `muted` |
+| Raio do contêiner | 8 px |
+| Ícones | 16 px |
+
+Regras:
+
+- Cabeçalho sticky quando houver rolagem vertical.
+- Alinhar textos à esquerda.
+- Alinhar números, valores e percentuais à direita.
+- Evitar quebra de linha em status, datas e ações.
+- Utilizar rolagem horizontal controlada quando necessário.
+- Não aplicar cores fortes em linhas inteiras sem significado.
+- Priorizar bordas discretas e hover em vez de zebra striping.
+- A coluna de identificação deve ser fácil de localizar.
+
+### Busca e filtros
+
+Implementar, quando aplicável:
+
+- Busca textual.
+- Filtros por status.
+- Filtros por período.
+- Filtros por categoria.
+- Ordenação por colunas.
+- Limpeza de filtros.
+- Indicadores de filtros ativos.
+
+Para buscas remotas, utilizar debounce de 300–500 ms.
+
+Filtros complexos devem ficar dentro de popovers ou painéis avançados.
+
+### Paginação
+
+Padrão:
+
+- 10 registros inicialmente.
+- Opções de 10, 20, 30, 50 e 100.
+- Exibir total de registros.
+- Exibir página atual.
+- Botões anterior e próximo.
+- Preservar filtros coerentemente.
+- Retornar à primeira página quando necessário.
+
+Os tamanhos podem ser adaptados aos requisitos específicos do produto.
+
+Para grandes volumes, busca, ordenação e paginação devem ocorrer no servidor, utilizando PostgreSQL.
+
+Não carregar milhares de registros para paginar artificialmente no navegador.
+
+### Personalização de colunas
+
+Quando aplicável, criar um componente reutilizável de tabela configurável com:
+
+- Mostrar/ocultar colunas.
+- Reordenar colunas.
+- Configurar quantidade de registros.
+- Restaurar padrão.
+- Persistir preferências por usuário e por tabela.
+
+Cada tabela deve possuir um identificador `listKey` próprio.
+
+Manter sempre uma coluna identificadora visível.
+
+---
+
+# 9. Componentes de interface
+
+Utilizar shadcn/ui como base, complementando apenas quando necessário.
+
+## 9.1 Botões
+
+Variantes principais:
+
+- Primary: ação principal da tela.
+- Secondary: ação secundária.
+- Outline: ações de apoio.
+- Ghost: ações discretas e de tabela.
+- Destructive: exclusão ou ação perigosa.
+
+No desktop, controles compactos podem utilizar 28–32 px quando adequado.
+
+No mobile, privilegiar áreas de toque próximas de 44 px.
+
+Não criar múltiplas versões visualmente diferentes do mesmo botão.
+
+Botões com ícone isolado precisam de `aria-label` e tooltip quando necessário.
+
+Ações assíncronas devem mostrar loading e impedir envio duplicado.
+
+## 9.2 Badges
+
+Padrão:
+
+- Cantos de 4 px.
+- Texto de 10–12 px.
+- Peso 500–600.
+- Padding horizontal de 6–10 px.
+- Bordas e fundos semânticos.
+
+Status de negócio precisam possuir texto compreensível, não somente um código interno.
+
+Evite badges gigantes ou com destaque excessivo.
+
+## 9.3 Formulários
+
+Utilizar React Hook Form, Zod e componentes shadcn/ui.
+
+Regras:
+
+- Labels visíveis.
+- Campos com alinhamento consistente.
+- Agrupamento lógico.
+- Campos obrigatórios claramente identificados.
+- Mensagens de erro junto ao campo.
+- Validação tanto no cliente quanto no servidor.
+- Inputs e selects com dimensões padronizadas.
+- Formulários longos organizados em seções ou abas quando necessário.
+- Evitar modais excessivamente grandes para formulários muito complexos.
+
+Não utilizar placeholder como substituto de label.
+
+## 9.4 Modais e drawers
+
+Utilizar Dialog, AlertDialog, Sheet e demais primitivas apropriadas.
+
+- Modal para confirmações e ações curtas.
+- Drawer para detalhes ou edições contextuais.
+- Página própria para fluxos complexos.
+- Dialog destrutivo com confirmação explícita.
+- Preservar foco e navegação por teclado.
+- Utilizar rolagem interna quando necessário.
+
+## 9.5 Menus e ações por registro
+
+Ícones recomendados:
+
+- Visualizar: Eye.
+- Editar: Pencil.
+- Excluir: Trash2.
+- Mais opções: Ellipsis.
+- Configurações: Settings2.
+- Buscar: Search.
+- Filtrar: Filter.
+- Adicionar: Plus.
+- Atualizar: RefreshCw.
+- Calendário: Calendar.
+
+Utilizar Lucide React exclusivamente para os ícones comuns de interface.
+
+Até três ações frequentes podem ficar visíveis em uma linha de tabela.
+
+Ações secundárias devem ser agrupadas em menus contextuais.
+
+Ações destrutivas ficam separadas e por último.
+
+---
+
+# 10. Estados operacionais obrigatórios
+
+Toda tela que trabalha com dados deve tratar explicitamente:
+
+### Loading inicial
+Utilizar skeleton ou indicador apropriado, preservando o contexto.
+
+### Atualização
+Manter os dados existentes sempre que possível e sinalizar a atualização discretamente.
+
+### Estado vazio
+Exibir ícone, título, descrição e ação contextual, quando disponível.
+
+### Nenhum resultado
+Informar que os filtros não retornaram registros e permitir limpá-los.
+
+### Erro
+Exibir mensagem humana e opção de tentar novamente quando aplicável.
+
+### Sem permissão
+Explicar a restrição sem revelar informações protegidas.
+
+### Operação em andamento
+Impedir ações duplicadas e comunicar progresso.
+
+Utilizar Sonner para feedback de operações.
+
+Erros persistentes não devem depender exclusivamente de toasts.
+
+---
+
+# 11. Dark Mode e Light Mode
+
+O sistema deve possuir suporte visual consistente aos dois temas.
+
+Regras:
+
+- Implementar tokens no tema global.
+- Respeitar a preferência do sistema quando apropriado.
+- Persistir a preferência do usuário quando disponível.
+- Evitar cores fixas que funcionem apenas em um tema.
+- Ajustar estados hover, focus, active, disabled e invalid.
+- Garantir contraste adequado em ambos os modos.
+
+O Dark Mode deve seguir uma estética escura, neutra e elegante.
+
+Não transformar todo o sistema em azul-marinho.
+
+A identidade Teal/Cyan deverá aparecer nas ações e destaques, não em todas as superfícies.
+
+---
+
+# 12. Responsividade e acessibilidade
+
+Breakpoints de referência:
+
+- Mobile: abaixo de 640 px.
+- Tablet: 640–1023 px.
+- Desktop: 1024 px ou superior.
+
+No desktop, priorizar produtividade e densidade de informações.
+
+No tablet, reorganizar filtros e ocultar informações secundárias quando necessário.
+
+No mobile, priorizar ações essenciais, listas resumidas, boa leitura e áreas de toque adequadas.
+
+Tabelas complexas podem virar cards no mobile ou utilizar rolagem horizontal quando necessário.
+
+### Requisitos de acessibilidade
+
+- Contraste mínimo de 4,5:1 para texto comum.
+- Contraste mínimo de 3:1 para texto grande e elementos gráficos essenciais.
+- Navegação completa por teclado.
+- Foco visível.
+- Labels e nomes acessíveis.
+- Estrutura semântica correta.
+- Estados de loading anunciados adequadamente.
+- Respeito a `prefers-reduced-motion`.
+
+Não utilizar animações como requisito para compreender informações.
+
+---
+
+# 13. Arquitetura de dados, API e PostgreSQL
+
+A camada visual não deve consultar diretamente tabelas do banco pelo navegador.
+
+Toda operação protegida deve passar por uma camada de servidor ou API com autenticação, autorização e validação apropriadas.
+
+Regras:
+
+- Validar dados recebidos com Zod nas fronteiras.
+- Utilizar consultas parametrizadas.
+- Nunca expor credenciais do PostgreSQL no frontend.
+- Nunca expor segredos em variáveis `NEXT_PUBLIC_`.
+- Utilizar transações em operações que exigem consistência.
+- Controlar permissões no backend, não somente escondendo botões.
+- Tratar adequadamente erros e respostas da API.
+- Evitar consultas desnecessárias.
+- Implementar filtros e paginação eficientes.
+- Utilizar cache quando trouxer benefício real.
+- Respeitar o isolamento por tenant quando o sistema for multi-tenant.
+
+Não criar multi-tenancy automaticamente em produtos que não precisam dele.
+
+Não alterar schemas, migrations ou dados existentes apenas para implementar o design system.
+
+---
+
+# 14. Docker, monorepo e Dokploy
+
+O projeto precisa ser compatível com implantação em Docker e gerenciamento pelo Dokploy.
+
+### Diretrizes
+
+- Utilizar Dockerfiles multi-stage quando apropriado.
+- Otimizar o build para produção.
+- No Next.js, preferir `output: "standalone"` quando compatível com a estrutura.
+- Considerar dependências internas do monorepo durante o build.
+- Utilizar variáveis de ambiente.
+- Separar configurações de desenvolvimento e produção.
+- Não incluir segredos na imagem Docker.
+- Não utilizar credenciais fixas no código.
+- Configurar healthchecks adequados.
+- Utilizar armazenamento persistente para o PostgreSQL.
+- Garantir que aplicação e banco possuam conectividade na rede Docker.
+- Utilizar domínio, HTTPS e proxy reverso conforme configuração do Dokploy.
+- Preservar volumes e dados existentes durante atualizações.
+
+O Docker Compose deve representar apenas os serviços necessários ao sistema.
+
+Não criar Redis, workers, filas ou microserviços apenas por padrão visual.
+
+Quando o sistema já estiver em produção, evitar mudanças desnecessárias de infraestrutura.
+
+Migrations precisam seguir um processo seguro, sem apagar dados ou executar alterações destrutivas automaticamente.
+
+---
+
+# 15. Padrão de qualidade visual
+
+A interface deverá transmitir a sensação de um SaaS empresarial bem desenvolvido.
+
+O resultado esperado é:
+
+- Moderno, mas sem exageros.
+- Compacto, mas legível.
+- Bonito, mas funcional.
+- Rico em informações, mas organizado.
+- Consistente, mas adaptado a cada domínio.
+- Responsivo, sem sacrificar funcionalidades essenciais.
+- Profissional e com identidade própria.
+
+### Evitar expressamente
+
+- Interfaces com aparência de template genérico.
+- Gradientes exagerados.
+- Glassmorphism desnecessário.
+- Cards gigantes e excessivamente arredondados.
+- Botões enormes em telas operacionais.
+- Ícones inconsistentes.
+- Emojis como substitutos de ícones.
+- Várias cores competindo pela atenção.
+- Espaçamentos excessivos.
+- Tabelas visualmente pobres.
+- Campos sem alinhamento.
+- Modais desorganizados.
+- Componentes duplicados com estilos diferentes.
+- Animações exageradas.
+- Telas bonitas, mas sem estados funcionais.
+
+A prioridade é uma interface que realmente facilite o trabalho diário do usuário.
+
+---
+
+# 16. Reutilização do Design System
+
+Sempre que possível, disponibilizar componentes reutilizáveis como:
+
+```text
+AppShell
+AppSidebar
+AppHeader
+PageHeader
+PageContainer
+SectionHeader
+StatCard
+DataTable
+ConfigurableTable
+TableToolbar
+TablePagination
+TableColumnSettings
+SearchInput
+FilterPopover
+StatusBadge
+PriorityIndicator
+EmptyState
+ErrorState
+LoadingState
+ConfirmDialog
+FormSection
+DetailPanel
+```
+
+Esses nomes são referências. Utilize componentes equivalentes já existentes quando forem adequados.
+
+Não recrie componentes que o shadcn/ui já disponibiliza sem necessidade.
+
+Componentes compartilhados não devem conter regras específicas de um único módulo.
+
+Quando diferentes sistemas compartilharem um pacote `packages/ui`, mantenha tokens e componentes consistentes.
+
+A identidade de cada produto pode variar em nome, logotipo e conteúdo, mas deve preservar o padrão visual aqui definido, salvo solicitação explícita em contrário.
+
+---
+
+# 17. Forma de trabalho
+
+Antes de começar qualquer implementação:
+
+1. Analise a estrutura existente do monorepo.
+2. Identifique a configuração atual do Next.js, Tailwind e shadcn/ui.
+3. Localize os componentes compartilhados.
+4. Identifique as definições atuais de tema.
+5. Preserve os recursos e as integrações existentes.
+6. Defina a menor intervenção necessária.
+7. Implemente os tokens e componentes comuns.
+8. Aplique o padrão às telas envolvidas na tarefa.
+9. Verifique Light Mode, Dark Mode e responsividade.
+10. Execute lint, typecheck, testes relevantes e build conforme disponíveis.
+
+### Critérios de conclusão
+
+Uma implementação só estará pronta quando:
+
+- Utilizar os tokens oficiais.
+- Respeitar a escala tipográfica.
+- Manter espaçamento consistente.
+- Reutilizar componentes existentes.
+- Possuir estados de carregamento e erro adequados.
+- Funcionar nos dois temas.
+- Ser responsiva.
+- Preservar todas as funcionalidades anteriores.
+- Não apresentar erros de TypeScript ou build.
+- Não introduzir riscos desnecessários ao deploy.
+
+Ao terminar, informe resumidamente os principais componentes criados ou alterados, quais páginas foram adaptadas e quais verificações foram executadas.
+
+---
+
+# 18. Instrução final
+
+**Este documento define o Design System oficial que deverá orientar todas as implementações visuais deste projeto.**
+
+Quero que as telas pareçam pertencer à mesma família de produtos, com uma identidade consistente e reconhecível.
+
+Não quero reinventar o design a cada nova página. Utilize os componentes, tokens, espaçamentos, cores e convenções definidos aqui.
+
+Ao mesmo tempo, não sacrifique a lógica de negócio ou a experiência de utilização apenas para seguir um padrão visual rigidamente.
+
+Se uma tela precisar de uma organização específica para facilitar o trabalho do usuário, adapte o layout preservando a identidade do sistema.
+
+**Priorize código limpo, componentes reutilizáveis, manutenção simples, excelente usabilidade e qualidade visual profissional.**
+
+Evite arquiteturas exageradas, abstrações desnecessárias e mudanças fora do escopo solicitado.
+
+Quando receber novas solicitações de funcionalidades, considere automaticamente este Design System como o padrão visual obrigatório, sem que seja necessário repetir todas estas instruções.

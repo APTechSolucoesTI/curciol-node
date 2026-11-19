@@ -1,0 +1,74 @@
+# Fase 05 — Agenda e agendamentos
+
+> Leia `docs/PROMPT-MESTRE.md`. Branch: `fase-05-agenda`.
+> **Fonte principal:** `02-agenda-agendamentos.md` (RN-AG-001 a RN-AG-080; prefixo `02/`).
+> **Mudanças:** `MUDANCAS` §4/02:
+> - a agenda **não** ganha opções novas de feriado; "dias úteis" continua sendo seg–sex;
+> - D-01: choque de horário;
+> - D-02/03: o estado "Aguardando validação" é removido;
+> - D-04: repetição com conflito;
+> - D-05: data no passado só na edição, com confirmação;
+> - D-06: as repetições levam os convidados;
+> - D-10: só as agendas a que o usuário tem acesso.
+
+## Tarefa 05.1 — Schema
+**Tabelas:** `agenda` (sem os campos descartados em D-09), `agenda_profissional`, `agenda_excecao`, `bloqueio`, `compromisso`, `convidado`, `convidado_compromisso`, `tipo_compromisso`, `estado_agenda`, `estado_agendamento`, `agendamento`, `agendamento_procedimento`, `agendamento_financeiro`, `procedimento` (CONSULTA e RETORNO) e `procedimento_preco`.
+
+O estado do agendamento é um enum `codigo` (os estados do relatório §5, sem "aguardando_validacao"). O ETL mapeia os ids antigos.
+
+- [ ] Commit.
+
+## Tarefa 05.2 — Horários disponíveis e conflitos
+`packages/core/src/agenda/horarios.service.ts` e `conflito.service.ts`.
+
+Implemente o algoritmo descrito no relatório (horários por agenda e profissional, duração, exceções, bloqueios, compromissos que bloqueiam, fuso SP) **exatamente na ordem** em que ele está escrito.
+
+**Testes:** cada RN de horário e de conflito; os cenários de `tests/agendamentos/*` citados no relatório, convertidos em casos.
+
+- [ ] Commit.
+
+## Tarefa 05.3 — Agendamento: criar, repetir, editar e estados
+`agendamento.service.ts`:
+- criação com a checagem de conflito dentro da transação (`FOR UPDATE` na agenda, RN de concorrência do relatório);
+- repetição: cria as datas livres e devolve `{ criados, pulados: [{data, motivo}] }` (D-04), levando os convidados (D-06);
+- edição e a máquina de estados (409 em transição inválida);
+- auditoria;
+- link de reunião.
+
+Os gatilhos de mensagem (confirmação e lembrete) só **chamam** `enfileirarConfirmacao(tx, agendamento)`, que é um stub aqui e ganha implementação na fase 10.
+
+**Testes:**
+- Cada RN de agendamento.
+- **Concorrência:** dois agendamentos simultâneos no mesmo horário de uma agenda sem choque → um recebe 409.
+- Horário passado na criação → 422.
+- Na edição, horário passado exige `confirmarPassado: true`.
+
+- [ ] Commit.
+
+## Tarefa 05.4 — Financeiro do agendamento e parceria
+`agendamento-financeiro.service.ts`: gera a conta a receber a partir do agendamento, usando o `conta.service` da fase 04. Inclui o campo de parceria (`AgendamentoParceriaCampo`, relatório 07 §3.6).
+
+**Testes:** as RN de financeiro do agendamento.
+
+- [ ] Commit.
+
+## Tarefa 05.5 — API e telas
+**Telas** (relatório §3.1–3.10):
+- a agenda visual (calendário dia, semana e mês, com filtros);
+- novo agendamento (`Sheet`) e o modal de horários disponíveis;
+- editar agendamento e detalhe do agendamento;
+- compromisso, bloqueio e exceção;
+- financeiro do agendamento;
+- a listagem;
+- as configurações de agendas, estados e tipos de compromisso;
+- a página pública do agendamento (§3.10), com confirmação e cancelamento por **POST** depois de um clique (RN-SEG-006). O token segue o formato novo (`token_uso_unico`, sem compatibilidade com os links antigos, `MUDANCAS` 6.5).
+
+**Calendário:** um componente próprio em `features/agenda/calendario/`, feito com date-fns e CSS grid. **Sem** biblioteca de calendário nova.
+
+**Testes:** autorização; E2E "buscar horário livre → agendar → confirmar pela página pública".
+
+- [ ] Commit.
+
+## Revisão da fase
+- [ ] Tabela RN-AG → teste completa.
+- [ ] Merge.

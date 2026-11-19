@@ -1,0 +1,66 @@
+# Fase 09 — Levantamentos, parcerias e repasses
+
+> Leia `docs/PROMPT-MESTRE.md`. Branch: `fase-09-levantamentos`.
+> **Fonte principal:** `07-financeiro-levantamentos-parcerias-repasses.md` (RN-LEV-001 a RN-LEV-051; prefixo `07/`). Ele traz tabelas de casos (entrada → saída) que viram testes **linha a linha**.
+> **Mudanças:** `MUDANCAS` §4/07:
+> - o rótulo da carta passa a "Honorários Levantados", com o valor AA;
+> - a sobra de centavos vai sempre para o participante **marcado** na parceria;
+> - o Financeiro vê todos os repasses e cada colaborador vê os seus;
+> - parcerias por escritório;
+> - `anterior_publicacao` e `recebido_sem_repasse` importados, com a regra mantida;
+> - o tempo da parceria conta só em dias corridos;
+> - um levantamento por pagamento;
+> - tarifa PIX e prazo continuam só como texto.
+
+## Tarefa 09.1 — Schema
+**Tabelas:** `levantamento_financeiro`, `levantamento_financeiro_repasse`, `levantamento_conta_cliente`, `parceria_levantamento` (com `escritorio_id` e períodos de vigência), `parceria_levantamento_participante` (com `recebe_residuo boolean`, exatamente um por parceria) e `repasse_colaborador`.
+
+As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relatório) ficam em `numeric(14,2)`.
+
+- [ ] Commit.
+
+## Tarefa 09.2 — Cálculo do levantamento
+`packages/core/src/levantamentos/calculo.ts`: **funções puras**, sem banco, que recebem os parâmetros e devolvem todos os valores intermediários e finais na **ordem de operações do relatório**.
+
+**Testes:** cada exemplo numérico do relatório e cada linha das tabelas de casos; propriedade "a soma das partes é igual ao total, com o resíduo no participante marcado".
+
+- [ ] Commit.
+
+## Tarefa 09.3 — Parcerias e percentuais
+`parceria.service.ts`: percentuais por período (100% por período, validado), parceria previdenciária, regra de tempo em dias corridos.
+
+**Testes:** as RN de parceria; percentuais que somam 99,99% → 422.
+
+- [ ] Commit.
+
+## Tarefa 09.4 — Gerar, desfazer e desquitar o financeiro do levantamento
+`levantamento.service.ts`: gera as contas e os repasses pela fase 04, com proteção contra duplicidade (um por pagamento, índice único), e implementa o desfazer e o desquitar.
+
+**Testes:** as RN de geração; gerar duas vezes → 409; desfazer restaura o estado anterior.
+
+- [ ] Commit.
+
+## Tarefa 09.5 — Prestação de contas
+`prestacao-contas.service.ts`: a carta ao cliente em PDF (pdfmake, A4 retrato) e em DOCX (Calibri 11), com o layout do relatório §8.1 e o rótulo novo.
+
+**Testes:** o conteúdo da carta com fixture fictícia; o valor exibido é o AA.
+
+- [ ] Commit.
+
+## Tarefa 09.6 — Repasses a colaboradores
+`repasse.service.ts`: o cálculo, a liberação de parcelas anteriores, `recebido_sem_repasse` e o relatório. Visibilidade (07-3): com `repasses:ver_todos`, vê tudo; sem essa permissão, só os repasses da própria pessoa (`usuario.pessoa_id`).
+
+**Testes:** as RN de repasse; um colaborador sem `ver_todos` não vê o de outro (404).
+
+- [ ] Commit.
+
+## Tarefa 09.7 — API e telas
+**Telas** (relatório §3.1–3.6): gerar financeiro do levantamento, financeiro do levantamento, parcerias (lista e formulário), Repasses a colaboradores (lista e relatório) e o campo de parceria no agendamento.
+
+**Testes:** autorização; E2E "levantamento → gerar financeiro → prestação de contas em PDF".
+
+- [ ] Commit.
+
+## Revisão da fase
+- [ ] Tabela RN-LEV → teste.
+- [ ] Merge.
