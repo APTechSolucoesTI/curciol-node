@@ -5,12 +5,12 @@
 | 2026-11-19 | PRE.1 | Node v24.21.0 e pnpm 9.15.9 verificados | `2fec5a3` |
 | 2026-11-19 | PRE.2 | Docker Engine 29.9.3 e hello-world verificados | `2fec5a3` |
 | 2026-11-19 | PRE.3 | Repositório local e gitignore preparados | `2fec5a3` |
-| 2026-11-19 | PRE.4 | Conferência final do ambiente | chore(ambiente): concluir preparação do Windows |
-| 2026-11-19 | 00.1 | Monorepo pnpm e lint de SQL, código dinâmico e HTML | chore: monorepo base |
-| 2026-11-19 | 00.2 | PostgreSQL 16 local e de testes com healthchecks ativos | chore: docker de desenvolvimento e teste |
-| 2026-11-19 | 00.3 | Next.js 15 standalone, Design System, temas e tabela configurável | feat(ui): design system APTech |
-| 2026-11-19 | 00.4 | Menu do Curciol, páginas provisórias e E2E de navegação e tema | feat(web): app shell e menu |
-| 2026-11-19 | 00.5 | Imagens web e worker, healthcheck autenticado no PostgreSQL local e LibreOffice | chore: imagens docker |
+| 2026-11-19 | PRE.4 | Conferência final do ambiente | `3894fe7` |
+| 2026-11-19 | 00.1 | Monorepo pnpm e lint de SQL, código dinâmico e HTML | `d336660` |
+| 2026-11-19 | 00.2 | PostgreSQL 16 local e de testes com healthchecks ativos | `38b5b9f` |
+| 2026-11-19 | 00.3 | Next.js 15 standalone, Design System, temas e tabela configurável | `47017ca` |
+| 2026-11-19 | 00.4 | Menu do Curciol, páginas provisórias e E2E de navegação e tema | `b7b64bf` |
+| 2026-11-19 | 00.5 | Imagens web e worker, checagem de conexão com o PostgreSQL local e LibreOffice | `c4aca92` |
 
 ## Autorrevisão PRE.1
 
@@ -50,3 +50,12 @@ pnpm --version
 | `git log --oneline -1` | `2fec5a3 docs: plano de implementacao do Curciol Node` |
 
 O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de módulo nem regras RN a cobrir. Os scripts da suíte passam a existir na fase 00. A PRE foi executada diretamente na main porque cria o repositório. Nenhum bloqueio aberto. A identidade git ficou local, conforme PEND-001.
+
+## Resumo da fase 00 — Fundação
+
+- Monorepo pnpm 9, TypeScript strict, lint de SQL parametrizado, HTML e código dinâmico. PostgreSQL 16 isolado em loopback para desenvolvimento e testes.
+- Next.js 15 standalone, Design System com tema em cookie, catálogo `/_design` restrito ao desenvolvimento, tabela configurável, AppShell e páginas provisórias do menu.
+- Imagens web e worker testadas como usuário sem privilégios. O healthcheck web respondeu 200 conectado ao PostgreSQL local e 503 sem configuração. Worker iniciado com LibreOffice, Carlito e DejaVu Sans.
+- Cobertura da fase: 1/1 regra citada do relatório 13, `13/RN-SEG-003`, com 8 casos de lint. Nenhuma regra da fase descartada ou sem teste. As outras 28 regras do relatório são verificadas conforme entram no plano dos módulos. Comando: `node scripts/verificar-cobertura-rn.mjs 13 docs/plano/FASE-00-fundacao.md --regras-da-fase`.
+- Verificações: lint, typecheck, 41 testes, 4 E2E, build standalone no Windows e build das duas imagens Linux. Temas e fluxos do catálogo conferidos em desktop, tablet e celular.
+- Decisões registradas: identidade git local (PEND-001), pares de contraste operacional preservando a paleta (PEND-002) e `node-linker=hoisted` para empacotar standalone no Windows sem privilégios de links simbólicos. O bloqueio PRE.2 foi encerrado.
