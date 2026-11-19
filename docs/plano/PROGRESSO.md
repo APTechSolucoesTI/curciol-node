@@ -16,7 +16,8 @@
 | 2026-11-19 | 01.3 | Contexto da API, autorização, validação, erros e CSP com nonce | `68e4dfd` |
 | 2026-11-19 | 01.4 | Auditoria transacional, AES-256-GCM e redação de logs | `26dc99d` |
 | 2026-11-19 | 01.5 | Upload por tipo real e tamanho, download autorizado por escritório e dono | `d05218c` |
-| 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | feat(core): preferências de lista e sino |
+| 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | `85d95bf` |
+| 2026-11-19 | 01.7 | Agendamento com lock no PostgreSQL, registro de execuções, notificações de falha e outbox com filtro de ambiente e retentativas. | feat(worker): agendador e outbox |
 
 ## Autorrevisão PRE.1
 

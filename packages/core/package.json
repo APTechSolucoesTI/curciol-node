@@ -11,7 +11,9 @@
     "./cripto": "./src/cripto.ts",
     "./arquivos": "./src/arquivos/arquivo.service.ts",
     "./notificacoes": "./src/notificacoes/notificacao.service.ts",
-    "./preferencias": "./src/preferencias/lista.service.ts"
+    "./preferencias": "./src/preferencias/lista.service.ts",
+    "./outbox": "./src/mensageria/outbox.ts",
+    "./ambiente": "./src/mensageria/ambiente.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

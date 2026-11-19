@@ -70,6 +70,22 @@ importers:
         version: 3.2.7(@types/node@24.19.2)(@vitest/browser@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
   apps/worker:
+    dependencies:
+      '@curciol/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@curciol/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@curciol/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      drizzle-orm:
+        specifier: ^0.45.0
+        version: 0.45.4(postgres@3.4.9)
+      node-cron:
+        specifier: ^4.0.0
+        version: 4.6.0
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -77,6 +93,9 @@ importers:
       typescript:
         specifier: ~5.8.3
         version: 5.8.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@24.19.2)(@vitest/browser@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
   packages/config:
     devDependencies:
@@ -2957,6 +2976,10 @@ packages:
         optional: true
       sass:
         optional: true
+
+  node-cron@4.6.0:
+    resolution: {integrity: sha512-Si/bzYiKRHOB8/a99T2+SDGN582ONDMSTlJr5oCkT6GtnqPjZ2s10eoQRYkW9ZHwjVxONL+W8Fb+qR0AHMQsdg==}
+    engines: {node: '>=20'}
 
   node-exports-info@1.6.2:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
@@ -6184,6 +6207,8 @@ snapshots:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
+
+  node-cron@4.6.0: {}
 
   node-exports-info@1.6.2:
     dependencies:

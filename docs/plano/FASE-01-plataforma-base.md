@@ -181,6 +181,7 @@
   - chama o adaptador do canal;
   - em falha, faz retentativa com backoff (1, 5, 15, 60 min; no máximo 5 tentativas, como os lembretes de hoje, relatório 08) e depois marca `falhou`.
 - `podeEnviar(destino, canal)`: `true` em produção. Fora de produção, `true` só se o destino estiver em `DESTINOS_TESTE`; senão o status vira `bloqueado_ambiente`.
+- Regras de envio e concorrência desta tarefa: relatório 08 (RN-AMB-001, RN-AMB-002, RN-AMB-003) e relatório 13 (RN-PERF-006).
 
 **Testes:**
 - Dois despachantes em paralelo não enviam a mesma mensagem duas vezes.
@@ -188,7 +189,7 @@
 - Na 5ª falha, o status vira `falhou`.
 - Um job com o lock ocupado é pulado.
 
-- [ ] Commit `feat(worker): agendador e outbox`.
+- [x] Commit `feat(worker): agendador e outbox`.
 
 ## Tarefa 01.8 — Escritório (cadastro básico)
 

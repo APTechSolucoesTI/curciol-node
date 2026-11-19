@@ -3,8 +3,23 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /workspace
 COPY . .
 RUN corepack enable pnpm && pnpm install --frozen-lockfile
-RUN pnpm --filter @curciol/worker typecheck \
-    && pnpm --filter @curciol/worker deploy --prod /deploy/worker
+RUN pnpm --filter @curciol/worker typecheck
+
+FROM node:24-bookworm-slim AS production
+
+WORKDIR /workspace
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY --from=build /workspace/apps/worker/package.json ./apps/worker/package.json
+COPY --from=build /workspace/packages/core/package.json ./packages/core/package.json
+COPY --from=build /workspace/packages/db/package.json ./packages/db/package.json
+COPY --from=build /workspace/packages/shared/package.json ./packages/shared/package.json
+RUN corepack enable pnpm && pnpm install --prod --frozen-lockfile
+
+# O Node resolve o TypeScript dos pacotes internos pelos links do workspace.
+COPY --from=build /workspace/apps/worker/src ./apps/worker/src
+COPY --from=build /workspace/packages/core/src ./packages/core/src
+COPY --from=build /workspace/packages/db/src ./packages/db/src
+COPY --from=build /workspace/packages/shared/src ./packages/shared/src
 
 FROM node:24-bookworm-slim AS runtime
 
@@ -12,8 +27,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-crosextra-carlito fonts-dejavu \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+WORKDIR /workspace/apps/worker
 ENV NODE_ENV=production
-COPY --from=build --chown=node:node /deploy/worker/ ./
+COPY --from=production --chown=node:node /workspace/ /workspace/
 USER node
 CMD ["node", "src/index.ts"]
