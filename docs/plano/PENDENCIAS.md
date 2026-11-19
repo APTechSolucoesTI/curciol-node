@@ -18,3 +18,5 @@ BLOQUEIO PRE.2 | Instalar e abrir o Docker Desktop | A CLI docker está indispon
 |---|---|---|---|
 | PEND-001 | PRE.3 | Identidade do git ausente | Identidade local Curciol Dev <dev@curciol.local>. O usuário pode trocá-la via git config --local. |
 | PEND-002 | 00.3 | A paleta clara oficial tem contraste abaixo de 4,5:1 em muted/muted-foreground (4,47) e primary/primary-foreground (4,20). | Preservar os tokens oficiais. Aplicar foreground sobre muted e usar primary-action com primary-foreground em botões operacionais, conforme Design.txt §4. |
+| PEND-003 | 01.1 | O arredondamento da cota pode fazer as demais parcelas excederem um total de poucos centavos. | Manter ROUND_HALF_UP no caso comum. Na borda, truncar a cota e alocar a diferença à parcela indicada, preservando o sinal de cada parcela e a soma. |
+| PEND-004 | 01.1 | O plano não define os extremos do intervalo de dias úteis. | Excluir a data inicial, incluir o fim se for útil e devolver a contagem com sinal quando o intervalo for invertido. |

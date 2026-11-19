@@ -2,5 +2,24 @@
   "name": "@curciol/shared",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "date-fns": "^4.1.0",
+    "@date-fns/tz": "^1.4.1",
+    "decimal.js": "^10.6.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.0",
+    "typescript": "~5.8.3"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./datas": "./src/datas.ts",
+    "./erros": "./src/erros.ts"
+  }
 }

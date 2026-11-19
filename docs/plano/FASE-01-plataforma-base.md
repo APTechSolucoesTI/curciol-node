@@ -40,7 +40,7 @@
 - `adicionarDiasUteis('2026-11-20',1)` (sexta) → `'2026-11-23'`.
 - `hojeSP()` com o relógio em `2026-11-20T02:30:00Z` → `'2026-11-19'`.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(shared): money, datas e erros`.
+- [x] Teste → falha → implementação → passa → commit `feat(shared): money, datas e erros`.
 
 ## Tarefa 01.2 — packages/db: cliente, convenções e tabelas da plataforma
 
