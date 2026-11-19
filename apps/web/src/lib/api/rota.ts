@@ -9,6 +9,7 @@ import type {
 import { log } from "@curciol/core/log";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { z } from "zod";
+import { CABECALHO_CSRF, COOKIE_CSRF } from "./csrf-nomes";
 import { camposInvalidos, responder } from "./respostas";
 import { resolverSessao } from "./sessao";
 
@@ -20,11 +21,12 @@ type ContextoRota<Publica> = Publica extends true ? ContextoPublico : Contexto;
 const metodosSeguros = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function tokenDoCookie(request: Request): string | undefined {
+  const prefixo = COOKIE_CSRF + "=";
   const cookies = request.headers.get("cookie")?.split(";") ?? [];
   const tokens = cookies
     .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith("curciol_csrf="));
-  if (tokens.length === 1) return tokens[0].slice("curciol_csrf=".length);
+    .filter((cookie) => cookie.startsWith(prefixo));
+  if (tokens.length === 1) return tokens[0].slice(prefixo.length);
 }
 
 function mesmoToken(token: string, esperado: string): boolean {
@@ -44,7 +46,7 @@ function exigirCsrf(request: Request, sessao: SessaoApi): void {
     : process.env.NODE_ENV !== "production"
       ? new URL(request.url).origin
       : undefined;
-  const token = request.headers.get("x-csrf-token");
+  const token = request.headers.get(CABECALHO_CSRF);
   const cookie = tokenDoCookie(request);
 
   if (

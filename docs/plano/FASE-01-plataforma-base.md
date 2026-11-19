@@ -158,7 +158,7 @@
 - Notificação marcada como lida some da contagem.
 - Um usuário não vê a notificação de outro.
 
-- [ ] Commit `feat(core): preferências de lista e sino`.
+- [x] Commit `feat(core): preferências de lista e sino`.
 
 ## Tarefa 01.7 — Worker: jobs e outbox
 

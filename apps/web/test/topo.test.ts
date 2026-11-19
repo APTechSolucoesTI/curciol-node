@@ -1,0 +1,168 @@
+import { eq } from "drizzle-orm";
+import { notificacao } from "@curciol/db/schema";
+import type { SessaoApi } from "@curciol/core/contexto";
+import { afterEach, expect, it, vi } from "vitest";
+import { criarEscritorio } from "../../../packages/db/test/fixtures";
+import { dbTeste } from "../../../packages/db/test/setup";
+import { notificar } from "@curciol/core/notificacoes";
+import { criarTopo, criarMarcacaoDeLeitura } from "../src/lib/api/topo";
+import {
+  criarLeituraDePreferencia,
+  criarGravacaoDePreferencia,
+} from "../src/lib/api/preferencias";
+
+afterEach(() => vi.unstubAllEnvs());
+
+async function sessao(idUsuario = 1, codigo = "teste"): Promise<SessaoApi> {
+  const office = await criarEscritorio(dbTeste, { codigo });
+  return {
+    db: dbTeste,
+    escritorioId: Number(office.id),
+    csrfToken: "token-teste",
+    usuario: {
+      id: idUsuario,
+      nome: "Usuário de teste",
+      isAdmin: false,
+      isSocio: false,
+    },
+    permissoes: new Set(),
+  };
+}
+
+const urlBase = "http://localhost/api/topo";
+const csrf = {
+  origin: "http://localhost",
+  "x-csrf-token": "token-teste",
+  cookie: "curciol_csrf=token-teste",
+};
+
+it("13/RN-PERF-005: usa ETag e devolve 304 enquanto o topo está igual", async () => {
+  const ativa = await sessao();
+  const executar = criarTopo(async () => ativa);
+  const resposta = await executar(new Request(urlBase));
+  const etag = resposta.headers.get("etag");
+  expect(etag).toBeTruthy();
+  expect(
+    (
+      await executar(
+        new Request(urlBase, { headers: { "if-none-match": etag! } }),
+      )
+    ).status,
+  ).toBe(304);
+});
+
+it("10/RN-NOT-004: leitura reduz contagem e só o destinatário do escritório pode marcar", async () => {
+  vi.stubEnv("APP_URL", "http://localhost");
+  const a = await sessao();
+  const b = await sessao(1, "outro");
+  await dbTeste.transaction((tx) =>
+    notificar(tx, {
+      escritorioId: a.escritorioId,
+      usuarioIds: [1, 1],
+      titulo: "Atualização",
+      mensagem: "Mensagem de teste",
+    }),
+  );
+  const topo = criarTopo(async () => a);
+  const antes = await topo(new Request(urlBase));
+  const conteudo = await antes.json();
+  expect(conteudo.notificacoes.naoLidas).toBe(1);
+  const { id } = conteudo.notificacoes.itens[0];
+  const params = { params: Promise.resolve({ id }) };
+  const marcar = () =>
+    new Request(urlBase + "/notificacoes/" + id, {
+      method: "PATCH",
+      headers: csrf,
+    });
+
+  const outroUsuario = { ...a, usuario: { ...a.usuario, id: 2 } };
+  expect(
+    (await criarTopo(async () => outroUsuario)(new Request(urlBase))).status,
+  ).toBe(200);
+  expect(
+    (
+      await (
+        await criarTopo(async () => outroUsuario)(new Request(urlBase))
+      ).json()
+    ).notificacoes.itens,
+  ).toEqual([]);
+  expect(
+    (await criarMarcacaoDeLeitura(async () => outroUsuario)(marcar(), params))
+      .status,
+  ).toBe(404);
+  expect(
+    (await criarMarcacaoDeLeitura(async () => b)(marcar(), params)).status,
+  ).toBe(404);
+  expect(
+    (await criarMarcacaoDeLeitura(async () => a)(marcar(), params)).status,
+  ).toBe(204);
+
+  const depois = await topo(
+    new Request(urlBase, {
+      headers: { "if-none-match": antes.headers.get("etag")! },
+    }),
+  );
+  expect(depois.status).toBe(200);
+  expect((await depois.json()).notificacoes.naoLidas).toBe(0);
+});
+
+it("10/RN-NOT-003: notificações futuras só aparecem depois da data", async () => {
+  const a = await sessao();
+  await dbTeste.transaction((tx) =>
+    notificar(tx, {
+      escritorioId: a.escritorioId,
+      usuarioIds: [1],
+      titulo: "Futura",
+      mensagem: "",
+    }),
+  );
+  await dbTeste
+    .update(notificacao)
+    .set({ criadoEm: new Date("2099-01-01") })
+    .where(eq(notificacao.escritorioId, BigInt(a.escritorioId)));
+  const get = await criarTopo(async () => a)(new Request(urlBase));
+  expect((await get.json()).notificacoes.naoLidas).toBe(0);
+});
+
+it("13/RN-SEG-001: preferências isoladas por usuário e listKey", async () => {
+  vi.stubEnv("APP_URL", "http://localhost");
+  const a = await sessao();
+  const outro = { ...a, usuario: { ...a.usuario, id: 2 } };
+  const params = { params: Promise.resolve({ listKey: "clientes" }) };
+  const url = "http://localhost/api/preferencias/clientes";
+  const config = {
+    order: ["nome", "cidade"],
+    visibility: { cidade: false },
+    pageSize: 50,
+  };
+  const gravar = () =>
+    new Request(url, {
+      method: "PUT",
+      headers: csrf,
+      body: JSON.stringify(config),
+    });
+
+  expect((await criarGravacaoDePreferencia()(gravar(), params)).status).toBe(
+    401,
+  );
+  expect(
+    (await criarGravacaoDePreferencia(async () => a)(gravar(), params)).status,
+  ).toBe(204);
+  const ler = criarLeituraDePreferencia(async () => a);
+  expect(await (await ler(new Request(url), params)).json()).toEqual(config);
+  expect(
+    await (
+      await ler(new Request(url), {
+        params: Promise.resolve({ listKey: "parceiros" }),
+      })
+    ).json(),
+  ).toBeNull();
+  expect(
+    await (
+      await criarLeituraDePreferencia(async () => outro)(
+        new Request(url),
+        params,
+      )
+    ).json(),
+  ).toBeNull();
+});

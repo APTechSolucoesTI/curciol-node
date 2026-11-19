@@ -9,7 +9,9 @@
     "./log": "./src/log.ts",
     "./auditoria": "./src/auditoria.ts",
     "./cripto": "./src/cripto.ts",
-    "./arquivos": "./src/arquivos/arquivo.service.ts"
+    "./arquivos": "./src/arquivos/arquivo.service.ts",
+    "./notificacoes": "./src/notificacoes/notificacao.service.ts",
+    "./preferencias": "./src/preferencias/lista.service.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

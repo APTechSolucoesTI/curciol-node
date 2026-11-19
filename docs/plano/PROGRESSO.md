@@ -15,7 +15,8 @@
 | 2026-11-19 | 01.2 | Cliente Drizzle, oito tabelas e migração inicial do PostgreSQL | `3bbddae` |
 | 2026-11-19 | 01.3 | Contexto da API, autorização, validação, erros e CSP com nonce | `68e4dfd` |
 | 2026-11-19 | 01.4 | Auditoria transacional, AES-256-GCM e redação de logs | `26dc99d` |
-| 2026-11-19 | 01.5 | Upload por tipo real e tamanho, download autorizado por escritório e dono | feat(core): arquivos seguros |
+| 2026-11-19 | 01.5 | Upload por tipo real e tamanho, download autorizado por escritório e dono | `d05218c` |
+| 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | feat(core): preferências de lista e sino |
 
 ## Autorrevisão PRE.1
 

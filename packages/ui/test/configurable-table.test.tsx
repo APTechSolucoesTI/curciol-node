@@ -1,3 +1,4 @@
+import { PreferenciasTabelaProvider } from "../src/components/data-table/preferencias-tabela";
 import { page } from "@vitest/browser/context";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -79,4 +80,45 @@ it("altera a quantidade para 50 e retorna à primeira página", async () => {
   await page.getByLabelText("Registros por página").selectOptions("50");
   await page.getByRole("button", { name: "Aplicar" }).click();
   expect(onChange).toHaveBeenCalledWith({ page: 1, pageSize: 50 });
+});
+
+it("carrega preferências e salva apenas ao aplicar", async () => {
+  const ler = vi.fn(async () => ({
+    order: ["nome", "cidade"],
+    visibility: { cidade: false },
+    pageSize: 10,
+  }));
+  const salvar = vi.fn(async () => undefined);
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  await act(async () => {
+    root.render(
+      <PreferenciasTabelaProvider value={{ ler, salvar }}>
+        <ConfigurableTable
+          listKey="clientes"
+          columns={columns}
+          data={{
+            itens: [{ nome: "Ana", cidade: "Campinas" }],
+            total: 1,
+            page: 1,
+            pageSize: 10,
+          }}
+          onChange={onChange}
+        />
+      </PreferenciasTabelaProvider>,
+    );
+  });
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+  expect(ler).toHaveBeenCalledWith("clientes", expect.any(AbortSignal));
+  await expect
+    .element(page.getByRole("columnheader", { name: "Cidade" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Colunas" }).click();
+  await page.getByRole("checkbox", { name: "Cidade" }).click();
+  expect(salvar).not.toHaveBeenCalled();
+  await page.getByRole("button", { name: "Aplicar" }).click();
+  await expect.poll(() => salvar.mock.calls.length).toBe(1);
+  expect(salvar).toHaveBeenCalledWith(
+    "clientes",
+    expect.objectContaining({ visibility: { nome: true, cidade: true } }),
+  );
 });

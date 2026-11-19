@@ -1,0 +1,36 @@
+import { createHash } from "node:crypto";
+import type { ResolverSessao } from "@curciol/core/contexto";
+import {
+  consultarTopo,
+  marcarNotificacaoLida,
+} from "@curciol/core/notificacoes";
+import { rota } from "./rota";
+
+export function criarTopo(resolverSessao?: ResolverSessao) {
+  return rota({ resolverSessao }, async (ctx, _, request) => {
+    const topo = await consultarTopo(ctx);
+    const etag =
+      '"' +
+      createHash("sha256")
+        .update(JSON.stringify([ctx.escritorioId, ctx.usuario.id, topo]))
+        .digest("base64url") +
+      '"';
+    const tags = (request.headers.get("if-none-match") ?? "")
+      .split(",")
+      .map((tag) => tag.trim().replace(/^W\//, ""));
+    const headers = { ETag: etag };
+    if (tags.includes(etag) || tags.includes("*"))
+      return new Response(null, { status: 304, headers });
+    return Response.json(topo, { headers });
+  });
+}
+
+export function criarMarcacaoDeLeitura(resolverSessao?: ResolverSessao) {
+  return rota<undefined, { id: string }>(
+    { resolverSessao },
+    async (ctx, _, __, recursos) => {
+      const { id } = (await recursos?.params) ?? { id: "" };
+      await marcarNotificacaoLida(ctx, id);
+    },
+  );
+}

@@ -10,7 +10,8 @@
   "dependencies": {
     "date-fns": "^4.1.0",
     "@date-fns/tz": "^1.4.1",
-    "decimal.js": "^10.6.0"
+    "decimal.js": "^10.6.0",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "vitest": "^3.2.0",
@@ -20,6 +21,7 @@
     ".": "./src/index.ts",
     "./money": "./src/money.ts",
     "./datas": "./src/datas.ts",
-    "./erros": "./src/erros.ts"
+    "./erros": "./src/erros.ts",
+    "./preferencias": "./src/preferencias-lista.ts"
   }
 }
