@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useId, useState, type ComponentType, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
 export type NavigationItem = {
@@ -6,48 +9,141 @@ export type NavigationItem = {
   href: string;
   icone?: ReactNode;
 };
-export type NavigationGroup = { rotulo: string; items: NavigationItem[] };
+export type NavigationGroup = {
+  rotulo: string;
+  items: NavigationItem[];
+  groups?: NavigationGroup[];
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+};
 
-export function AppSidebar({
-  groups,
-  currentPath,
-  onNavigate,
-}: {
+type SidebarLinkProps = {
+  href: string;
+  className: string;
+  children: ReactNode;
+  "aria-current"?: "page";
+  onClick?: () => void;
+};
+
+type SidebarProps = {
   groups: NavigationGroup[];
   currentPath?: string;
   onNavigate?: () => void;
-}) {
+  linkComponent?: ComponentType<SidebarLinkProps>;
+};
+
+function containsPath(
+  group: NavigationGroup,
+  path: string | undefined,
+): boolean {
   return (
-    <nav aria-label="Menu principal" className="grid gap-4">
-      {groups.map((group) => (
-        <section key={group.rotulo} aria-label={group.rotulo}>
-          <h2 className="mb-1 px-3 text-xs font-semibold">{group.rotulo}</h2>
+    group.items.some((item) => item.href === path) ||
+    Boolean(group.groups?.some((child) => containsPath(child, path)))
+  );
+}
+
+function NavigationSection({
+  group,
+  depth,
+  currentPath,
+  onNavigate,
+  linkComponent: Link,
+}: Omit<SidebarProps, "groups"> & { group: NavigationGroup; depth: number }) {
+  const id = useId();
+  const [open, setOpen] = useState<boolean>();
+  const active = containsPath(group, currentPath);
+  const expanded =
+    !group.collapsible || (open ?? (active || group.defaultOpen));
+  const Heading = depth === 0 ? "h2" : depth === 1 ? "h3" : "h4";
+  const LinkElement = Link ?? "a";
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+
+  return (
+    <section>
+      <Heading className="text-xs font-semibold">
+        {group.collapsible ? (
+          <button
+            type="button"
+            aria-expanded={Boolean(expanded)}
+            aria-controls={id}
+            onClick={() => setOpen(!expanded)}
+            className={cn(
+              "flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 text-left hover:bg-muted lg:min-h-8",
+              active && "text-primary-action",
+            )}
+          >
+            {group.rotulo}
+            <Chevron aria-hidden="true" size={14} />
+          </button>
+        ) : (
+          <span className="block px-3 pb-1">{group.rotulo}</span>
+        )}
+      </Heading>
+      <div
+        id={id}
+        hidden={!expanded}
+        className={cn(
+          expanded && "grid gap-1",
+          group.collapsible && "ml-2 mt-1 border-l border-border pl-1",
+        )}
+      >
+        {group.items.length > 0 && (
           <ul className="grid gap-0.5">
             {group.items.map((item) => {
-              const active = item.href === currentPath;
+              const isCurrent = item.href === currentPath;
               return (
                 <li key={item.href}>
-                  <a
+                  <LinkElement
                     href={item.href}
-                    aria-current={active ? "page" : undefined}
+                    aria-current={isCurrent ? "page" : undefined}
                     onClick={onNavigate}
                     className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-md px-3 text-sm lg:min-h-8",
-                      active
+                      "flex min-h-11 items-center gap-2 rounded-md px-3 py-1.5 text-sm lg:min-h-8 lg:text-xs",
+                      isCurrent
                         ? "bg-accent font-semibold text-accent-foreground"
                         : "hover:bg-muted hover:text-foreground",
                     )}
                   >
-                    <span aria-hidden="true" className="[&_svg]:size-4">
-                      {item.icone}
-                    </span>
+                    {item.icone && (
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 [&_svg]:size-4"
+                      >
+                        {item.icone}
+                      </span>
+                    )}
                     {item.rotulo}
-                  </a>
+                  </LinkElement>
                 </li>
               );
             })}
           </ul>
-        </section>
+        )}
+        {group.groups?.map((child) => (
+          <NavigationSection
+            key={child.rotulo}
+            group={child}
+            depth={depth + 1}
+            currentPath={currentPath}
+            onNavigate={onNavigate}
+            linkComponent={Link}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function AppSidebar({ groups, ...props }: SidebarProps) {
+  return (
+    <nav aria-label="Menu principal" className="grid gap-1.5">
+      {groups.map((group) => (
+        <NavigationSection
+          key={group.rotulo}
+          group={group}
+          depth={0}
+          {...props}
+        />
       ))}
     </nav>
   );

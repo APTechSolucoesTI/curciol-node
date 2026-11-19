@@ -80,9 +80,9 @@ Menu, na ordem do sistema atual (`menu.xml`). Cada item tem `{ rotulo, href, ico
 
 Cada item aponta para uma página placeholder com `PageHeader` e `EmptyState` ("Em construção"), que as fases seguintes substituem.
 
-- [ ] Passo 1: teste E2E `e2e/shell.spec.ts`: abre `/`, o menu tem os grupos acima e o tema alterna.
-- [ ] Passo 2: implementar.
-- [ ] Passo 3: commit `feat(web): app shell e menu`.
+- [x] Passo 1: teste E2E `e2e/shell.spec.ts`: abre `/`, o menu tem os grupos acima e o tema alterna.
+- [x] Passo 2: implementar.
+- [x] Passo 3: commit `feat(web): app shell e menu`.
 
 ## Tarefa 00.5 — Imagens Docker
 

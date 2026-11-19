@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { AppHeader } from "./app-header";
 import { AppSidebar, type NavigationGroup } from "./app-sidebar";
 import { Button } from "./ui/button";
@@ -19,12 +19,14 @@ export function AppShell({
   groups = [],
   currentPath,
   actions,
+  linkComponent,
   children,
 }: {
   product?: string;
   groups?: NavigationGroup[];
   currentPath?: string;
   actions?: ReactNode;
+  linkComponent?: ComponentProps<typeof AppSidebar>["linkComponent"];
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -60,6 +62,7 @@ export function AppShell({
                     groups={groups}
                     currentPath={currentPath}
                     onNavigate={() => setOpen(false)}
+                    linkComponent={linkComponent}
                   />
                 </SheetContent>
               </Sheet>
@@ -76,7 +79,11 @@ export function AppShell({
       >
         {groups.length > 0 && (
           <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border bg-sidebar p-3 text-sidebar-foreground lg:block">
-            <AppSidebar groups={groups} currentPath={currentPath} />
+            <AppSidebar
+              groups={groups}
+              currentPath={currentPath}
+              linkComponent={linkComponent}
+            />
           </aside>
         )}
         <main id="conteudo" tabIndex={-1} className="min-w-0">
