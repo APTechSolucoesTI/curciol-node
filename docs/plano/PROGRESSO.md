@@ -11,6 +11,8 @@
 | 2026-11-19 | 00.3 | Next.js 15 standalone, Design System, temas e tabela configurável | `47017ca` |
 | 2026-11-19 | 00.4 | Menu do Curciol, páginas provisórias e E2E de navegação e tema | `b7b64bf` |
 | 2026-11-19 | 00.5 | Imagens web e worker, checagem de conexão com o PostgreSQL local e LibreOffice | `c4aca92` |
+| 2026-11-19 | 01.1 | Money imutável, datas de São Paulo e ErroNegocio | `0cc327b` |
+| 2026-11-19 | 01.2 | Cliente Drizzle, oito tabelas e migração inicial do PostgreSQL | feat(db): base e tabelas de plataforma |
 
 ## Autorrevisão PRE.1
 

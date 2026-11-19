@@ -72,7 +72,7 @@
 - Toda FK tem índice: uma consulta em `pg_constraint` e `pg_index` não devolve nenhuma FK sem índice. Este teste fica valendo para **todas as fases**.
 - Nenhuma coluna `double precision` em tabela nova.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(db): base e tabelas de plataforma`.
+- [x] Teste → falha → implementação → passa → commit `feat(db): base e tabelas de plataforma`.
 
 ## Tarefa 01.3 — Contexto, rota padrão e erros na API
 

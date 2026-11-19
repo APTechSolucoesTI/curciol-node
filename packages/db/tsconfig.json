@@ -1,4 +1,7 @@
 {
   "extends": "../../packages/config/tsconfig.base.json",
-  "include": ["src/**/*", "test/**/*"]
+  "include": ["src/**/*", "test/**/*", "drizzle.config.ts"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true
+  }
 }
