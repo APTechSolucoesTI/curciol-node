@@ -10,6 +10,7 @@
 | 2026-11-19 | 00.2 | PostgreSQL 16 local e de testes com healthchecks ativos | chore: docker de desenvolvimento e teste |
 | 2026-11-19 | 00.3 | Next.js 15 standalone, Design System, temas e tabela configurável | feat(ui): design system APTech |
 | 2026-11-19 | 00.4 | Menu do Curciol, páginas provisórias e E2E de navegação e tema | feat(web): app shell e menu |
+| 2026-11-19 | 00.5 | Imagens web e worker, healthcheck autenticado no PostgreSQL local e LibreOffice | chore: imagens docker |
 
 ## Autorrevisão PRE.1
 

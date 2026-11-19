@@ -1,0 +1,19 @@
+FROM node:24-bookworm-slim AS build
+
+WORKDIR /workspace
+COPY . .
+RUN corepack enable pnpm && pnpm install --frozen-lockfile
+RUN pnpm --filter @curciol/worker typecheck \
+    && pnpm --filter @curciol/worker deploy --prod /deploy/worker
+
+FROM node:24-bookworm-slim AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-crosextra-carlito fonts-dejavu \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /deploy/worker/ ./
+USER node
+CMD ["node", "src/index.ts"]

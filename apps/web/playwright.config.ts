@@ -11,6 +11,7 @@ export default defineConfig({
     command: "pnpm dev --port 3102",
     url,
     timeout: 120_000,
-    reuseExistingServer: !process.env.CI,
+    env: { DATABASE_URL: "" },
+    reuseExistingServer: false,
   },
 });

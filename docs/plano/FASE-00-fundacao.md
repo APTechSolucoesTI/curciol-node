@@ -91,7 +91,7 @@ Cada item aponta para uma página placeholder com `PageHeader` e `EmptyState` ("
 - `docker/Dockerfile.worker`: multi-stage, inclui `libreoffice-writer-nogui` e as fontes `fonts-crosextra-carlito` e `fonts-dejavu` (a conversão de DOCX para PDF da fase 08 usa isso).
 - `apps/web/src/app/api/health/route.ts`, que responde `{ ok: true, db: boolean }`.
 
-- [ ] Passo 1: `docker build -f docker/Dockerfile.web .` e `docker build -f docker/Dockerfile.worker .` terminam sem erro.
-- [ ] Passo 2: commit `chore: imagens docker`.
+- [x] Passo 1: `docker build -f docker/Dockerfile.web .` e `docker build -f docker/Dockerfile.worker .` terminam sem erro.
+- [x] Passo 2: commit `chore: imagens docker`.
 
 **Fim da fase:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build` sem erro, `PROGRESSO.md` atualizado e merge para `main`.
