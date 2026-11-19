@@ -138,7 +138,7 @@
 - Arquivo de outro escritório → 404.
 - O caminho nunca aceita `..`.
 
-- [ ] Commit `feat(core): arquivos seguros`.
+- [x] Commit `feat(core): arquivos seguros`.
 
 ## Tarefa 01.6 — Preferências de lista e notificações (sino)
 

@@ -14,7 +14,8 @@
 | 2026-11-19 | 01.1 | Money imutável, datas de São Paulo e ErroNegocio | `0cc327b` |
 | 2026-11-19 | 01.2 | Cliente Drizzle, oito tabelas e migração inicial do PostgreSQL | `3bbddae` |
 | 2026-11-19 | 01.3 | Contexto da API, autorização, validação, erros e CSP com nonce | `68e4dfd` |
-| 2026-11-19 | 01.4 | Auditoria transacional, AES-256-GCM e redação de logs | feat(core): auditoria, cripto e log |
+| 2026-11-19 | 01.4 | Auditoria transacional, AES-256-GCM e redação de logs | `26dc99d` |
+| 2026-11-19 | 01.5 | Upload por tipo real e tamanho, download autorizado por escritório e dono | feat(core): arquivos seguros |
 
 ## Autorrevisão PRE.1
 
