@@ -7,6 +7,7 @@
 | 2026-11-19 | PRE.3 | Repositório local e gitignore preparados | `2fec5a3` |
 | 2026-11-19 | PRE.4 | Conferência final do ambiente | chore(ambiente): concluir preparação do Windows |
 | 2026-11-19 | 00.1 | Monorepo pnpm e lint de SQL, código dinâmico e HTML | chore: monorepo base |
+| 2026-11-19 | 00.2 | PostgreSQL 16 local e de testes com healthchecks ativos | chore: docker de desenvolvimento e teste |
 
 ## Autorrevisão PRE.1
 

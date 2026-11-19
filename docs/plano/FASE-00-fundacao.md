@@ -34,8 +34,8 @@
   - `FILES_DIR`, `DESTINOS_TESTE`;
   - `PUBLICACOES_API_URL`, `PUBLICACOES_API_TOKEN`.
 
-- [ ] Passo 1: `docker compose up -d db` e `docker compose -f docker-compose.test.yml up -d` ficam *healthy*.
-- [ ] Passo 2: commit `chore: docker de desenvolvimento e teste`.
+- [x] Passo 1: `docker compose up -d db` e `docker compose -f docker-compose.test.yml up -d` ficam *healthy*.
+- [x] Passo 2: commit `chore: docker de desenvolvimento e teste`.
 
 ## Tarefa 00.3 — Next.js e Design System (packages/ui)
 
