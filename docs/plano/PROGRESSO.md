@@ -2,9 +2,10 @@
 
 | Data | Tarefa | Resumo | Commit |
 |---|---|---|---|
-| 2026-11-19 | PRE.1 | Node v24.21.0 e pnpm 9.15.9 verificados | Commit inicial (PRE.3) |
-| 2026-11-19 | PRE.2 | Docker Engine 29.9.3 e hello-world verificados | Commit inicial (PRE.3) |
-| 2026-11-19 | PRE.3 | Repositório local e gitignore preparados | Commit inicial (PRE.3) |
+| 2026-11-19 | PRE.1 | Node v24.21.0 e pnpm 9.15.9 verificados | `2fec5a3` |
+| 2026-11-19 | PRE.2 | Docker Engine 29.9.3 e hello-world verificados | `2fec5a3` |
+| 2026-11-19 | PRE.3 | Repositório local e gitignore preparados | `2fec5a3` |
+| 2026-11-19 | PRE.4 | Conferência final do ambiente | chore(ambiente): concluir preparação do Windows |
 
 ## Autorrevisão PRE.1
 
@@ -33,3 +34,14 @@ pnpm --version
 - Mudanças de sistema e Design.txt: nenhum módulo ou tela alterado.
 - Alterações revisadas: checkboxes da fase, registro de progresso e resolução do bloqueio.
 - Verificação: a CLI e o servidor responderam em `docker version`; `docker run --rm hello-world` terminou com código 0.
+
+## Resumo da fase PRE
+
+| Comando | Saída |
+|---|---|
+| `node --version` | `v24.21.0` |
+| `pnpm --version` | `9.15.9` |
+| `docker version --format '{{.Server.Version}}'` | `29.9.3` |
+| `git log --oneline -1` | `2fec5a3 docs: plano de implementacao do Curciol Node` |
+
+O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de módulo nem regras RN a cobrir. Os scripts da suíte passam a existir na fase 00. A PRE foi executada diretamente na main porque cria o repositório. Nenhum bloqueio aberto. A identidade git ficou local, conforme PEND-001.

@@ -27,5 +27,5 @@
 - [x] Commit inicial com os documentos que já existem: `git add . && git commit -m "docs: plano de implementacao do Curciol Node"`.
 
 ## Tarefa PRE.4 — Conferência final
-- [ ] Rode e registre a saída em `docs/plano/PROGRESSO.md`: `node --version`, `pnpm --version`, `docker version --format '{{.Server.Version}}'` e `git log --oneline -1`.
-- [ ] Siga direto para a fase 00.
+- [x] Rode e registre a saída em `docs/plano/PROGRESSO.md`: `node --version`, `pnpm --version`, `docker version --format '{{.Server.Version}}'` e `git log --oneline -1`.
+- [x] Siga direto para a fase 00.
