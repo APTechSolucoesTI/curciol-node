@@ -17,3 +17,4 @@ BLOQUEIO PRE.2 | Instalar e abrir o Docker Desktop | A CLI docker está indispon
 | ID | Fase/tarefa | Dúvida | Opção adotada |
 |---|---|---|---|
 | PEND-001 | PRE.3 | Identidade do git ausente | Identidade local Curciol Dev <dev@curciol.local>. O usuário pode trocá-la via git config --local. |
+| PEND-002 | 00.3 | A paleta clara oficial tem contraste abaixo de 4,5:1 em muted/muted-foreground (4,47) e primary/primary-foreground (4,20). | Preservar os tokens oficiais. Aplicar foreground sobre muted e usar primary-action com primary-foreground em botões operacionais, conforme Design.txt §4. |

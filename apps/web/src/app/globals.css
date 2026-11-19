@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@curciol/ui/tokens.css";
+@config "../../tailwind.config.ts";
+@source "../../../../packages/ui/src";

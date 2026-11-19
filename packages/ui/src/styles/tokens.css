@@ -1,0 +1,150 @@
+:root {
+  color-scheme: light;
+  --brand-dark: #0d2b5e;
+  --brand-medium: #1a6b8a;
+  --brand-accent: #00c2cb;
+  --primary: #1686a7;
+  --primary-foreground: #ffffff;
+  /* PENDENCIA PEND-002: contraste AA para ações com texto no tema claro. */
+  --primary-action: #127997;
+  --primary-action-hover: #116b86;
+  --ring: #45bdd6;
+  --secondary: #e9f6f9;
+  --secondary-foreground: #155e75;
+  --accent: #ddf4f8;
+  --accent-foreground: #155e75;
+  --background: #f7f8fa;
+  --foreground: #111827;
+  --card: #ffffff;
+  --card-foreground: #111827;
+  --popover: #ffffff;
+  --popover-foreground: #111827;
+  --muted: #f1f3f5;
+  --muted-foreground: #667085;
+  --border: #e4e7ec;
+  --input: #dde1e7;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #344054;
+  --success: #22c55e;
+  --success-surface: #dcfce7;
+  --success-foreground: #166534;
+  --warning: #eab308;
+  --warning-surface: #fef9c3;
+  --warning-foreground: #854d0e;
+  --destructive: #e7000b;
+  --destructive-surface: #fee2e2;
+  --destructive-foreground: #991b1b;
+  --info: #3b82f6;
+  --info-surface: #dbeafe;
+  --info-foreground: #1e40af;
+  --progress-surface: #e0e7ff;
+  --progress-foreground: #3730a3;
+}
+
+.dark {
+  color-scheme: dark;
+  --brand-dark: #0d2b5e;
+  --brand-medium: #168db8;
+  --brand-accent: #47c4dd;
+  --primary: #47c4dd;
+  --primary-foreground: #041115;
+  --primary-action: #47c4dd;
+  --primary-action-hover: #36aac5;
+  --ring: #47c4dd;
+  --secondary: #17191d;
+  --secondary-foreground: #f4f6f8;
+  --accent: #47c4dd;
+  --accent-foreground: #041115;
+  --background: #060608;
+  --foreground: #f4f6f8;
+  --card: #0d0e11;
+  --card-foreground: #f4f6f8;
+  --popover: #121317;
+  --popover-foreground: #f4f6f8;
+  --muted: #191b20;
+  --muted-foreground: #9ca3af;
+  --border: #27292f;
+  --input: #30323a;
+  --sidebar: #18191d;
+  --sidebar-foreground: #f1f3f5;
+  --success: #22c55e;
+  --success-surface: #14532d;
+  --success-foreground: #86efac;
+  --warning: #eab308;
+  --warning-surface: #422006;
+  --warning-foreground: #fde047;
+  --destructive: #e7000b;
+  --destructive-surface: #450a0a;
+  --destructive-foreground: #ff6467;
+  --info: #3b82f6;
+  --info-surface: #172554;
+  --info-foreground: #93c5fd;
+  --progress-surface: #312e81;
+  --progress-foreground: #c7d2fe;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-medium: var(--brand-medium);
+  --color-brand-accent: var(--brand-accent);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-action: var(--primary-action);
+  --color-primary-action-hover: var(--primary-action-hover);
+  --color-ring: var(--ring);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
+  --color-info-foreground: var(--info-foreground);
+  --color-progress-surface: var(--progress-surface);
+  --color-progress-foreground: var(--progress-foreground);
+}
+
+@theme {
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 4%), 0 1px 3px rgb(16 24 40 / 6%);
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-sm text-foreground;
+  }
+
+  :where(h1, h2, h3, h4) {
+    letter-spacing: -0.02em;
+  }
+
+  :where(button, input, select, textarea, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--primary-action);
+    outline-offset: 2px;
+  }
+}

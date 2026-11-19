@@ -1,0 +1,25 @@
+FROM node:24-bookworm-slim AS build
+
+WORKDIR /workspace
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY . .
+RUN corepack enable pnpm && pnpm install --frozen-lockfile
+RUN pnpm --filter @curciol/web build \
+    && pnpm --filter @curciol/web deploy --prod /deploy/web \
+    && mkdir -p /runtime \
+    && cp -a apps/web/.next/standalone/. /runtime/ \
+    && cp -a apps/web/.next/static /runtime/apps/web/.next/ \
+    && if [ -d /deploy/web/public ]; then cp -a /deploy/web/public /runtime/apps/web/; fi
+
+FROM node:24-bookworm-slim AS runtime
+
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=build --chown=node:node /runtime/ ./
+USER node
+EXPOSE 3000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health').then(response => { process.exitCode = response.ok ? 0 : 1 }).catch(() => { process.exitCode = 1 })"]
+
+CMD ["node", "apps/web/server.js"]

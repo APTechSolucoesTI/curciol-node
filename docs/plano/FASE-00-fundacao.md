@@ -19,9 +19,9 @@
 - `react/no-danger` como erro;
 - uma regra proibindo `sql.raw(` e template string dentro de `db.execute(` sem a tag `sql` (RN-SEG-003).
 
-- [ ] Passo 1: criar os arquivos acima.
-- [ ] Passo 2: `pnpm install && pnpm lint && pnpm typecheck` termina sem erro.
-- [ ] Passo 3: commit `chore: monorepo base`.
+- [x] Passo 1: criar os arquivos acima.
+- [x] Passo 2: `pnpm install && pnpm lint && pnpm typecheck` termina sem erro.
+- [x] Passo 3: commit `chore: monorepo base`.
 
 ## Tarefa 00.2 — Docker do ambiente de desenvolvimento e de teste
 
@@ -34,8 +34,8 @@
   - `FILES_DIR`, `DESTINOS_TESTE`;
   - `PUBLICACOES_API_URL`, `PUBLICACOES_API_TOKEN`.
 
-- [ ] Passo 1: `docker compose up -d db` e `docker compose -f docker-compose.test.yml up -d` ficam *healthy*.
-- [ ] Passo 2: commit `chore: docker de desenvolvimento e teste`.
+- [x] Passo 1: `docker compose up -d db` e `docker compose -f docker-compose.test.yml up -d` ficam *healthy*.
+- [x] Passo 2: commit `chore: docker de desenvolvimento e teste`.
 
 ## Tarefa 00.3 — Next.js e Design System (packages/ui)
 
@@ -55,11 +55,11 @@
 - `packages/ui/test/configurable-table.test.tsx`: oculta uma coluna e mantém a identificadora; ordenar chama `onChange` com `sort` e `dir`; trocar o tamanho para 50 chama `onChange({page:1,pageSize:50})`.
 - Teste de contraste dos tokens: os pares texto/fundo de `Design.txt` §4.3 e §4.4 dão contraste ≥ 4.5 nos dois temas.
 
-- [ ] Passo 1: escrever os testes e ver falhar.
-- [ ] Passo 2: implementar.
-- [ ] Passo 3: `pnpm test && pnpm build`.
-- [ ] Passo 4: página `/_design` (só em desenvolvimento) mostrando todos os componentes nos dois temas.
-- [ ] Passo 5: commit `feat(ui): design system APTech`.
+- [x] Passo 1: escrever os testes e ver falhar.
+- [x] Passo 2: implementar.
+- [x] Passo 3: `pnpm test && pnpm build`.
+- [x] Passo 4: página `/_design` (só em desenvolvimento) mostrando todos os componentes nos dois temas.
+- [x] Passo 5: commit `feat(ui): design system APTech`.
 
 ## Tarefa 00.4 — AppShell com o menu do Curciol
 
@@ -80,9 +80,9 @@ Menu, na ordem do sistema atual (`menu.xml`). Cada item tem `{ rotulo, href, ico
 
 Cada item aponta para uma página placeholder com `PageHeader` e `EmptyState` ("Em construção"), que as fases seguintes substituem.
 
-- [ ] Passo 1: teste E2E `e2e/shell.spec.ts`: abre `/`, o menu tem os grupos acima e o tema alterna.
-- [ ] Passo 2: implementar.
-- [ ] Passo 3: commit `feat(web): app shell e menu`.
+- [x] Passo 1: teste E2E `e2e/shell.spec.ts`: abre `/`, o menu tem os grupos acima e o tema alterna.
+- [x] Passo 2: implementar.
+- [x] Passo 3: commit `feat(web): app shell e menu`.
 
 ## Tarefa 00.5 — Imagens Docker
 
@@ -91,7 +91,7 @@ Cada item aponta para uma página placeholder com `PageHeader` e `EmptyState` ("
 - `docker/Dockerfile.worker`: multi-stage, inclui `libreoffice-writer-nogui` e as fontes `fonts-crosextra-carlito` e `fonts-dejavu` (a conversão de DOCX para PDF da fase 08 usa isso).
 - `apps/web/src/app/api/health/route.ts`, que responde `{ ok: true, db: boolean }`.
 
-- [ ] Passo 1: `docker build -f docker/Dockerfile.web .` e `docker build -f docker/Dockerfile.worker .` terminam sem erro.
-- [ ] Passo 2: commit `chore: imagens docker`.
+- [x] Passo 1: `docker build -f docker/Dockerfile.web .` e `docker build -f docker/Dockerfile.worker .` terminam sem erro.
+- [x] Passo 2: commit `chore: imagens docker`.
 
 **Fim da fase:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build` sem erro, `PROGRESSO.md` atualizado e merge para `main`.
