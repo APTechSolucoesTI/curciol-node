@@ -19,9 +19,9 @@
 - `react/no-danger` como erro;
 - uma regra proibindo `sql.raw(` e template string dentro de `db.execute(` sem a tag `sql` (RN-SEG-003).
 
-- [ ] Passo 1: criar os arquivos acima.
-- [ ] Passo 2: `pnpm install && pnpm lint && pnpm typecheck` termina sem erro.
-- [ ] Passo 3: commit `chore: monorepo base`.
+- [x] Passo 1: criar os arquivos acima.
+- [x] Passo 2: `pnpm install && pnpm lint && pnpm typecheck` termina sem erro.
+- [x] Passo 3: commit `chore: monorepo base`.
 
 ## Tarefa 00.2 — Docker do ambiente de desenvolvimento e de teste
 
