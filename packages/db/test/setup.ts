@@ -37,7 +37,12 @@ const migrationsFolder = fileURLToPath(
   new URL("../migrations", import.meta.url),
 );
 
+let conexaoDeIsolamento:
+  Awaited<ReturnType<typeof dbTeste.$client.reserve>> | undefined;
+
 beforeAll(async () => {
+  conexaoDeIsolamento = await dbTeste.$client.reserve();
+  await conexaoDeIsolamento`select pg_advisory_lock(1270015433)`;
   await migrate(dbTeste, { migrationsFolder });
 });
 
@@ -56,5 +61,12 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  await dbTeste.$client.end({ timeout: 2 });
+  try {
+    if (conexaoDeIsolamento) {
+      await conexaoDeIsolamento`select pg_advisory_unlock(1270015433)`;
+      conexaoDeIsolamento.release();
+    }
+  } finally {
+    await dbTeste.$client.end({ timeout: 2 });
+  }
 });

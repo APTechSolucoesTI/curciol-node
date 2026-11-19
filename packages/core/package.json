@@ -6,18 +6,23 @@
   "exports": {
     "./contexto": "./src/contexto.ts",
     "./autorizacao": "./src/autorizacao.ts",
-    "./log": "./src/log.ts"
+    "./log": "./src/log.ts",
+    "./auditoria": "./src/auditoria.ts",
+    "./cripto": "./src/cripto.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",
     "@curciol/shared": "workspace:*",
-    "pino": "^10.0.0"
+    "pino": "^10.0.0",
+    "drizzle-orm": "^0.45.0"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --no-file-parallelism"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "typescript": "~5.8.3"
+    "typescript": "~5.8.3",
+    "vitest": "^3.2.0"
   }
 }

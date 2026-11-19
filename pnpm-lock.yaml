@@ -101,6 +101,9 @@ importers:
       '@curciol/shared':
         specifier: workspace:*
         version: link:../shared
+      drizzle-orm:
+        specifier: ^0.45.0
+        version: 0.45.4(postgres@3.4.9)
       pino:
         specifier: ^10.0.0
         version: 10.4.0
@@ -111,6 +114,9 @@ importers:
       typescript:
         specifier: ~5.8.3
         version: 5.8.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@24.19.2)(@vitest/browser@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
   packages/db:
     dependencies:

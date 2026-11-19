@@ -116,7 +116,7 @@
 - Uma auditoria feita dentro de uma transação que dá rollback não fica gravada.
 - Um log com `{cpf:'12345678900'}` sai com `[Redacted]`.
 
-- [ ] Commit `feat(core): auditoria, cripto e log`.
+- [x] Commit `feat(core): auditoria, cripto e log`.
 
 ## Tarefa 01.5 — Arquivos (upload e download seguros)
 
