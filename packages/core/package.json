@@ -2,5 +2,22 @@
   "name": "@curciol/core",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./contexto": "./src/contexto.ts",
+    "./autorizacao": "./src/autorizacao.ts",
+    "./log": "./src/log.ts"
+  },
+  "dependencies": {
+    "@curciol/db": "workspace:*",
+    "@curciol/shared": "workspace:*",
+    "pino": "^10.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.8.3"
+  }
 }

@@ -22,3 +22,4 @@ BLOQUEIO PRE.2 | Instalar e abrir o Docker Desktop | A CLI docker está indispon
 | PEND-004 | 01.1 | O plano não define os extremos do intervalo de dias úteis. | Excluir a data inicial, incluir o fim se for útil e devolver a contagem com sinal quando o intervalo for invertido. |
 | PEND-005 | 01.2 | O esquema legado exige system_unit_id; novos escritórios têm código próprio e nenhuma unidade legada. | Preservar system_unit_id como chave opcional e única para o ETL. Usar codigo como identificador estável para escritórios novos. |
 | PEND-006 | 01.2 | Usuário e cidade ainda não existem no esquema da fundação. | Manter as colunas bigint e criar as FKs aplicáveis nas migrações das fases 02 (usuário) e 03 (cidade), mantendo os índices necessários. |
+| PEND-007 | 01.3 | A abertura e a persistência de sessões pertencem à fase 02. | Até a integração, usar o resolvedor padrão que recusa rotas autenticadas. O resolvedor injetável só é alimentado pelos testes nesta etapa. |

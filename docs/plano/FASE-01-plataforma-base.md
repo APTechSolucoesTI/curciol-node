@@ -102,7 +102,7 @@
 - `sort=nome;drop` → 400.
 - Os cabeçalhos HSTS, `nosniff` e CSP estão presentes.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(core): contexto, autorização e rota padrão`.
+- [x] Teste → falha → implementação → passa → commit `feat(core): contexto, autorização e rota padrão`.
 
 ## Tarefa 01.4 — Auditoria, criptografia e logs
 
