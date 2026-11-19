@@ -1,4 +1,14 @@
 {
   "extends": "../../packages/config/tsconfig.base.json",
-  "include": ["src/**/*", "test/**/*"]
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "incremental": true,
+    "allowJs": true
+  },
+  "include": ["next-env.d.ts", ".next/types/**/*.ts", "src/**/*", "test/**/*"],
+  "exclude": ["node_modules"]
 }

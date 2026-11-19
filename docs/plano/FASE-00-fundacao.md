@@ -55,11 +55,11 @@
 - `packages/ui/test/configurable-table.test.tsx`: oculta uma coluna e mantém a identificadora; ordenar chama `onChange` com `sort` e `dir`; trocar o tamanho para 50 chama `onChange({page:1,pageSize:50})`.
 - Teste de contraste dos tokens: os pares texto/fundo de `Design.txt` §4.3 e §4.4 dão contraste ≥ 4.5 nos dois temas.
 
-- [ ] Passo 1: escrever os testes e ver falhar.
-- [ ] Passo 2: implementar.
-- [ ] Passo 3: `pnpm test && pnpm build`.
-- [ ] Passo 4: página `/_design` (só em desenvolvimento) mostrando todos os componentes nos dois temas.
-- [ ] Passo 5: commit `feat(ui): design system APTech`.
+- [x] Passo 1: escrever os testes e ver falhar.
+- [x] Passo 2: implementar.
+- [x] Passo 3: `pnpm test && pnpm build`.
+- [x] Passo 4: página `/_design` (só em desenvolvimento) mostrando todos os componentes nos dois temas.
+- [x] Passo 5: commit `feat(ui): design system APTech`.
 
 ## Tarefa 00.4 — AppShell com o menu do Curciol
 

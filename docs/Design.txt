@@ -187,6 +187,8 @@ Evite inserir hexadecimais diretamente nos componentes.
 | Erro | #E7000B | #FEE2E2 | #991B1B | #450A0A | #FF6467 |
 | Informação | #3B82F6 | #DBEAFE | #1E40AF | #172554 | #93C5FD |
 
+Para texto normal nas superfícies operacionais, combine `muted` com `foreground` e reserve `muted-foreground` para `background`, `card` e `popover`. No tema claro, use `primary-action` (#127997, hover #116B86) com `primary-foreground` em botões e use a cor primária da marca em outros destaques. No tema escuro, `primary-action` usa #47C4DD (hover #36AAC5).
+
 As cores precisam comunicar significado.
 
 - Verde: concluído, ativo, sucesso.
