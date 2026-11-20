@@ -43,6 +43,13 @@
       "when": 1795176607746,
       "tag": "0005_ampliar_rg_cin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795177536592,
+      "tag": "0006_usuario_profissional_exclusivo",
+      "breakpoints": true
     }
   ]
 }

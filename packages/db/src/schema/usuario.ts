@@ -3,7 +3,6 @@ import {
   bigint,
   boolean,
   check,
-  index,
   pgTable,
   text,
   timestamp,
@@ -37,7 +36,7 @@ export const usuario = pgTable(
     ...colunasAuditoria(),
   },
   (t) => [
-    index("usuario_pessoa_idx").on(t.pessoaId),
+    uniqueIndex("usuario_pessoa_uidx").on(t.pessoaId),
     uniqueIndex("usuario_login_ci_uidx").on(sql`lower(${t.login})`),
     uniqueIndex("usuario_email_ci_uidx")
       .on(sql`lower(${t.email})`)

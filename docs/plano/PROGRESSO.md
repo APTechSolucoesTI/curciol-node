@@ -26,7 +26,8 @@
 | 2026-11-20 | 02.5 | Login, perfil, gestão de usuários e grupos, sessões e logs, com autorização por escritório. | `f7444a2` |
 | 2026-11-20 | 03.1 | Migração de 25 tabelas de pessoas e cadastros, chaves por escritório, índices de documentos e contatos, fixtures e validação de cidade. | `a36f23a` |
 | 2026-11-20 | 03.2 (documentos) | Validação de CPF/CNPJ e RG/CIN, duplicidade por escritório, aviso de RG, homônimos e auditoria transacional. | `9243b3d` |
-| 2026-11-20 | 03.2 (contatos) | Sincronização transacional do contato principal, busca por telefone, representantes e confirmação de trocas. | feat(pessoas): sincronizar contatos e telefone principal |
+| 2026-11-20 | 03.2 (contatos) | Sincronização transacional do contato principal, busca por telefone, representantes e confirmação de trocas. | `dfbf936` |
+| 2026-11-20 | 03.2 (papéis) | Papéis implícitos, cadastro profissional, classificações, endereços e representantes no escritório. | feat(pessoas): aplicar papéis e vínculos do cadastro |
 
 ## Autorrevisão PRE.1
 

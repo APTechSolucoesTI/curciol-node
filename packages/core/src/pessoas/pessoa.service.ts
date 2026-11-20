@@ -8,19 +8,27 @@ import {
   type TipoDocumentoPessoa,
   validarDocumentoPessoa,
 } from "./documento.rules.ts";
+import {
+  salvarVinculosPessoa,
+  validarTipoProfissional,
+  type DadosVinculosPessoa,
+} from "./vinculos.service.ts";
 
 type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
-type DadosPessoa = DadosContatos & {
-  id?: bigint;
-  nome: string;
-  tipo?: TipoDocumentoPessoa;
-  cpfCnpj?: string | null;
-  rgIe?: string | null;
-  orgaoEmissor?: string | null;
-  registroProfissional?: string | null;
-  orgaoRegistroProfissional?: string | null;
-};
+export { adicionarPapelPessoa } from "./vinculos.service.ts";
+
+type DadosPessoa = DadosContatos &
+  DadosVinculosPessoa & {
+    id?: bigint;
+    nome: string;
+    tipo?: TipoDocumentoPessoa;
+    cpfCnpj?: string | null;
+    rgIe?: string | null;
+    orgaoEmissor?: string | null;
+    registroProfissional?: string | null;
+    orgaoRegistroProfissional?: string | null;
+  };
 
 type ResultadoPessoa =
   | { conflito: "cpf" | "registro"; pessoaId: bigint }
@@ -201,6 +209,22 @@ export async function salvarPessoa(
     const homonimoId = anterior
       ? undefined
       : await procurar(eq(pessoa.nome, nome));
+    const tipoProfissionalId =
+      dados.tipoProfissionalId === undefined
+        ? anterior?.tipoProfissionalId
+        : dados.tipoProfissionalId;
+    if (
+      dados.tipoProfissionalId !== undefined ||
+      dados.papel === "profissional"
+    )
+      await validarTipoProfissional(
+        tx,
+        escritorioId,
+        tipoProfissionalId,
+        registro,
+        orgao,
+        dados.papel === "profissional",
+      );
     const valores = {
       nome,
       nomeBusca: nome.normalize("NFD").replace(/\p{M}/gu, ""),
@@ -210,6 +234,7 @@ export async function salvarPessoa(
       orgaoEmissor,
       registroProfissional: registro,
       orgaoRegistroProfissional: orgao,
+      tipoProfissionalId,
       atualizadoEm: ctx.agora,
       atualizadoPor: BigInt(ctx.usuario.id),
     };
@@ -228,6 +253,7 @@ export async function salvarPessoa(
             criadoPor: BigInt(ctx.usuario.id),
           })
           .returning();
+    await salvarVinculosPessoa(tx, atual, dados, anterior === undefined);
     const contatos = await salvarContatosPessoa(
       tx,
       ctx,
