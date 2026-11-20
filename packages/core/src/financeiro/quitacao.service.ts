@@ -125,7 +125,7 @@ function calcularBaixa(
   dados: DadosQuitacao | DadosQuitacaoParcial,
 ) {
   const base = Money.of(parcela.valorTotal);
-  const disponivel = Money.of(parcela.saldo ?? parcela.valorTotal);
+  const disponivel = valorDevido(parcela);
   const desconto = valorDoAjuste(dados.desconto, "desconto");
   if ("valor" in dados) {
     const movimentado = moedaFinanceira(dados.valor);
@@ -345,7 +345,7 @@ async function confirmarAjuste(
   return null;
 }
 
-async function auditarContaBaixa(
+export async function auditarContaBaixa(
   tx: TransacaoFinanceira,
   ctx: Contexto,
   atual: Conta,
@@ -359,6 +359,188 @@ async function auditarContaBaixa(
     depois,
   });
   return depois;
+}
+
+export function valorDevido(parcela: Pick<Parcela, "saldo" | "valorTotal">) {
+  return Money.of(parcela.saldo ?? parcela.valorTotal);
+}
+
+export async function gravarBaixa(
+  tx: TransacaoFinanceira,
+  ctx: Contexto,
+  atual: Conta,
+  parcela: Parcela,
+  entrada: {
+    dados: Pick<DadosBaixa, "tipoPagamentoId">;
+    tipo: "receber" | "pagar";
+    contaCaixaId: bigint;
+    dataBaixa: string;
+    dataCompensacao: string | null;
+    cheque: Awaited<ReturnType<typeof dadosDoCheque>>;
+    valores: ReturnType<typeof calcularBaixa>;
+    ajuste: Ajuste[];
+    historico: string | null;
+    parcial: boolean;
+    lotePagamentoId?: bigint;
+  },
+) {
+  const {
+    contaCaixaId,
+    tipo,
+    dados,
+    dataBaixa,
+    dataCompensacao,
+    cheque,
+    valores,
+    ajuste,
+    historico,
+    parcial,
+    lotePagamentoId,
+  } = entrada;
+  const escritorioId = BigInt(ctx.escritorioId);
+  const valor = valorMonetario(valores.movimentado);
+  const movimento = await registrarExtrato(tx, ctx, tipo, {
+    contaCaixaId,
+    lancamentoId: parcela.id,
+    categoriaContaId: atual.categoriaContaId,
+    dataBaixa,
+    descontoBaixa: valores.desconto.toString(),
+    dataCompensacao,
+    dataPrevisaoCompensacao: parcela.dtVencimento,
+    entradaValor: tipo === "receber" ? valor : "0.00",
+    saidaValor: tipo === "pagar" ? valor : "0.00",
+    historico,
+    lotePagamentoId,
+  });
+  if (ajuste.length) {
+    await tx.insert(lancamentoProfissionalAjuste).values(
+      ajuste.map((a) => ({
+        escritorioId,
+        lancamentoProfissionalId: a.rateio.id,
+        extratoId: movimento.id,
+        tipo: a.tipo,
+        valor: a.valor.toString(),
+        criadoPor: BigInt(ctx.usuario.id),
+        criadoEm: ctx.agora,
+      })),
+    );
+  }
+  const [novaParcela] = await tx
+    .update(lancamento)
+    .set({
+      ...cheque,
+      tipoPagamentoId: dados.tipoPagamentoId,
+      dtPagamento: parcial ? null : dataBaixa,
+      extratoId: parcial ? null : movimento.id,
+      acrescimo: parcial ? parcela.acrescimo : valores.acrescimo.toString(),
+      desconto: parcial ? parcela.desconto : valores.desconto.toString(),
+      valorTotal: valorMonetario(valores.total),
+      saldo: valorMonetario(valores.saldo),
+      atualizadoEm: ctx.agora,
+      atualizadoPor: BigInt(ctx.usuario.id),
+    })
+    .where(filtroParcela(escritorioId, parcela.id))
+    .returning();
+  await registrarAuditoria(tx, ctx, {
+    entidade: "lancamento",
+    entidadeId: parcela.id,
+    acao: "alterar",
+    antes: parcela,
+    depois: novaParcela,
+  });
+  return { parcela: novaParcela, movimento };
+}
+
+export async function reverterBaixa(
+  tx: TransacaoFinanceira,
+  ctx: Contexto,
+  parcela: Parcela,
+  origem: Movimento,
+  motivo: string,
+  parcial = false,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  exigirMovimentoEmVigor(origem);
+  const [movimento] = await estornarExtratos(tx, ctx, [origem], motivo);
+  const remanescentes = await tx
+    .select({
+      entrada: extrato.entradaValor,
+      saida: extrato.saidaValor,
+    })
+    .from(extrato)
+    .where(
+      and(
+        eq(extrato.escritorioId, escritorioId),
+        eq(extrato.lancamentoId, parcela.id),
+        isNull(extrato.canceladoEm),
+        isNull(extrato.estornoDeId),
+      ),
+    );
+  const pagos = remanescentes.reduce(
+    (soma, v) => soma.plus(v.entrada).plus(v.saida),
+    zero,
+  );
+  const base = parcial
+    ? Money.of(parcela.valorTotal).plus(origem.descontoBaixa)
+    : Money.of(parcela.valorTotal)
+        .minus(parcela.acrescimo ?? "0")
+        .plus(parcela.desconto ?? "0");
+  const rateios = await tx
+    .select({ id: lancamentoProfissional.id })
+    .from(lancamentoProfissional)
+    .where(
+      and(
+        eq(lancamentoProfissional.escritorioId, escritorioId),
+        eq(lancamentoProfissional.lancamentoId, parcela.id),
+      ),
+    );
+  await tx
+    .update(lancamentoProfissionalAjuste)
+    .set({
+      estornadoEm: ctx.agora,
+      atualizadoEm: ctx.agora,
+      atualizadoPor: BigInt(ctx.usuario.id),
+    })
+    .where(
+      and(
+        eq(lancamentoProfissionalAjuste.escritorioId, escritorioId),
+        parcial || !rateios.length
+          ? eq(lancamentoProfissionalAjuste.extratoId, origem.id)
+          : or(
+              eq(lancamentoProfissionalAjuste.extratoId, origem.id),
+              and(
+                isNull(lancamentoProfissionalAjuste.extratoId),
+                inArray(
+                  lancamentoProfissionalAjuste.lancamentoProfissionalId,
+                  rateios.map((r) => r.id),
+                ),
+              ),
+            ),
+        isNull(lancamentoProfissionalAjuste.estornadoEm),
+      ),
+    );
+  const [novaParcela] = await tx
+    .update(lancamento)
+    .set({
+      dtPagamento: null,
+      extratoId: null,
+      acrescimo: "0.00",
+      desconto: "0.00",
+      valorTotal: valorMonetario(base),
+      saldo: pagos.isZero() ? null : valorMonetario(base.minus(pagos)),
+      atualizadoEm: ctx.agora,
+      atualizadoPor: BigInt(ctx.usuario.id),
+    })
+    .where(filtroParcela(escritorioId, parcela.id))
+    .returning();
+  await registrarAuditoria(tx, ctx, {
+    entidade: "lancamento",
+    entidadeId: parcela.id,
+    acao: "estornar",
+    antes: parcela,
+    depois: { ...novaParcela, motivo, estornoId: movimento.id },
+  });
+  return { parcela: novaParcela, movimento };
 }
 
 async function aplicarBaixa(
@@ -437,55 +619,24 @@ async function aplicarBaixa(
       );
       if (token) return { estado: "confirmacao" as const, token };
     }
-    const valor = valorMonetario(valores.movimentado);
-    const movimento = await registrarExtrato(tx, ctx, tipo, {
-      contaCaixaId: caixa.id,
-      lancamentoId: parcela.id,
-      categoriaContaId: atual.categoriaContaId,
-      dataBaixa,
-      descontoBaixa: valores.desconto.toString(),
-      dataCompensacao,
-      dataPrevisaoCompensacao: parcela.dtVencimento,
-      entradaValor: tipo === "receber" ? valor : "0.00",
-      saidaValor: tipo === "pagar" ? valor : "0.00",
-      historico,
-    });
-    if (ajuste.length) {
-      await tx.insert(lancamentoProfissionalAjuste).values(
-        ajuste.map((a) => ({
-          escritorioId,
-          lancamentoProfissionalId: a.rateio.id,
-          extratoId: movimento.id,
-          tipo: a.tipo,
-          valor: a.valor.toString(),
-          criadoPor: BigInt(ctx.usuario.id),
-          criadoEm: ctx.agora,
-        })),
-      );
-    }
-    const [novaParcela] = await tx
-      .update(lancamento)
-      .set({
-        ...cheque,
-        tipoPagamentoId: dados.tipoPagamentoId,
-        dtPagamento: parcial ? null : dataBaixa,
-        extratoId: parcial ? null : movimento.id,
-        acrescimo: parcial ? parcela.acrescimo : valores.acrescimo.toString(),
-        desconto: parcial ? parcela.desconto : valores.desconto.toString(),
-        valorTotal: valorMonetario(valores.total),
-        saldo: valorMonetario(valores.saldo),
-        atualizadoEm: ctx.agora,
-        atualizadoPor: BigInt(ctx.usuario.id),
-      })
-      .where(filtroParcela(escritorioId, parcela.id))
-      .returning();
-    await registrarAuditoria(tx, ctx, {
-      entidade: "lancamento",
-      entidadeId: parcela.id,
-      acao: "alterar",
-      antes: parcela,
-      depois: novaParcela,
-    });
+    const { parcela: novaParcela, movimento } = await gravarBaixa(
+      tx,
+      ctx,
+      atual,
+      parcela,
+      {
+        contaCaixaId: caixa.id,
+        tipo,
+        dados,
+        dataBaixa,
+        dataCompensacao,
+        cheque,
+        valores,
+        ajuste,
+        historico,
+        parcial,
+      },
+    );
     await recalcularSaldos(tx, ctx, caixas);
     return {
       estado: "baixada" as const,
@@ -542,86 +693,14 @@ async function desquitar(
     const [origem] = movimentos;
     if (origem.lancamentoId !== parcela.id || movimentos.length !== 1)
       conflito("O movimento não pertence a esta parcela.");
-    exigirMovimentoEmVigor(origem);
-    const [movimento] = await estornarExtratos(tx, ctx, [origem], motivo);
-    const remanescentes = await tx
-      .select({
-        entrada: extrato.entradaValor,
-        saida: extrato.saidaValor,
-      })
-      .from(extrato)
-      .where(
-        and(
-          eq(extrato.escritorioId, escritorioId),
-          eq(extrato.lancamentoId, parcela.id),
-          isNull(extrato.canceladoEm),
-          isNull(extrato.estornoDeId),
-        ),
-      );
-    const pagos = remanescentes.reduce(
-      (soma, v) => soma.plus(v.entrada).plus(v.saida),
-      zero,
+    const { parcela: novaParcela, movimento } = await reverterBaixa(
+      tx,
+      ctx,
+      parcela,
+      origem,
+      motivo,
+      parcial,
     );
-    const base = parcial
-      ? Money.of(parcela.valorTotal).plus(origem.descontoBaixa)
-      : Money.of(parcela.valorTotal)
-          .minus(parcela.acrescimo ?? "0")
-          .plus(parcela.desconto ?? "0");
-    const rateios = await tx
-      .select({ id: lancamentoProfissional.id })
-      .from(lancamentoProfissional)
-      .where(
-        and(
-          eq(lancamentoProfissional.escritorioId, escritorioId),
-          eq(lancamentoProfissional.lancamentoId, parcela.id),
-        ),
-      );
-    await tx
-      .update(lancamentoProfissionalAjuste)
-      .set({
-        estornadoEm: ctx.agora,
-        atualizadoEm: ctx.agora,
-        atualizadoPor: BigInt(ctx.usuario.id),
-      })
-      .where(
-        and(
-          eq(lancamentoProfissionalAjuste.escritorioId, escritorioId),
-          parcial || !rateios.length
-            ? eq(lancamentoProfissionalAjuste.extratoId, origem.id)
-            : or(
-                eq(lancamentoProfissionalAjuste.extratoId, origem.id),
-                and(
-                  isNull(lancamentoProfissionalAjuste.extratoId),
-                  inArray(
-                    lancamentoProfissionalAjuste.lancamentoProfissionalId,
-                    rateios.map((r) => r.id),
-                  ),
-                ),
-              ),
-          isNull(lancamentoProfissionalAjuste.estornadoEm),
-        ),
-      );
-    const [novaParcela] = await tx
-      .update(lancamento)
-      .set({
-        dtPagamento: null,
-        extratoId: null,
-        acrescimo: "0.00",
-        desconto: "0.00",
-        valorTotal: valorMonetario(base),
-        saldo: pagos.isZero() ? null : valorMonetario(base.minus(pagos)),
-        atualizadoEm: ctx.agora,
-        atualizadoPor: BigInt(ctx.usuario.id),
-      })
-      .where(filtroParcela(escritorioId, parcela.id))
-      .returning();
-    await registrarAuditoria(tx, ctx, {
-      entidade: "lancamento",
-      entidadeId: parcela.id,
-      acao: "estornar",
-      antes: parcela,
-      depois: { ...novaParcela, motivo, estornoId: movimento.id },
-    });
     await recalcularSaldos(tx, ctx, caixas);
     return {
       parcela: novaParcela,

@@ -55,7 +55,7 @@ Desquitar, excluir e descompensar exigem as permissões `financeiro:desquitar`, 
 
 **Testes:** as RN de lote; um lote com uma parcela cancelada a ignora (D-02).
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): operar lotes de pagamento`.
 
 ## Tarefa 04.5 — Fluxo de caixa e dashboards financeiros
 `fluxo.service.ts`: o analítico e o sintético por período, projetados pelo **saldo devido**, com a linha **"Atrasados"** (D-06), sem canceladas e com os dias em ordem.

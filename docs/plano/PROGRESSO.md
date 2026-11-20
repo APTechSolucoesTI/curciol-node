@@ -34,7 +34,8 @@
 | 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | `8cf4ade` |
 | 2026-11-20 | 04.1 | Migração com 18 tabelas financeiras, precisão decimal, referências por escritório e estorno sem apagar a linha original. | `3320d7b` |
 | 2026-11-20 | 04.2 | Contas e parcelas com numeração transacional, datas mensais, rateio, edição, cancelamento e auditoria. | `0186584` |
-| 2026-11-20 | 04.3 | Quitações totais e parciais, descontos, estornos e movimentos de caixa com saldos transacionais e auditoria. | feat(financeiro): registrar baixas e estornos |
+| 2026-11-20 | 04.3 | Quitações totais e parciais, descontos, estornos e movimentos de caixa com saldos transacionais e auditoria. | `d4735ec` |
+| 2026-11-20 | 04.4 | Quitação, compensação, desfazimento e visão de lotes no extrato, com controle por escritório. | feat(financeiro): operar lotes de pagamento |
 
 ## Autorrevisão PRE.1
 

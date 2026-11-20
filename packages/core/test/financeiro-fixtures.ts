@@ -1,5 +1,8 @@
 import {
   categoriaConta,
+  contaCaixa,
+  tipoContaCaixa,
+  tipoExtrato,
   lancamento,
   tipoConta,
   tipoDocFinanceiroPadrao,
@@ -117,4 +120,76 @@ export function parcelas(escritorioId: bigint, contaId: bigint) {
       ),
     )
     .orderBy(asc(lancamento.parcela));
+}
+
+export async function fixture(nome: string) {
+  const base = await preparar(nome);
+  const { escritorioId, boleto } = base;
+  base.ctx.agora = new Date("2026-11-20T15:00:00Z");
+  const [dinheiro, bancario] = await dbTeste
+    .insert(tipoContaCaixa)
+    .values([
+      { escritorioId, nome: "Dinheiro", codigo: "dinheiro" },
+      { escritorioId, nome: "Banco", codigo: "banco" },
+    ])
+    .returning();
+  const [principal, reserva] = await dbTeste
+    .insert(contaCaixa)
+    .values([
+      {
+        escritorioId,
+        nome: "Principal",
+        tipoContaCaixaId: dinheiro.id,
+        dtInicial: "2026-11-01",
+        saldoInicial: "0.00",
+        saldo: "0.00",
+      },
+      {
+        escritorioId,
+        nome: "Reserva",
+        tipoContaCaixaId: dinheiro.id,
+        dtInicial: "2026-11-02",
+        saldoInicial: "500.00",
+        saldo: "500.00",
+      },
+    ])
+    .returning();
+  await dbTeste
+    .insert(tipoExtrato)
+    .values(
+      (["receber", "pagar", "entrada", "saida", "transferencia"] as const).map(
+        (codigo) => ({ escritorioId, codigo, nome: codigo }),
+      ),
+    );
+  const [cheque] = await dbTeste
+    .insert(tipoPagamento)
+    .values({ escritorioId, codigo: "cheque", nome: "Cheque" })
+    .returning();
+  const dadosBaixa = {
+    contaCaixaId: principal.id,
+    tipoPagamentoId: boleto.id,
+    dataBaixa: "2026-11-19",
+  };
+  return {
+    ...base,
+    principal,
+    reserva,
+    dinheiro,
+    bancario,
+    cheque,
+    dadosBaixa,
+  };
+}
+
+export async function saldo(escritorioId: bigint, caixaId: bigint) {
+  const [caixa] = await dbTeste
+    .select()
+    .from(contaCaixa)
+    .where(
+      and(
+        eq(contaCaixa.escritorioId, escritorioId),
+        eq(contaCaixa.id, caixaId),
+      ),
+    );
+  return [caixa.saldo, caixa.saldoNaoCompensado];
 }

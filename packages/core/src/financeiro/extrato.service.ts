@@ -446,12 +446,14 @@ export async function atualizarCompensacao(
   ctx: Contexto,
   movimentos: Movimento[],
   caixas: ReadonlyMap<bigint, ContaCaixa>,
-  op: { data: string } | { motivo: string },
+  op: { data: string; aceitarCaixaInativa?: boolean } | { motivo: string },
 ) {
   const compensar = "data" in op;
   const novas: Movimento[] = [];
   for (const antes of movimentos) {
     exigirMovimentoEmVigor(antes);
+    const caixa = caixas.get(antes.contaCaixaId)!;
+    if ("data" in op && !op.aceitarCaixaInativa) exigirCaixaAtiva(caixa);
     if (antes.compensado === compensar) {
       conflito(
         compensar
@@ -461,12 +463,7 @@ export async function atualizarCompensacao(
     }
     const data =
       "data" in op
-        ? validarDataCompensacao(
-            ctx,
-            caixas.get(antes.contaCaixaId)!,
-            op.data,
-            antes.dataBaixa,
-          )
+        ? validarDataCompensacao(ctx, caixa, op.data, antes.dataBaixa)
         : null;
     const [depois] = await tx
       .update(extrato)

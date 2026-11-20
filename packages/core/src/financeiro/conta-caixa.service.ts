@@ -57,7 +57,6 @@ export function validarDataCompensacao(
   entrada: string,
   dataBaixa: string | null,
 ) {
-  exigirCaixaAtiva(caixa);
   const data = normalizarVencimento(entrada);
   if (data > hojeFinanceiro(ctx.agora))
     invalido("A data de compensação não pode ser superior à data de hoje.");
