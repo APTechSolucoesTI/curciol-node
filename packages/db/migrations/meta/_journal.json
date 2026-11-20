@@ -71,6 +71,13 @@
       "when": 1795194824796,
       "tag": "0009_inativacao_cadastros_gerais",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795196035374,
+      "tag": "0010_financeiro_core",
+      "breakpoints": true
     }
   ]
 }

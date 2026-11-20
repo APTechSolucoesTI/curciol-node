@@ -1,11 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
   date,
-  foreignKey,
   index,
   integer,
   pgTable,
@@ -22,7 +20,9 @@ import {
   exclusaoLogica,
   identidade,
   percentual,
+  referenciaLocal,
 } from "./_comum.ts";
+import { conta } from "./financeiro.ts";
 import { cidade } from "./geografia.ts";
 import { arquivo, escritorio } from "./plataforma.ts";
 
@@ -30,19 +30,6 @@ const id = (nome: string) => bigint(nome, { mode: "bigint" });
 
 function escritorioLocal() {
   return escritorioId().references(() => escritorio.id);
-}
-
-function referenciaLocal(
-  nome: string,
-  origem: { escritorioId: AnyPgColumn },
-  coluna: AnyPgColumn,
-  destino: { escritorioId: AnyPgColumn; id: AnyPgColumn },
-) {
-  return foreignKey({
-    name: nome,
-    columns: [origem.escritorioId, coluna],
-    foreignColumns: [destino.escritorioId, destino.id],
-  });
 }
 
 export const nacionalidade = pgTable("nacionalidade", {
@@ -547,9 +534,11 @@ export const contaProfissional = pgTable(
     percentual: percentual("percentual"),
     valor: dinheiro("valor"),
     ordem: integer("ordem"),
+    ...colunasAuditoria(),
   },
   (t) => [
     referenciaLocal("conta_profissional_pessoa_fk", t, t.pessoaId, pessoa),
+    referenciaLocal("conta_profissional_conta_fk", t, t.contaId, conta),
     index("conta_profissional_conta_idx").on(t.escritorioId, t.contaId),
     index("conta_profissional_pessoa_idx").on(t.escritorioId, t.pessoaId),
   ],

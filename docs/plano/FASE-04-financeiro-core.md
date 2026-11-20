@@ -17,7 +17,7 @@
 - As colunas `anterior_publicacao` e `recebido_sem_repasse` em `lancamento` (relatório 07, RN-LEV).
 - `fluxo_caixa_analitico` e `fluxo_caixa_sintetico` **não** viram tabelas: são consultas (tarefa 04.5).
 
-- [ ] Commit.
+- [x] Commit `feat(db): schema do núcleo financeiro`.
 
 ## Tarefa 04.2 — Contas e parcelas
 `packages/core/src/financeiro/conta.service.ts`:

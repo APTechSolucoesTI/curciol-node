@@ -1,4 +1,11 @@
-import { bigint, customType, numeric, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  customType,
+  foreignKey,
+  numeric,
+  timestamp,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 
 export const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -33,4 +40,17 @@ export function dinheiro(nome: string) {
 
 export function percentual(nome: string) {
   return numeric(nome, { precision: 12, scale: 8 });
+}
+
+export function referenciaLocal(
+  nome: string,
+  origem: { escritorioId: AnyPgColumn },
+  coluna: AnyPgColumn,
+  destino: { escritorioId: AnyPgColumn; id: AnyPgColumn },
+) {
+  return foreignKey({
+    name: nome,
+    columns: [origem.escritorioId, coluna],
+    foreignColumns: [destino.escritorioId, destino.id],
+  });
 }
