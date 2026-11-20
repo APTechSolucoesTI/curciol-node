@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   inet,
   jsonb,
@@ -14,6 +15,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { escritorioId, identidade } from "./_comum.ts";
+import { pessoa } from "./pessoas.ts";
 import { escritorio } from "./plataforma.ts";
 import { usuario } from "./usuario.ts";
 
@@ -132,6 +134,12 @@ export const sessao = pgTable(
     index("sessao_usuario_idx").on(t.usuarioId),
     index("sessao_escritorio_idx").on(t.escritorioId),
     index("sessao_log_acesso_idx").on(t.logAcessoId),
+    index("sessao_pessoa_idx").on(t.escritorioId, t.pessoaId),
+    foreignKey({
+      name: "sessao_pessoa_escritorio_fk",
+      columns: [t.escritorioId, t.pessoaId],
+      foreignColumns: [pessoa.escritorioId, pessoa.id],
+    }),
     check("sessao_hash_ck", sql`${t.id} ~ '^[0-9a-f]{64}$'`),
     check(
       "sessao_titular_ck",
@@ -173,7 +181,9 @@ export const tokenUsoUnico = pgTable(
       ],
     }).notNull(),
     usuarioId: usuarioRef(),
-    pessoaId: bigint("pessoa_id", { mode: "bigint" }),
+    pessoaId: bigint("pessoa_id", { mode: "bigint" }).references(
+      () => pessoa.id,
+    ),
     dados: jsonb("dados")
       .$type<Record<string, unknown>>()
       .default({})
@@ -183,6 +193,7 @@ export const tokenUsoUnico = pgTable(
   },
   (t) => [
     index("token_uso_unico_usuario_idx").on(t.usuarioId),
+    index("token_uso_unico_pessoa_idx").on(t.pessoaId),
     check("token_uso_unico_hash_ck", sql`${t.hash} ~ '^[0-9a-f]{64}$'`),
     check(
       "token_uso_unico_finalidade_ck",

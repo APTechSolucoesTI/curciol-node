@@ -143,6 +143,18 @@ it("rejeita CNPJ inválido e campos de integração em gravações básicas", as
   ).toBe(400);
 });
 
+it("devolve erro de validação ao cadastrar ou trocar para cidade inexistente", async () => {
+  const atual = await sessao("escritorios:criar", "escritorios:editar");
+  const api = criarApiEscritorios(async () => atual);
+  const registro = String(atual.escritorioId);
+  const dadosInvalidos = { ...dados, cidadeId: "999999" };
+  expect((await api.criar(req("POST", "", dadosInvalidos))).status).toBe(400);
+  expect(
+    (await api.editar(req("PUT", registro, dadosInvalidos), params(registro)))
+      .status,
+  ).toBe(400);
+});
+
 it("devolve apenas a situação das integrações do escritório ativo", async () => {
   const atual = await sessao("escritorios:ver");
   const outro = await criarEscritorio(dbTeste, { codigo: "outro-office" });

@@ -29,6 +29,48 @@
       "when": 1795139765805,
       "tag": "0003_token_totp_e_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795176234784,
+      "tag": "0004_pessoas_cadastros",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795176607746,
+      "tag": "0005_ampliar_rg_cin",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795177536592,
+      "tag": "0006_usuario_profissional_exclusivo",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795189052973,
+      "tag": "0007_inativar_classificacao_contraparte",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795189913278,
+      "tag": "0008_programas_pessoas",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795194824796,
+      "tag": "0009_inativacao_cadastros_gerais",
+      "breakpoints": true
     }
   ]
 }

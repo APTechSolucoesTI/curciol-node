@@ -1,0 +1,1 @@
+ALTER TABLE "classificacoes_contraparte_dados" ADD COLUMN "excluido_em" timestamp with time zone;

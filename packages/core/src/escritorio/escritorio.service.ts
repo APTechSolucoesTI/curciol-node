@@ -1,4 +1,5 @@
 import {
+  cidade,
   escritorio,
   escritorioIntegracao,
   usuarioEscritorio,
@@ -148,8 +149,23 @@ function codigoEmUso() {
   );
 }
 
+async function exigirCidade(tx: Transacao, id: bigint) {
+  const [encontrada] = await tx
+    .select({ id: cidade.id })
+    .from(cidade)
+    .where(eq(cidade.id, id))
+    .for("key share");
+  if (!encontrada)
+    throw new ErroNegocio(
+      "cidade_invalida",
+      "Selecione uma cidade válida",
+      400,
+    );
+}
+
 export async function criarEscritorio(ctx: Contexto, dados: DadosEscritorio) {
   return ctx.db.transaction(async (tx) => {
+    await exigirCidade(tx, dados.cidadeId);
     const [novo] = await tx
       .insert(escritorio)
       .values({
@@ -193,6 +209,11 @@ async function atualizar(
     .where(filtro)
     .for("update");
   if (!anterior) throw naoEncontrado();
+  if (
+    camposAlterados.cidadeId !== undefined &&
+    camposAlterados.cidadeId !== anterior.cidadeId
+  )
+    await exigirCidade(tx, camposAlterados.cidadeId);
   const [atual] = await tx
     .update(escritorio)
     .set({

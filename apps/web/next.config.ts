@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
     "@curciol/ui",
     "@curciol/db",
     "@curciol/core",
+    "@curciol/integrations",
     "@curciol/shared",
   ],
 };

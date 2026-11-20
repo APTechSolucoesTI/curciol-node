@@ -6,6 +6,7 @@ const camposSensiveis = [
   "token",
   "cpf",
   "cnpj",
+  "rgie",
   "email",
   "telefone",
   "endereco",

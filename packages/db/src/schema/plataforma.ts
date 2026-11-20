@@ -21,6 +21,7 @@ import {
   exclusaoLogica,
   identidade,
 } from "./_comum.ts";
+import { cidade } from "./geografia.ts";
 import { usuario } from "./usuario.ts";
 
 export const escritorio = pgTable(
@@ -30,8 +31,9 @@ export const escritorio = pgTable(
     codigo: text("codigo").notNull().unique(),
     // PENDENCIA PEND-005: identificador legado opcional para o ETL.
     systemUnitId: bigint("system_unit_id", { mode: "bigint" }).unique(),
-    // PENDENCIA PEND-006: a tabela global de cidades entra na fase 03.
-    cidadeId: bigint("cidade_id", { mode: "bigint" }).notNull(),
+    cidadeId: bigint("cidade_id", { mode: "bigint" })
+      .notNull()
+      .references(() => cidade.id),
     nome: text("nome").notNull(),
     cnpj: text("cnpj").notNull(),
     telefone: text("telefone").notNull(),
@@ -127,7 +129,10 @@ export const arquivo = pgTable(
     caminho: text("caminho").notNull(),
     ...colunasAuditoria(),
   },
-  (t) => [index("arquivo_escritorio_idx").on(t.escritorioId)],
+  (t) => [
+    index("arquivo_escritorio_idx").on(t.escritorioId),
+    unique("arquivo_escritorio_id_unique").on(t.escritorioId, t.id),
+  ],
 );
 
 export const notificacao = pgTable(
