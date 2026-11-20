@@ -36,7 +36,7 @@
 - grupos com os nomes de hoje (Admin, Agendamentos, Atendimento, Pessoas, Processos, Contratos, Documentos, Financeiro, Financeiro do agendamento, Tarefas, Dashboard, Configurações, Básico) **mais** o grupo **Sócio**;
 - um `programa` para cada item do menu (fase 00.4), com as ações padrão `ver`, `criar`, `editar`, `excluir`. As ações especiais (`quitar`, `desquitar`, `compensar`, `descompensar`, `exportar`, `gerar_financeiro`, `desfazer_financeiro`, `alterar_status`, `invalidar`, `reabrir`) entram em cada fase, na tarefa de API do módulo, como uma migração de dados idempotente.
 
-- [ ] Teste de esquema → commit `feat(db): schema de acesso`.
+- [x] Teste de esquema → commit `feat(db): schema de acesso`.
 
 ## Tarefa 02.2 — Senhas e login da equipe
 

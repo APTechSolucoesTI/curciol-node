@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { notificacao } from "@curciol/db/schema";
 import type { SessaoApi } from "@curciol/core/contexto";
 import { afterEach, expect, it, vi } from "vitest";
-import { criarEscritorio } from "../../../packages/db/test/fixtures";
+import {
+  criarEscritorio,
+  garantirUsuarioTeste,
+} from "../../../packages/db/test/fixtures";
 import { dbTeste } from "../../../packages/db/test/setup";
 import { notificar } from "@curciol/core/notificacoes";
 import { criarTopo, criarMarcacaoDeLeitura } from "../src/lib/api/topo";
@@ -14,6 +17,7 @@ import {
 afterEach(() => vi.unstubAllEnvs());
 
 async function sessao(idUsuario = 1, codigo = "teste"): Promise<SessaoApi> {
+  await garantirUsuarioTeste(dbTeste, idUsuario);
   const office = await criarEscritorio(dbTeste, { codigo });
   return {
     db: dbTeste,

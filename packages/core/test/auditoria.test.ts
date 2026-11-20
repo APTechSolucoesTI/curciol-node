@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { auditoria } from "@curciol/db/schema";
 import { expect, it } from "vitest";
-import { criarEscritorio } from "../../db/test/fixtures";
+import { criarEscritorio, garantirUsuarioTeste } from "../../db/test/fixtures";
 import { dbTeste } from "../../db/test/setup";
 import { registrarAuditoria } from "../src/auditoria";
 import type { Contexto } from "../src/contexto";
 
 async function contextoDeTeste(): Promise<Contexto> {
+  await garantirUsuarioTeste(dbTeste, 2);
   const office = await criarEscritorio(dbTeste);
   return {
     db: dbTeste,

@@ -9,6 +9,12 @@
     "incremental": true,
     "allowJs": true
   },
-  "include": ["next-env.d.ts", ".next/types/**/*.ts", "src/**/*", "test/**/*"],
+  "include": [
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    "src/**/*",
+    "test/**/*",
+    "scripts/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }

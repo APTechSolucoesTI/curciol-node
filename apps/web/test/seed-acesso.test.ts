@@ -1,0 +1,49 @@
+import { grupo, programa } from "@curciol/db/schema";
+import { eq } from "drizzle-orm";
+import { expect, it } from "vitest";
+import { dbTeste } from "../../../packages/db/test/setup";
+import { menuPorHref } from "../src/components/layout/menu";
+import { semearAcessoDoMenu } from "../src/lib/seed-acesso";
+
+it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações especiais", async () => {
+  await semearAcessoDoMenu(dbTeste);
+  const originais = await dbTeste.select().from(programa);
+  expect(originais.map(({ codigo }) => codigo).sort()).toEqual(
+    [...menuPorHref.values()].map(({ programa }) => programa).sort(),
+  );
+  expect(
+    originais.every(
+      ({ acoes }) => acoes.join(",") === "ver,criar,editar,excluir",
+    ),
+  ).toBe(true);
+  await dbTeste
+    .update(programa)
+    .set({ acoes: ["ver", "acao_especial"] })
+    .where(eq(programa.codigo, "escritorios"));
+  await semearAcessoDoMenu(dbTeste);
+  const programas = await dbTeste.select().from(programa);
+  expect(programas).toHaveLength(originais.length);
+  expect(
+    programas.find(({ codigo }) => codigo === "escritorios")?.acoes,
+  ).toEqual(["ver", "acao_especial"]);
+  const grupos = await dbTeste.select().from(grupo);
+  expect(new Set(grupos.map(({ codigo }) => codigo)).size).toBe(grupos.length);
+  expect(grupos.map(({ nome }) => nome)).toEqual(
+    expect.arrayContaining([
+      "Admin",
+      "Agendamentos",
+      "Atendimento",
+      "Pessoas",
+      "Processos",
+      "Contratos",
+      "Documentos",
+      "Financeiro",
+      "Financeiro do agendamento",
+      "Tarefas",
+      "Dashboard",
+      "Configurações",
+      "Básico",
+      "Sócio",
+    ]),
+  );
+});

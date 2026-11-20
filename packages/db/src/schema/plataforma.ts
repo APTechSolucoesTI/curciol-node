@@ -3,7 +3,6 @@ import {
   bigint,
   boolean,
   check,
-  customType,
   index,
   integer,
   jsonb,
@@ -15,15 +14,14 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { colunasAuditoria, escritorioId, exclusaoLogica } from "./_comum.ts";
-
-const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
-
-function identidade() {
-  return bigint("id", { mode: "bigint" })
-    .primaryKey()
-    .generatedByDefaultAsIdentity();
-}
+import {
+  bytea,
+  colunasAuditoria,
+  escritorioId,
+  exclusaoLogica,
+  identidade,
+} from "./_comum.ts";
+import { usuario } from "./usuario.ts";
 
 export const escritorio = pgTable(
   "escritorio",
@@ -97,7 +95,9 @@ export const auditoria = pgTable(
     }).notNull(),
     antes: jsonb("antes"),
     depois: jsonb("depois"),
-    usuarioId: bigint("usuario_id", { mode: "bigint" }),
+    usuarioId: bigint("usuario_id", { mode: "bigint" }).references(
+      () => usuario.id,
+    ),
     requestId: text("request_id").notNull(),
     criadoEm: timestamp("criado_em", { withTimezone: true })
       .defaultNow()
@@ -111,6 +111,7 @@ export const auditoria = pgTable(
     index("auditoria_entidade_idx").on(t.entidade, t.entidadeId),
     index("auditoria_criado_em_idx").on(t.criadoEm),
     index("auditoria_escritorio_idx").on(t.escritorioId, t.criadoEm),
+    index("auditoria_usuario_idx").on(t.usuarioId),
   ],
 );
 
@@ -134,8 +135,9 @@ export const notificacao = pgTable(
   {
     id: identidade(),
     escritorioId: escritorioId().references(() => escritorio.id),
-    // PENDENCIA PEND-006: a tabela usuario entra na fase 02.
-    usuarioId: bigint("usuario_id", { mode: "bigint" }).notNull(),
+    usuarioId: bigint("usuario_id", { mode: "bigint" })
+      .notNull()
+      .references(() => usuario.id),
     titulo: text("titulo").notNull(),
     mensagem: text("mensagem").notNull(),
     icone: text("icone"),
@@ -216,7 +218,9 @@ export const mensagemSaida = pgTable(
 export const preferenciaLista = pgTable(
   "preferencia_lista",
   {
-    usuarioId: bigint("usuario_id", { mode: "bigint" }).notNull(),
+    usuarioId: bigint("usuario_id", { mode: "bigint" })
+      .notNull()
+      .references(() => usuario.id),
     listKey: text("list_key").notNull(),
     config: jsonb("config").$type<Record<string, unknown>>().notNull(),
   },

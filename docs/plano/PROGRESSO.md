@@ -19,6 +19,7 @@
 | 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | `85d95bf` |
 | 2026-11-19 | 01.7 | Agendamento com lock no PostgreSQL, registro de execuções, notificações de falha e outbox com filtro de ambiente e retentativas. | `3b14170` |
 | 2026-11-19 | 01.8 | Cadastro do escritório ativo com CNPJ validado, logo privado, auditoria, inativação e estado das integrações. | `9d53d1e` |
+| 2026-11-19 | 02.1 | Migração de usuários, vínculos, permissões, sessões, tokens e logs do acesso. Seed idempotente de grupos e programas do menu. | feat(db): schema de acesso |
 
 ## Autorrevisão PRE.1
 
