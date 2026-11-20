@@ -38,17 +38,19 @@ Implementar todas as RN-PES da seção 4 do relatório, com estes destaques:
 
 **Testes:** um por RN, com o prefixo `01/RN-PES-NNN`. Os casos de borda da seção 9 viram testes.
 
-- [ ] Commit por grupo de regras: documento, contatos, grupos, exclusão.
+- [x] Commit por grupo de regras: documento, contatos, grupos, exclusão.
   - [x] Documentos, identificação e duplicidade → commit `feat(pessoas): validar documentos e duplicidades`.
   - [x] Contatos e sincronização do principal → commit `feat(pessoas): sincronizar contatos e telefone principal`.
   - [x] Papéis, vínculos e regras do profissional → commit `feat(pessoas): aplicar papéis e vínculos do cadastro`.
-  - [ ] Inativação e dependências.
+  - [x] Inativação e dependências → commit `feat(pessoas): inativar cadastros e aplicar consentimento`.
 
 Os testes do grupo de documentos cobrem RN-PES-001 a RN-PES-005, RN-PES-007 a RN-PES-009 e RN-PES-042. O RG/CIN fica normalizado e o aviso de duplicidade considera o valor normalizado no escritório. O tamanho de 16 caracteres permite todos os RGs que passam pela validação.
 
 Os testes de contatos em `packages/core/test/pessoa-contato.test.ts` cobrem RN-PES-020 a RN-PES-030. A gravação e a propagação de contatos ficam na mesma transação da pessoa. O encaminhamento de trocas ao APChat consta em PEND-022.
 
 Os testes em `packages/core/test/pessoa-papeis.test.ts` cobrem RN-PES-010 a RN-PES-013, RN-PES-031 a RN-PES-034, RN-PES-052, RN-PES-060 e RN-PES-061. A edição da parte contrária preserva classificações já vinculadas a processos. O vínculo do profissional com a conta usa `usuario.pessoa_id`, com unicidade nos dois sentidos.
+
+Os testes de inativação e consentimento em `packages/core/test/pessoa-inativacao.test.ts` verificam RN-PES-006, RN-PES-070, RN-PES-072, RN-PES-080 e RN-PES-081. O CEP (RN-PES-050) entra na 03.3. A apresentação e o retorno aos formulários (RN-PES-040, RN-PES-062 e RN-PES-091) pertencem à 03.4. A integração de contatos (RN-PES-092), os templates padrão (RN-PES-090) e o acesso de clientes ao portal pertencem às fases 08, 10 e 13.
 
 ## Tarefa 03.3 — Integrações de cadastro
 - `packages/integrations/brasilapi/`: `consultarCep(cep)` e `consultarCnpj(cnpj)`, com fake.

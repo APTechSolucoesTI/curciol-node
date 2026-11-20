@@ -286,8 +286,16 @@ async function gravarClassificacoes(
       .select({ id: tabela.id })
       .from(tabela)
       .where(
-        and(eq(tabela.escritorioId, escritorioId), inArray(tabela.id, ids)),
-      );
+        and(
+          eq(tabela.escritorioId, escritorioId),
+          inArray(tabela.id, ids),
+          papel === "contraparte"
+            ? isNull(classificacoesContraparteDados.excluidoEm)
+            : undefined,
+        ),
+      )
+      .orderBy(tabela.id)
+      .for("key share");
     if (registros.length !== ids.length)
       naoEncontrado("Classificação não encontrada.");
   }

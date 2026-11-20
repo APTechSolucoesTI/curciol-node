@@ -3,6 +3,10 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import {
+  confirmarRetiradaConsentimento,
+  type LembretesPessoa,
+} from "./consentimento.ts";
 import { salvarContatosPessoa, type DadosContatos } from "./contato.service.ts";
 import {
   type TipoDocumentoPessoa,
@@ -28,6 +32,8 @@ type DadosPessoa = DadosContatos &
     orgaoEmissor?: string | null;
     registroProfissional?: string | null;
     orgaoRegistroProfissional?: string | null;
+    aceitaReceberMensagensWhatsapp?: boolean;
+    confirmarRetiradaConsentimento?: boolean;
   };
 
 type ResultadoPessoa =
@@ -104,6 +110,7 @@ async function bloquearDocumentos(
 export async function salvarPessoa(
   ctx: Contexto,
   dados: DadosPessoa,
+  lembretes?: LembretesPessoa,
 ): Promise<ResultadoPessoa> {
   const escritorioId = BigInt(ctx.escritorioId);
   const nome = dados.nome.trim().replace(/\s+/g, " ").toUpperCase();
@@ -235,6 +242,10 @@ export async function salvarPessoa(
       registroProfissional: registro,
       orgaoRegistroProfissional: orgao,
       tipoProfissionalId,
+      aceitaReceberMensagensWhatsapp:
+        dados.aceitaReceberMensagensWhatsapp ??
+        anterior?.aceitaReceberMensagensWhatsapp ??
+        false,
       atualizadoEm: ctx.agora,
       atualizadoPor: BigInt(ctx.usuario.id),
     };
@@ -254,6 +265,18 @@ export async function salvarPessoa(
           })
           .returning();
     await salvarVinculosPessoa(tx, atual, dados, anterior === undefined);
+    if (
+      anterior?.aceitaReceberMensagensWhatsapp &&
+      !atual.aceitaReceberMensagensWhatsapp
+    )
+      await confirmarRetiradaConsentimento(
+        tx,
+        escritorioId,
+        atual.id,
+        dados.papel,
+        dados.confirmarRetiradaConsentimento,
+        lembretes,
+      );
     const contatos = await salvarContatosPessoa(
       tx,
       ctx,

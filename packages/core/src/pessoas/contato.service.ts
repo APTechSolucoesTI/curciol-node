@@ -666,6 +666,16 @@ async function gravarGrade(
   }
 }
 
+export async function bloquearContatosDoEscritorio(
+  tx: Transacao,
+  escritorioId: bigint,
+) {
+  const chave = escritorioId + ":contatos";
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${chave}::text, 0))`,
+  );
+}
+
 export async function salvarContatosPessoa(
   tx: Transacao,
   ctx: Contexto,
@@ -673,10 +683,7 @@ export async function salvarContatosPessoa(
   antes: Pessoa | undefined,
   dados: DadosContatos,
 ) {
-  const chave = atual.escritorioId + ":contatos";
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${chave}::text, 0))`,
-  );
+  await bloquearContatosDoEscritorio(tx, atual.escritorioId);
   const anteriores = await tx
     .select()
     .from(pessoaContato)

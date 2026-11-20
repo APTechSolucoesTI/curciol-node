@@ -154,6 +154,7 @@ export const classificacoesContraparteDados = pgTable(
     id: identidade(),
     escritorioId: escritorioLocal(),
     nome: varchar("nome", { length: 255 }).notNull(),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [

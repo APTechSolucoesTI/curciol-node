@@ -50,6 +50,13 @@
       "when": 1795177536592,
       "tag": "0006_usuario_profissional_exclusivo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795189052973,
+      "tag": "0007_inativar_classificacao_contraparte",
+      "breakpoints": true
     }
   ]
 }
