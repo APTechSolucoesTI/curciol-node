@@ -3,12 +3,14 @@ import {
   bigint,
   boolean,
   check,
+  index,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { bytea, colunasAuditoria, identidade } from "./_comum.ts";
+import { pessoa } from "./pessoas.ts";
 
 export const usuario = pgTable(
   "usuario",
@@ -28,11 +30,14 @@ export const usuario = pgTable(
     totpAtivo: boolean("totp_ativo").default(false).notNull(),
     totpUltimoPasso: bigint("totp_ultimo_passo", { mode: "number" }),
     ativo: boolean("ativo").default(true).notNull(),
-    pessoaId: bigint("pessoa_id", { mode: "bigint" }),
+    pessoaId: bigint("pessoa_id", { mode: "bigint" }).references(
+      () => pessoa.id,
+    ),
     ultimoAcessoEm: timestamp("ultimo_acesso_em", { withTimezone: true }),
     ...colunasAuditoria(),
   },
   (t) => [
+    index("usuario_pessoa_idx").on(t.pessoaId),
     uniqueIndex("usuario_login_ci_uidx").on(sql`lower(${t.login})`),
     uniqueIndex("usuario_email_ci_uidx")
       .on(sql`lower(${t.email})`)

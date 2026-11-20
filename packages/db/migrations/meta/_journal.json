@@ -29,6 +29,13 @@
       "when": 1795139765805,
       "tag": "0003_token_totp_e_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795176234784,
+      "tag": "0004_pessoas_cadastros",
+      "breakpoints": true
     }
   ]
 }

@@ -16,7 +16,9 @@
 - `idapchat` em `pessoa` e em `pessoa_contato`.
 - A senha do portal **não** fica em `pessoa`: vai para a tabela `portal_acesso`, da fase 13.
 
-- [ ] Esquema e fixtures (`criarPessoa`, `criarCliente`, `criarProfissional`) → commit.
+- [x] Esquema e fixtures (`criarPessoa`, `criarCliente`, `criarProfissional`) → commit `feat(db): schema de pessoas e cadastros gerais`.
+
+Os testes de banco em `packages/db/test/pessoas.test.ts` verificam o armazenamento de CPF/CNPJ (RN-PES-001) e os índices de contato principal (RN-PES-027). A normalização e a sincronização são verificadas na 03.2.
 
 ## Tarefa 03.2 — Services de pessoa
 Arquivos em `packages/core/src/pessoas/`: `pessoa.service.ts`, `contato.service.ts`, `documento.rules.ts`, `telefone.rules.ts`.

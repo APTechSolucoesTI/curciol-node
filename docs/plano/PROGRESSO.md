@@ -24,6 +24,7 @@
 | 2026-11-19 | 02.3 | Cadastro TOTP opcional ou inicial restrito, link único de redefinição e conteúdo protegido na fila de e-mail. | `94c87f7` |
 | 2026-11-19 | 02.4 | União de grupos e permissões diretas, proteção de contas Admin, revogação por troca de grupo e alertas de jobs por escritório. | `193de1b` |
 | 2026-11-20 | 02.5 | Login, perfil, gestão de usuários e grupos, sessões e logs, com autorização por escritório. | `f7444a2` |
+| 2026-11-20 | 03.1 | Migração de 25 tabelas de pessoas e cadastros, chaves por escritório, índices de documentos e contatos, fixtures e validação de cidade. | feat(db): schema de pessoas e cadastros gerais |
 
 ## Autorrevisão PRE.1
 

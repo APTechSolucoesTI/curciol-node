@@ -13,7 +13,7 @@ import {
   notificacao,
   preferenciaLista,
 } from "../src/schema/plataforma.ts";
-import { criarEscritorio } from "./fixtures.ts";
+import { criarEscritorio, criarPessoa } from "./fixtures.ts";
 import { dbTeste } from "./setup.ts";
 
 const usuarioInicial = {
@@ -133,6 +133,7 @@ it("controla vínculos e registra tentativas e log de acesso", async () => {
 
 it("persiste somente hashes válidos na sessão e no registro de token", async () => {
   const unidade = await criarEscritorio(dbTeste);
+  const titularPortal = await criarPessoa(dbTeste, unidade.id);
   const [equipe] = await dbTeste
     .insert(usuario)
     .values(usuarioInicial)
@@ -151,7 +152,7 @@ it("persiste somente hashes válidos na sessão e no registro de token", async (
   await dbTeste.insert(sessao).values({ ...entrada, id: "a".repeat(64) });
   await dbTeste.insert(sessao).values({
     id: "c".repeat(64),
-    pessoaId: 123n,
+    pessoaId: titularPortal.id,
     escritorioId: unidade.id,
     expiraEm,
     tipo: "portal",
@@ -161,7 +162,7 @@ it("persiste somente hashes válidos na sessão e no registro de token", async (
   await expect(
     dbTeste.insert(sessao).values({
       id: "d".repeat(64),
-      pessoaId: 123n,
+      pessoaId: titularPortal.id,
       expiraEm,
       tipo: "portal",
       ip: "127.0.0.1",
