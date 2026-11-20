@@ -11,6 +11,14 @@
 | 2026-11-19 | 00.3 | Next.js 15 standalone, Design System, temas e tabela configurável | `47017ca` |
 | 2026-11-19 | 00.4 | Menu do Curciol, páginas provisórias e E2E de navegação e tema | `b7b64bf` |
 | 2026-11-19 | 00.5 | Imagens web e worker, checagem de conexão com o PostgreSQL local e LibreOffice | `c4aca92` |
+| 2026-11-19 | 01.1 | Money imutável, datas de São Paulo e ErroNegocio | `0cc327b` |
+| 2026-11-19 | 01.2 | Cliente Drizzle, oito tabelas e migração inicial do PostgreSQL | `3bbddae` |
+| 2026-11-19 | 01.3 | Contexto da API, autorização, validação, erros e CSP com nonce | `68e4dfd` |
+| 2026-11-19 | 01.4 | Auditoria transacional, AES-256-GCM e redação de logs | `26dc99d` |
+| 2026-11-19 | 01.5 | Upload por tipo real e tamanho, download autorizado por escritório e dono | `d05218c` |
+| 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | `85d95bf` |
+| 2026-11-19 | 01.7 | Agendamento com lock no PostgreSQL, registro de execuções, notificações de falha e outbox com filtro de ambiente e retentativas. | `3b14170` |
+| 2026-11-19 | 01.8 | Cadastro do escritório ativo com CNPJ validado, logo privado, auditoria, inativação e estado das integrações. | `9d53d1e` |
 
 ## Autorrevisão PRE.1
 
@@ -59,3 +67,13 @@ O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de m�
 - Cobertura da fase: 1/1 regra citada do relatório 13, `13/RN-SEG-003`, com 8 casos de lint. Nenhuma regra da fase descartada ou sem teste. As outras 28 regras do relatório são verificadas conforme entram no plano dos módulos. Comando: `node scripts/verificar-cobertura-rn.mjs 13 docs/plano/FASE-00-fundacao.md --regras-da-fase`.
 - Verificações: lint, typecheck, 41 testes, 4 E2E, build standalone no Windows e build das duas imagens Linux. Temas e fluxos do catálogo conferidos em desktop, tablet e celular.
 - Decisões registradas: identidade git local (PEND-001), pares de contraste operacional preservando a paleta (PEND-002) e `node-linker=hoisted` para empacotar standalone no Windows sem privilégios de links simbólicos. O bloqueio PRE.2 foi encerrado.
+
+## Resumo da fase 01 — Plataforma base
+
+- As oito tarefas entregaram dinheiro e datas exatos, esquema PostgreSQL, contexto e autorização, validação de rotas, cabeçalhos e CSRF, auditoria e criptografia, arquivos seguros, preferências por usuário, notificações, agendamento, outbox e cadastro de escritórios.
+- A cobertura verificou as 25 regras aplicáveis à fase. Os relatórios 04, 05, 08, 10, 11 e 13 tiveram respectivamente 1, 1, 3, 2, 5 e 13 regras com teste. Nenhuma regra foi descartada ou ficou sem teste. O relatório 12 não possui IDs RN e as propriedades do esquema são verificadas pela suíte do PostgreSQL.
+- A revisão dos relatórios 11, 12 e 13 conferiu isolamento, consultas parametrizadas, arquivos privados, sigilo da configuração, tema e segurança da API. Login, sessões, permissões persistidas, portal, jobs de publicação e provedores reais seguem nas fases de seus módulos.
+- O worker iniciou em contêiner sem rede. Os jobs e a fila foram testados com PostgreSQL local e adaptadores simulados. Foram verificados a concorrência, os quatro intervalos de retentativa e o bloqueio de envios por ambiente.
+- O cadastro e as notificações foram conferidos em desktop, tablet e celular. O cadastro preserva os dados ao inativar o escritório e revela apenas a situação das integrações. O logo está sujeito às permissões e ao escopo do escritório.
+- Lint, typecheck, 104 testes, build e 10 E2E passaram na branch da fase.
+- As decisões e dependências futuras constam em PEND-003 a PEND-013. Destaque para a sessão e os administradores na fase 02, cidades na fase 03, os templates na fase 10 e os adaptadores de envio nas fases 10 e 11.

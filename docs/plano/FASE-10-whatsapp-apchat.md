@@ -46,6 +46,7 @@ A configuração do APChat por escritório fica em `escritorio_integracao` (`tip
 ## Tarefa 10.4 — Templates e envio
 `template.service.ts` e `mensagem.service.ts`:
 - templates da Curciol e da Meta (importação e aprovação);
+- criar os templates padrão, categorias e fluxo de confirmação no cadastro do escritório e completar escritórios existentes sem duplicar (relatório 01, RN-PES-090, PEND-013);
 - variáveis, com escape: texto puro no WhatsApp;
 - botões: no máximo 2 nos templates da Curciol, só na categoria Confirma/Cancela Agendamento, só no canal oficial WABA;
 - prévia;

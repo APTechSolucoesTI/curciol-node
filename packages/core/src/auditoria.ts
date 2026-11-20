@@ -1,0 +1,33 @@
+import { auditoria } from "@curciol/db/schema";
+import type { Contexto } from "./contexto";
+import { redigirDados } from "./log";
+
+type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
+
+type Evento = {
+  entidade: string;
+  entidadeId: string | number | bigint;
+  acao: typeof auditoria.$inferInsert.acao;
+  antes?: unknown;
+  depois?: unknown;
+};
+
+export async function registrarAuditoria(
+  tx: Transacao,
+  ctx: Pick<Contexto, "usuario" | "requestId" | "agora"> & {
+    escritorioId: number | bigint;
+  },
+  evento: Evento,
+): Promise<void> {
+  await tx.insert(auditoria).values({
+    escritorioId: BigInt(ctx.escritorioId),
+    usuarioId: BigInt(ctx.usuario.id),
+    requestId: ctx.requestId,
+    criadoEm: ctx.agora,
+    entidade: evento.entidade,
+    entidadeId: String(evento.entidadeId),
+    acao: evento.acao,
+    antes: redigirDados(evento.antes),
+    depois: redigirDados(evento.depois),
+  });
+}

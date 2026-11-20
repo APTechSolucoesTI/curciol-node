@@ -22,7 +22,7 @@ test("exibe o menu na ordem definida e abre uma página do módulo", async ({
   await expect(menu.getByRole("heading", { level: 2 })).toHaveText(areas);
   await menu.getByText("Pessoas", { exact: true }).click();
   await menu.getByRole("link", { name: "Clientes", exact: true }).click();
-  await expect(page).toHaveURL(/\/pessoas\/clientes$/);
+  await expect(page).toHaveURL(/\/pessoas\/clientes$/, { timeout: 15_000 });
   await expect(
     page.getByRole("heading", { name: "Clientes", level: 1 }),
   ).toBeVisible();

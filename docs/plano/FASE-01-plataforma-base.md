@@ -40,7 +40,7 @@
 - `adicionarDiasUteis('2026-11-20',1)` (sexta) → `'2026-11-23'`.
 - `hojeSP()` com o relógio em `2026-11-20T02:30:00Z` → `'2026-11-19'`.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(shared): money, datas e erros`.
+- [x] Teste → falha → implementação → passa → commit `feat(shared): money, datas e erros`.
 
 ## Tarefa 01.2 — packages/db: cliente, convenções e tabelas da plataforma
 
@@ -72,7 +72,7 @@
 - Toda FK tem índice: uma consulta em `pg_constraint` e `pg_index` não devolve nenhuma FK sem índice. Este teste fica valendo para **todas as fases**.
 - Nenhuma coluna `double precision` em tabela nova.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(db): base e tabelas de plataforma`.
+- [x] Teste → falha → implementação → passa → commit `feat(db): base e tabelas de plataforma`.
 
 ## Tarefa 01.3 — Contexto, rota padrão e erros na API
 
@@ -102,7 +102,7 @@
 - `sort=nome;drop` → 400.
 - Os cabeçalhos HSTS, `nosniff` e CSP estão presentes.
 
-- [ ] Teste → falha → implementação → passa → commit `feat(core): contexto, autorização e rota padrão`.
+- [x] Teste → falha → implementação → passa → commit `feat(core): contexto, autorização e rota padrão`.
 
 ## Tarefa 01.4 — Auditoria, criptografia e logs
 
@@ -116,7 +116,7 @@
 - Uma auditoria feita dentro de uma transação que dá rollback não fica gravada.
 - Um log com `{cpf:'12345678900'}` sai com `[Redacted]`.
 
-- [ ] Commit `feat(core): auditoria, cripto e log`.
+- [x] Commit `feat(core): auditoria, cripto e log`.
 
 ## Tarefa 01.5 — Arquivos (upload e download seguros)
 
@@ -138,7 +138,7 @@
 - Arquivo de outro escritório → 404.
 - O caminho nunca aceita `..`.
 
-- [ ] Commit `feat(core): arquivos seguros`.
+- [x] Commit `feat(core): arquivos seguros`.
 
 ## Tarefa 01.6 — Preferências de lista e notificações (sino)
 
@@ -158,7 +158,7 @@
 - Notificação marcada como lida some da contagem.
 - Um usuário não vê a notificação de outro.
 
-- [ ] Commit `feat(core): preferências de lista e sino`.
+- [x] Commit `feat(core): preferências de lista e sino`.
 
 ## Tarefa 01.7 — Worker: jobs e outbox
 
@@ -181,6 +181,7 @@
   - chama o adaptador do canal;
   - em falha, faz retentativa com backoff (1, 5, 15, 60 min; no máximo 5 tentativas, como os lembretes de hoje, relatório 08) e depois marca `falhou`.
 - `podeEnviar(destino, canal)`: `true` em produção. Fora de produção, `true` só se o destino estiver em `DESTINOS_TESTE`; senão o status vira `bloqueado_ambiente`.
+- Regras de envio e concorrência desta tarefa: relatório 08 (RN-AMB-001, RN-AMB-002, RN-AMB-003) e relatório 13 (RN-PERF-006).
 
 **Testes:**
 - Dois despachantes em paralelo não enviam a mesma mensagem duas vezes.
@@ -188,7 +189,7 @@
 - Na 5ª falha, o status vira `falhou`.
 - Um job com o lock ocupado é pulado.
 
-- [ ] Commit `feat(worker): agendador e outbox`.
+- [x] Commit `feat(worker): agendador e outbox`.
 
 ## Tarefa 01.8 — Escritório (cadastro básico)
 
@@ -203,6 +204,15 @@ Lista e formulário com os dados cadastrais, o logo do documento (arquivo), a UR
 
 **Testes:** CRUD, CNPJ só com números e validado, permissão `escritorios:*`, inativação em vez de exclusão.
 
-- [ ] Commit `feat(escritorio): cadastro`.
+- [x] Commit `feat(escritorio): cadastro`.
 
 **Fim da fase:** todos os testes passando, `PROGRESSO.md` atualizado e merge.
+
+**Regras transversais cobertas nesta fase:**
+- 04: RN-PRZ-006 (datas e prazos).
+- 05: RN-FIN-006 (rateio e arredondamento).
+- 08: RN-AMB-001, RN-AMB-002 e RN-AMB-003 (bloqueio de envios).
+- 10: RN-NOT-003 e RN-NOT-004 (registro e leitura de notificações).
+- 11: RN-INF-001, RN-INF-002, RN-INF-003, RN-INF-008 e RN-INF-009 (ambiente, filtros, busca e arquivos). Avisos de publicação, sessões e portal são verificados nas respectivas fases.
+- 13: RN-ARQ-002, RN-PERF-003, RN-PERF-005, RN-PERF-006, RN-SEG-001, RN-SEG-003, RN-SEG-004, RN-SEG-006, RN-SEG-011, RN-SEG-012, RN-SEG-014, RN-SEG-016 e RN-SEG-019.
+- O relatório 12 especifica propriedades do esquema sem IDs RN. A cobertura nesta fase é verificada em `packages/db/test/esquema.test.ts`.

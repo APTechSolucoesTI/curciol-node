@@ -5,10 +5,19 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
   },
   "devDependencies": {
     "typescript": "~5.8.3",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@curciol/core": "workspace:*",
+    "@curciol/db": "workspace:*",
+    "@curciol/shared": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "node-cron": "^4.0.0"
   }
 }

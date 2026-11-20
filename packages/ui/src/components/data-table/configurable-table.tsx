@@ -14,7 +14,9 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { ContextoPreferenciasTabela } from "./preferencias-tabela";
 import { cn } from "../../lib/utils";
 import { EmptyState, ErrorState, LoadingState } from "../data-state";
 import { Button } from "../ui/button";
@@ -138,6 +140,9 @@ function TableContent<T>({
     Pick<ColumnSettings, "order" | "visibility">
   >({ order: [], visibility: {} });
   const [sorting, setSorting] = useState<SortingState>([]);
+  const preferencias = useContext(ContextoPreferenciasTabela);
+  const alterada = useRef(false);
+  const gravacoes = useRef(Promise.resolve());
   const primary =
     columns.find((column) => column.identificadora)?.id ?? columns[0]?.id;
   const options = columns.map((column) => ({
@@ -170,6 +175,31 @@ function TableContent<T>({
         : { page, pageSize },
     );
   }
+
+  const aplicarPreferencia =
+    useRef<(config: ColumnSettings) => void>(undefined);
+  useEffect(() => {
+    aplicarPreferencia.current = (config) => {
+      setSettings({ order: config.order, visibility: config.visibility });
+      if (config.pageSize !== data.pageSize) goTo(1, config.pageSize, sorting);
+    };
+  });
+
+  useEffect(() => {
+    if (!preferencias) return;
+    const controller = new AbortController();
+    preferencias
+      .ler(listKey, controller.signal)
+      .then((config) => {
+        if (config && !controller.signal.aborted && !alterada.current)
+          aplicarPreferencia.current?.(config);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && !alterada.current)
+          toast.error("Não foi possível carregar as colunas.");
+      });
+    return () => controller.abort();
+  }, [listKey, preferencias]);
 
   const table = useReactTable({
     data: data.itens,
@@ -214,6 +244,14 @@ function TableContent<T>({
           columns={options}
           settings={{ order, visibility, pageSize: data.pageSize }}
           onApply={(next) => {
+            alterada.current = true;
+            if (preferencias) {
+              gravacoes.current = gravacoes.current
+                .then(() => preferencias.salvar(listKey, next))
+                .catch(() => {
+                  toast.error("Não foi possível salvar as colunas.");
+                });
+            }
             setSettings({ order: next.order, visibility: next.visibility });
             if (next.pageSize !== data.pageSize)
               goTo(1, next.pageSize, sorting);
