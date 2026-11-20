@@ -178,7 +178,7 @@ export const pessoa = pgTable(
     dtNascimentoAbertura: date("dt_nascimento_abertura"),
     dtFalecimento: date("dt_falecimento"),
     cpfCnpj: varchar("cpf_cnpj", { length: 14 }),
-    rgIe: varchar("rg_ie", { length: 15 }),
+    rgIe: varchar("rg_ie", { length: 16 }),
     orgaoEmissor: varchar("orgao_emissor", { length: 20 }),
     sexoId: id("sexo_id").references(() => sexo.id),
     nacionalidadeId: id("nacionalidade_id").references(() => nacionalidade.id),

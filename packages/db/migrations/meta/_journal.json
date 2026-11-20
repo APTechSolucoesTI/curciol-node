@@ -36,6 +36,13 @@
       "when": 1795176234784,
       "tag": "0004_pessoas_cadastros",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795176607746,
+      "tag": "0005_ampliar_rg_cin",
+      "breakpoints": true
     }
   ]
 }

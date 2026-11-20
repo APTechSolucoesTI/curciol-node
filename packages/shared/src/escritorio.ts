@@ -8,7 +8,7 @@ export function formatarCnpj(cnpj: string): string {
   );
 }
 
-function cnpjValido(cnpj: string): boolean {
+export function cnpjValido(cnpj: string): boolean {
   if (!/^\d{14}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
   const digito = (posicao: 12 | 13) => {
     const base = Array.from(cnpj.slice(0, posicao), Number).reverse();

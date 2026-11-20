@@ -1,0 +1,1 @@
+ALTER TABLE "pessoa" ALTER COLUMN "rg_ie" SET DATA TYPE varchar(16);
