@@ -32,7 +32,8 @@
 | 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | `b60da25` |
 | 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | `f1690c9` |
 | 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | `8cf4ade` |
-| 2026-11-20 | 04.1 | Migração com 18 tabelas financeiras, precisão decimal, referências por escritório e estorno sem apagar a linha original. | feat(db): schema do núcleo financeiro |
+| 2026-11-20 | 04.1 | Migração com 18 tabelas financeiras, precisão decimal, referências por escritório e estorno sem apagar a linha original. | `3320d7b` |
+| 2026-11-20 | 04.2 | Contas e parcelas com numeração transacional, datas mensais, rateio, edição, cancelamento e auditoria. | feat(financeiro): implementar contas e parcelas |
 
 ## Autorrevisão PRE.1
 

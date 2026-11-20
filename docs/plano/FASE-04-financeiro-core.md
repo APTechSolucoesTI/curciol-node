@@ -30,7 +30,7 @@ Status da conta (D-02): quitada = todas as parcelas **não canceladas** pagas.
 
 **Testes:** todas as RN-FIN de conta e parcela, mais os casos D-02, D-03 e D-04.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): implementar contas e parcelas`.
 
 ## Tarefa 04.3 — Quitação, quitação parcial, desquitação e extrato
 `quitacao.service.ts`, `extrato.service.ts`, `conta-caixa.service.ts`:

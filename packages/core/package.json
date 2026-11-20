@@ -18,7 +18,8 @@
     "./acesso": "./src/acesso/index.ts",
     "./acesso/destinatarios-admin": "./src/acesso/destinatarios-admin.ts",
     "./pessoas": "./src/pessoas/index.ts",
-    "./cadastros-gerais": "./src/pessoas/cadastros-gerais.service.ts"
+    "./cadastros-gerais": "./src/pessoas/cadastros-gerais.service.ts",
+    "./financeiro/contas": "./src/financeiro/conta.service.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

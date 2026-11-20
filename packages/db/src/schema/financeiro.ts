@@ -167,6 +167,9 @@ export const tipoDocumentoFinanceiro = pgTable(
     codigo: varchar("codigo", { length: 4 }).notNull(),
     nome: varchar("nome", { length: 255 }).notNull(),
     geraCodigo: boolean("gera_codigo").default(false).notNull(),
+    ultimoNumero: bigint("ultimo_numero", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
     excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
@@ -269,6 +272,7 @@ export const conta = pgTable(
     agendamentoId: id("agendamento_id"),
     contaCaixaId: id("conta_caixa_id"),
     contaOrigemId: id("conta_origem_id"),
+    dataBaixaOrigem: date("data_baixa_origem"),
     numeroDocumento: varchar("numero_documento", { length: 255 }),
     dataEmissao: date("data_emissao").notNull(),
     totalParcelas: integer("total_parcelas").notNull().default(1),
@@ -301,6 +305,11 @@ export const conta = pgTable(
     referenciaLocal("conta_caixa_prevista_fk", t, t.contaCaixaId, contaCaixa),
     referenciaLocal("conta_profissional_fk", t, t.profissionalId, pessoa),
     referenciaLocal("conta_origem_fk", t, t.contaOrigemId, t),
+    unique("conta_documento_numero_unique").on(
+      t.escritorioId,
+      t.tipoDocumentoFinanceiroId,
+      t.numeroDocumento,
+    ),
     index("conta_pessoa_idx").on(t.escritorioId, t.pessoaId),
     index("conta_categoria_idx").on(t.escritorioId, t.categoriaContaId),
     index("conta_documento_idx").on(

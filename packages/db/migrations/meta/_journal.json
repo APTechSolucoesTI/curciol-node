@@ -78,6 +78,13 @@
       "when": 1795196035374,
       "tag": "0010_financeiro_core",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795196491053,
+      "tag": "0011_conta_documento_numeracao",
+      "breakpoints": true
     }
   ]
 }
