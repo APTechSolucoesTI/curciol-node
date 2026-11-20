@@ -58,7 +58,9 @@ Os testes de inativação e consentimento em `packages/core/test/pessoa-inativac
 
 **Testes:** cache acertado não chama a API; uma API fora do ar devolve `null` e não quebra o formulário.
 
-- [ ] Commit.
+- [x] Commit `feat(pessoas): consultar CEP e CNPJ com cache`.
+
+RN-PES-050 é verificada em `packages/core/test/pessoa-cadastro-externo.test.ts`. O adaptador usa ViaCEP conforme o relatório e BrasilAPI para CNPJ conforme MUDANCAS. A consulta de CEP preenche o cache global e resolve estado e cidade pelo código IBGE. Os testes injetam o transporte e verificam indisponibilidade, CEP inexistente e consultas concorrentes.
 
 ## Tarefa 03.4 — API e telas de pessoas
 **Telas** (relatório §3.1–3.10): os 6 formulários de pessoa (Cliente, Profissional, Fornecedor, Parceiro, Parte contrária, Representante legal) com as abas Dados cadastrais, Endereços e Contatos e as abas específicas de cada papel, mais as 6 listas com os filtros e as colunas do relatório.

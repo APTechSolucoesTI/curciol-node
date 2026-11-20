@@ -28,7 +28,8 @@
 | 2026-11-20 | 03.2 (documentos) | Validação de CPF/CNPJ e RG/CIN, duplicidade por escritório, aviso de RG, homônimos e auditoria transacional. | `9243b3d` |
 | 2026-11-20 | 03.2 (contatos) | Sincronização transacional do contato principal, busca por telefone, representantes e confirmação de trocas. | `dfbf936` |
 | 2026-11-20 | 03.2 (papéis) | Papéis implícitos, cadastro profissional, classificações, endereços e representantes no escritório. | `dcf4267` |
-| 2026-11-20 | 03.2 (inativação) | Inativação com vínculos preservados, classificação em uso, retirada de consentimento e testes transacionais. | feat(pessoas): inativar cadastros e aplicar consentimento |
+| 2026-11-20 | 03.2 (inativação) | Inativação com vínculos preservados, classificação em uso, retirada de consentimento e testes transacionais. | `25b372c` |
+| 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | feat(pessoas): consultar CEP e CNPJ com cache |
 
 ## Autorrevisão PRE.1
 
