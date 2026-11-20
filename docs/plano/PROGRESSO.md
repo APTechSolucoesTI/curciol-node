@@ -31,7 +31,7 @@
 | 2026-11-20 | 03.2 (inativação) | Inativação com vínculos preservados, classificação em uso, retirada de consentimento e testes transacionais. | `25b372c` |
 | 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | `b60da25` |
 | 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | `f1690c9` |
-| 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | feat(web): gerenciar os catálogos de pessoas |
+| 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | `8cf4ade` |
 
 ## Autorrevisão PRE.1
 
@@ -98,3 +98,12 @@ O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de m�
 - Os relatórios 11 e 13 tiveram respectivamente 19/19 e 6/6 regras aplicáveis com teste, sem descartes. A revisão dos casos de borda conferiu revogação, bloqueio de login, senha atual no perfil, permissões próprias, navegação autenticada, CSRF, mascaramento e entradas de lista validadas.
 - Na branch da fase passaram lint, typecheck, 134 testes, build e 12 E2E.
 - PEND-014 a PEND-020 registram as decisões da fase. As chaves estrangeiras de pessoa entram na fase 03, o proxy confiável e o expurgo de logs na fase 15. O cadastro TOTP oferece a URI para o autenticador e a chave manual. Portabilidade de clonagem, personificação e exportações administrativas ficou registrada em PEND-018.
+
+## Resumo da fase 03 — Pessoas e cadastros gerais
+
+- O esquema separa cadastros por escritório, restringe CPF/CNPJ e contato principal, mantém papéis múltiplos e vincula o registro profissional à configuração do tipo.
+- As seis listas e o formulário compartilhado cobrem dados, endereços, contatos, representantes e os campos de cada papel. Os oito catálogos usam a mesma interface, com inativação lógica e verificação de vínculos.
+- O CEP consulta primeiro o cache global. Os testes usaram respostas simuladas e PostgreSQL local para indisponibilidade, CNPJ, validação da cidade e preenchimento do formulário.
+- Os relatórios 01 e 13 tiveram 40/40 e 8/8 regras aplicáveis com testes, respectivamente. A revisão conferiu variações do nono dígito, RG/CIN normalizado, homônimo, vínculo de representante, inativação, escopo por escritório, JSON validado, MIME de arquivos privados, ordenação fechada e limite da resposta de CEP.
+- Lint, typecheck, 179 testes, build e 15 E2E passaram na branch. Os formulários foram inspecionados em desktop, tablet e celular, nos temas claro e escuro.
+- PEND-021 a PEND-024 registram o escopo do telefone, referências futuras, lembretes, sincronização com APChat, sublistas e exportações. Os templates de escritório permanecem na fase 10 conforme PEND-013. A sincronização e os templates correspondem às duas regras restantes do relatório 01 e pertencem a outras fases.

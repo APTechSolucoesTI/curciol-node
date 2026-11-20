@@ -1,7 +1,7 @@
 # Fase 03 — Pessoas e cadastros gerais
 
 > Leia `docs/PROMPT-MESTRE.md` (receita do §6). Branch: `fase-03-pessoas`.
-> **Fonte principal:** `docs/engenharia-reversa/01-pessoas-cadastros.md` (RN-PES-001 a RN-PES-092).
+> **Fonte principal:** `docs/engenharia-reversa/01-pessoas-cadastros.md` (regras listadas na revisão da fase).
 > **Mudanças:** `MUDANCAS` §3 e §4/01, e as decisões 01-2, 01-4, 01-5 e 01-6.
 
 ## Tarefa 03.1 — Schema
@@ -50,7 +50,7 @@ Os testes de contatos em `packages/core/test/pessoa-contato.test.ts` cobrem RN-P
 
 Os testes em `packages/core/test/pessoa-papeis.test.ts` cobrem RN-PES-010 a RN-PES-013, RN-PES-031 a RN-PES-034, RN-PES-052, RN-PES-060 e RN-PES-061. A edição da parte contrária preserva classificações já vinculadas a processos. O vínculo do profissional com a conta usa `usuario.pessoa_id`, com unicidade nos dois sentidos.
 
-Os testes de inativação e consentimento em `packages/core/test/pessoa-inativacao.test.ts` verificam RN-PES-006, RN-PES-070, RN-PES-072, RN-PES-080 e RN-PES-081. O CEP (RN-PES-050) entra na 03.3. A apresentação e o retorno aos formulários (RN-PES-040, RN-PES-062 e RN-PES-091) pertencem à 03.4. A integração de contatos (RN-PES-092), os templates padrão (RN-PES-090) e o acesso de clientes ao portal pertencem às fases 08, 10 e 13.
+Os testes de inativação e consentimento em `packages/core/test/pessoa-inativacao.test.ts` verificam RN-PES-006, RN-PES-070, RN-PES-072, RN-PES-080 e RN-PES-081. O CEP (RN-PES-050) entra na 03.3. A apresentação e o retorno aos formulários (RN-PES-040, RN-PES-062 e RN-PES-091) pertencem à 03.4. A integração de contatos, os templates padrão e o acesso de clientes ao portal pertencem às fases 08, 10 e 13, conforme PEND-022 e PEND-013.
 
 ## Tarefa 03.3 — Integrações de cadastro
 - `packages/integrations/brasilapi/`: `consultarCep(cep)` e `consultarCnpj(cnpj)`, com fake.
@@ -84,5 +84,52 @@ Todas usam uma lista e um formulário padrão (`ConfigurableTable` + `Sheet`).
 Os oito catálogos usam a mesma interface, com filtros e escopo do escritório nos registros locais. Tipos de profissional, especialidades, classificações, parceiros, estados e cidades têm inativação lógica. O CEP pode ser removido do cache. O catálogo de parceiros fica separado da lista de pessoas com papel Parceiro.
 
 ## Revisão da fase
-- [ ] A tabela RN-PES → teste está completa no fim deste arquivo; RN sem teste entra em `PENDENCIAS.md`.
+- [x] A tabela RN-PES → teste está completa no fim deste arquivo; RN sem teste entra em `PENDENCIAS.md`.
 - [ ] Merge.
+
+## Cobertura das regras aplicáveis
+
+| Regra | Testes |
+|---|---|
+| RN-PES-001 | `packages/core/test/pessoa-documento.test.ts`, `packages/db/test/pessoas.test.ts` |
+| RN-PES-002 | `packages/core/test/pessoa-documento.test.ts` |
+| RN-PES-003 | `packages/core/test/pessoa-documento.test.ts` |
+| RN-PES-004 | `packages/core/test/pessoa-documento.test.ts` |
+| RN-PES-005 | `packages/core/test/pessoa-documento.test.ts` |
+| RN-PES-006 | `packages/core/test/pessoa-inativacao.test.ts` |
+| RN-PES-007 | `apps/web/test/pessoas.test.ts`, `packages/core/test/pessoa.test.ts` |
+| RN-PES-008 | `packages/core/test/pessoa.test.ts` |
+| RN-PES-009 | `packages/core/test/pessoa.test.ts` |
+| RN-PES-010 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-011 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-012 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-013 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-020 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-021 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-022 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-023 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-024 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-025 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-026 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-027 | `packages/core/test/pessoa-contato.test.ts`, `packages/db/test/pessoas.test.ts` |
+| RN-PES-028 | `apps/web/test/pessoas.test.ts`, `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-029 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-030 | `packages/core/test/pessoa-contato.test.ts` |
+| RN-PES-031 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-032 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-033 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-034 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-040 | `e2e/pessoas.spec.ts` |
+| RN-PES-042 | `packages/core/test/pessoa.test.ts` |
+| RN-PES-050 | `e2e/pessoas.spec.ts`, `packages/core/test/pessoa-cadastro-externo.test.ts` |
+| RN-PES-052 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-060 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-061 | `packages/core/test/pessoa-papeis.test.ts` |
+| RN-PES-062 | `e2e/pessoas.spec.ts` |
+| RN-PES-070 | `packages/core/test/pessoa-inativacao.test.ts` |
+| RN-PES-072 | `packages/core/test/pessoa-inativacao.test.ts` |
+| RN-PES-080 | `packages/core/test/pessoa-inativacao.test.ts` |
+| RN-PES-081 | `packages/core/test/pessoa-inativacao.test.ts` |
+| RN-PES-091 | `e2e/pessoas.spec.ts` |
+
+Os requisitos transversais verificados são RN-SEG-001, RN-SEG-003, RN-SEG-004, RN-SEG-006, RN-SEG-011, RN-SEG-012, RN-SEG-019 e RN-PERF-003.
