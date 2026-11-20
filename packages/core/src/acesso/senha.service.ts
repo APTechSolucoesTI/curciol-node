@@ -5,6 +5,7 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { eq } from "drizzle-orm";
 import type { Contexto } from "../contexto.ts";
 import { revogarSessoesUsuario } from "./sessao.service.ts";
+import { revogarTokens, type TransacaoAcesso } from "./token.service.ts";
 
 type Credenciais = Pick<
   typeof usuario.$inferSelect,
@@ -55,6 +56,12 @@ const senhasComuns = new Set([
 ]);
 
 export function validarNovaSenha(senha: string): void {
+  if (senha.length > 1024)
+    throw new ErroNegocio(
+      "senha_longa",
+      "Use até 1024 caracteres na nova senha",
+      422,
+    );
   if ([...senha].length < 12)
     throw new ErroNegocio(
       "senha_curta",
@@ -63,6 +70,26 @@ export function validarNovaSenha(senha: string): void {
     );
   if (senhasComuns.has(senha.trim().toLowerCase()) || /^(.)\1+$/su.test(senha))
     throw new ErroNegocio("senha_comum", "Escolha uma senha menos comum", 422);
+}
+
+export async function definirNovaSenha(
+  tx: TransacaoAcesso,
+  id: bigint,
+  nova: string,
+  agora: Date,
+) {
+  await tx
+    .update(usuario)
+    .set({
+      senhaHash: await hashSenha(nova),
+      senhaAlgoritmo: "argon2id",
+      precisaRedefinir: false,
+      atualizadoEm: agora,
+      atualizadoPor: id,
+    })
+    .where(eq(usuario.id, id));
+  await revogarTokens(tx, id, agora);
+  await revogarSessoesUsuario(tx, id, agora);
 }
 
 export async function trocarSenha(
@@ -79,16 +106,6 @@ export async function trocarSenha(
       .for("update");
     if (!conta?.ativo || !(await verificarSenha(conta, entrada.atual)).ok)
       throw new ErroNegocio("senha_invalida", "Senha atual inválida", 401);
-    await tx
-      .update(usuario)
-      .set({
-        senhaHash: await hashSenha(entrada.nova),
-        senhaAlgoritmo: "argon2id",
-        precisaRedefinir: false,
-        atualizadoEm: ctx.agora,
-        atualizadoPor: id,
-      })
-      .where(eq(usuario.id, id));
-    await revogarSessoesUsuario(tx, id, ctx.agora);
+    await definirNovaSenha(tx, id, entrada.nova, ctx.agora);
   });
 }

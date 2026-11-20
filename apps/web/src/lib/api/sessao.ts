@@ -11,8 +11,11 @@ export function obterBancoAcesso(): Banco | undefined {
   if (url) return (banco ??= criarDb(url));
 }
 
-export function tokenDaRequisicao(request: Request): string | undefined {
-  const token = cookieDaRequisicao(request, COOKIE_SESSAO);
+export function tokenDaRequisicao(
+  request: Request,
+  nome = COOKIE_SESSAO,
+): string | undefined {
+  const token = cookieDaRequisicao(request, nome);
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
 }
 

@@ -165,7 +165,12 @@ export const tokenUsoUnico = pgTable(
   {
     hash: varchar("hash", { length: 64 }).primaryKey(),
     finalidade: text("finalidade", {
-      enum: ["redefinir_senha", "primeiro_acesso", "link_agendamento"],
+      enum: [
+        "redefinir_senha",
+        "primeiro_acesso",
+        "link_agendamento",
+        "configurar_totp",
+      ],
     }).notNull(),
     usuarioId: usuarioRef(),
     pessoaId: bigint("pessoa_id", { mode: "bigint" }),
@@ -181,7 +186,7 @@ export const tokenUsoUnico = pgTable(
     check("token_uso_unico_hash_ck", sql`${t.hash} ~ '^[0-9a-f]{64}$'`),
     check(
       "token_uso_unico_finalidade_ck",
-      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento')`,
+      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento', 'configurar_totp')`,
     ),
   ],
 );

@@ -3,8 +3,11 @@ import type { Banco } from "@curciol/db";
 import { loginTentativa, usuario } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { verify } from "otplib";
-import { decifrar } from "../cripto.ts";
+import {
+  autorizarConfiguracaoTotp,
+  verificarCodigoTotp,
+} from "./totp.service.ts";
+
 import { hashSenha, verificarSenha } from "./senha.service.ts";
 import {
   codigosDeGrupo,
@@ -23,6 +26,8 @@ type ResultadoLogin = {
   sessaoToken?: string;
   escritorios: { id: number; nome: string }[];
   exige2fa?: true;
+  configurar2fa?: true;
+  configuracaoTotpToken?: string;
 };
 type Tx = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
@@ -53,22 +58,6 @@ async function limiteAtingido(
     .from(loginTentativa)
     .where(and(recentes, eq(loginTentativa.ip, ip)));
   return falhasIp.total >= 100;
-}
-
-async function verificarSegundoFator(
-  conta: typeof usuario.$inferSelect,
-  codigo: string,
-  agora: Date,
-) {
-  if (!conta.totpSegredoCifrado || !/^\d{6}$/.test(codigo)) return null;
-  const resultado = await verify({
-    secret: decifrar(conta.totpSegredoCifrado),
-    token: codigo,
-    epoch: Math.floor(agora.getTime() / 1000),
-    afterTimeStep: conta.totpUltimoPasso ?? undefined,
-    epochTolerance: 30,
-  });
-  return resultado.valid && "timeStep" in resultado ? resultado.timeStep : null;
 }
 
 export async function login(
@@ -114,16 +103,26 @@ export async function login(
       const perfis = conta.totpAtivo
         ? undefined
         : await codigosDeGrupo(tx, conta.id);
-      if (
-        conta.totpAtivo ||
-        perfis?.has("admin") ||
-        perfis?.has("financeiro")
-      ) {
-        // PENDENCIA PEND-015: a tarefa 02.3 completa o primeiro cadastro do TOTP.
+      if (perfis?.has("admin") || perfis?.has("financeiro")) {
+        const configuracaoTotpToken = await autorizarConfiguracaoTotp(
+          tx,
+          conta.id,
+          agora,
+        );
+        return {
+          exige2fa: true,
+          configurar2fa: true,
+          configuracaoTotpToken,
+          escritorios: [],
+        };
+      }
+      if (conta.totpAtivo) {
         if (!entrada.totp) return { exige2fa: true, escritorios: [] };
-        const verificado = conta.totpAtivo
-          ? await verificarSegundoFator(conta, entrada.totp, agora)
-          : null;
+        const verificado = await verificarCodigoTotp(
+          conta,
+          entrada.totp,
+          agora,
+        );
         if (verificado === null) {
           await registrar(false);
           return null;

@@ -244,6 +244,7 @@ it("Admin com TOTP ativo precisa de código válido e rejeita reutilização", a
 it.each(["admin", "financeiro"])(
   "perfil %s exige 2FA antes de abrir sessão",
   async (codigo) => {
+    vi.stubEnv("APP_ENCRYPTION_KEY", "01".repeat(32));
     const { pessoa } = await preparar();
     const [perfil] = await dbTeste
       .insert(grupo)
@@ -252,7 +253,11 @@ it.each(["admin", "financeiro"])(
     await dbTeste
       .insert(usuarioGrupo)
       .values({ usuarioId: pessoa.id, grupoId: perfil.id });
-    expect(await entrar()).toEqual({ exige2fa: true, escritorios: [] });
+    expect(await entrar()).toMatchObject({
+      exige2fa: true,
+      configurar2fa: true,
+      escritorios: [],
+    });
     expect(await dbTeste.select().from(sessao)).toHaveLength(0);
   },
 );

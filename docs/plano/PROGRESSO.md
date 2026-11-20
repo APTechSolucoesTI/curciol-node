@@ -20,7 +20,8 @@
 | 2026-11-19 | 01.7 | Agendamento com lock no PostgreSQL, registro de execuções, notificações de falha e outbox com filtro de ambiente e retentativas. | `3b14170` |
 | 2026-11-19 | 01.8 | Cadastro do escritório ativo com CNPJ validado, logo privado, auditoria, inativação e estado das integrações. | `9d53d1e` |
 | 2026-11-19 | 02.1 | Migração de usuários, vínculos, permissões, sessões, tokens e logs do acesso. Seed idempotente de grupos e programas do menu. | `5d09aab` |
-| 2026-11-19 | 02.2 | Login com Argon2id, migração de bcrypt, limite de tentativas, TOTP, sessões com expiração e troca segura de escritório. | feat(acesso): login, sessões e escolha de escritório |
+| 2026-11-19 | 02.2 | Login com Argon2id, migração de bcrypt, limite de tentativas, TOTP, sessões com expiração e troca segura de escritório. | `98b6ac4` |
+| 2026-11-19 | 02.3 | Cadastro TOTP opcional ou inicial restrito, link único de redefinição e conteúdo protegido na fila de e-mail. | feat(acesso): 2fa e redefinição de senha |
 
 ## Autorrevisão PRE.1
 

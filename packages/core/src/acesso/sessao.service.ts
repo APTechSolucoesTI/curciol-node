@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { Banco } from "@curciol/db";
 import {
   escritorio,
@@ -10,18 +10,19 @@ import {
   usuarioGrupo,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Contexto, SessaoApi } from "../contexto.ts";
+import {
+  gerarToken,
+  hashToken,
+  tokenValido,
+  type TransacaoAcesso as Tx,
+} from "./token.service.ts";
 
-type Tx = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 type Credencial = { db: Banco; token: string; agora?: Date };
 const hora = 3600000;
 const sessaoInvalida = () =>
   new ErroNegocio("sem_sessao", "Sessão necessária", 401);
-
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 export function csrfDaSessao(token: string): string {
   return createHmac("sha256", token).update("curciol:csrf").digest("base64url");
@@ -51,7 +52,11 @@ export async function listarEscritoriosDoUsuario(
         isNull(escritorio.excluidoEm),
       ),
     )
-    .orderBy(asc(escritorio.nome), asc(escritorio.id));
+    .orderBy(
+      desc(usuarioEscritorio.padrao),
+      asc(escritorio.nome),
+      asc(escritorio.id),
+    );
 }
 
 export async function codigosDeGrupo(db: Banco | Tx, usuarioId: bigint) {
@@ -95,7 +100,7 @@ export async function criarSessaoEquipe(
   },
   agora: Date,
 ): Promise<string> {
-  const token = randomBytes(32).toString("base64url");
+  const token = gerarToken();
   const logAcessoId = await registrarAcesso(tx, acesso, agora);
   await tx.insert(sessao).values({
     ...acesso,
@@ -114,7 +119,7 @@ export async function resolverSessaoEquipe(
   token: string,
   agora = new Date(),
 ): Promise<SessaoApi | null> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  if (!tokenValido(token)) return null;
   return db.transaction(async (tx) => {
     const filtro = sessaoVigente(token, agora);
     const [atual] = await tx
@@ -171,7 +176,7 @@ async function alterarEscritorio(
   destino: bigint | number,
   contexto?: Pick<Contexto, "usuario" | "escritorioId">,
 ): Promise<string> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw sessaoInvalida();
+  if (!tokenValido(token)) throw sessaoInvalida();
   return db.transaction(async (tx) => {
     const filtro = sessaoVigente(token, agora);
     const [atual] = await tx
@@ -230,7 +235,7 @@ async function alterarEscritorio(
       },
       agora,
     );
-    const renovado = randomBytes(32).toString("base64url");
+    const renovado = gerarToken();
     await tx
       .update(sessao)
       .set({
@@ -293,7 +298,7 @@ export async function revogarSessoesUsuario(
 }
 
 export async function logout({ db, token, agora = new Date() }: Credencial) {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw sessaoInvalida();
+  if (!tokenValido(token)) throw sessaoInvalida();
   await db.transaction(async (tx) => {
     const [revogada] = await tx
       .update(sessao)

@@ -184,6 +184,7 @@ export const mensagemSaida = pgTable(
     canal: text("canal", { enum: ["whatsapp", "email"] }).notNull(),
     destino: text("destino").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    payloadCifrado: boolean("payload_cifrado").default(false).notNull(),
     status: text("status", {
       enum: ["pendente", "enviando", "enviado", "falhou", "bloqueado_ambiente"],
     })

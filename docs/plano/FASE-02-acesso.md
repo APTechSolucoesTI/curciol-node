@@ -81,7 +81,7 @@
 - Token expirado → 410.
 - TOTP errado → 401.
 
-- [ ] Commit `feat(acesso): 2fa e redefinição de senha`.
+- [x] Commit `feat(acesso): 2fa e redefinição de senha`.
 
 ## Tarefa 02.4 — Permissões
 

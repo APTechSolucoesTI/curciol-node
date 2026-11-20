@@ -1,30 +1,67 @@
 import { isIP } from "node:net";
 import {
+  confirmarTotp,
   csrfDaSessao,
   escolherEscritorio,
+  iniciarTotp,
   login,
   logout,
+  redefinirSenha,
   resolverSessaoEquipe,
+  solicitarRedefinicao,
   trocarEscritorio,
 } from "@curciol/core/acesso";
-import { schemaEscolherEscritorio, schemaLogin } from "@curciol/shared/acesso";
+import { log } from "@curciol/core/log";
+import {
+  schemaConfirmarTotp,
+  schemaEscolherEscritorio,
+  schemaLogin,
+  schemaRedefinirSenha,
+  schemaSolicitarRedefinicao,
+} from "@curciol/shared/acesso";
+import type { ContextoPublico } from "@curciol/core/contexto";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { exigirCsrf, exigirOrigem } from "./csrf";
 import { COOKIE_CSRF } from "./csrf-nomes";
 import { rota } from "./rota";
 import { COOKIE_SESSAO, obterBancoAcesso, tokenDaRequisicao } from "./sessao";
 
-function cookiesDaSessao(resposta: Response, token = ""): Response {
-  const atributos =
-    "; Path=/; Secure; SameSite=Lax" + (token ? "" : "; Max-Age=0");
+const COOKIE_TOTP = "curciol_totp";
+
+function gravarCookie(
+  resposta: Response,
+  nome: string,
+  valor: string,
+  httpOnly: boolean,
+  maxAge?: number,
+) {
+  const validade = valor ? maxAge : 0;
   resposta.headers.append(
     "Set-Cookie",
-    COOKIE_SESSAO + "=" + token + atributos + "; HttpOnly",
+    nome +
+      "=" +
+      valor +
+      "; Path=/; Secure; SameSite=Lax" +
+      (httpOnly ? "; HttpOnly" : "") +
+      (validade === undefined ? "" : "; Max-Age=" + validade),
   );
-  resposta.headers.append(
-    "Set-Cookie",
-    COOKIE_CSRF + "=" + (token ? csrfDaSessao(token) : "") + atributos,
+}
+
+function cookiesDaSessao(
+  resposta: Response,
+  token = "",
+  configuracao = "",
+): Response {
+  const csrf = token || configuracao;
+  gravarCookie(resposta, COOKIE_SESSAO, token, true);
+  gravarCookie(
+    resposta,
+    COOKIE_CSRF,
+    csrf ? csrfDaSessao(csrf) : "",
+    false,
+    configuracao ? 600 : undefined,
   );
+  gravarCookie(resposta, COOKIE_TOTP, configuracao, true, 600);
   return resposta;
 }
 
@@ -51,22 +88,37 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
     return db;
   }
 
+  async function autorizarTotp(request: Request, contexto: ContextoPublico) {
+    const restrito = tokenDaRequisicao(request, COOKIE_TOTP);
+    if (restrito) {
+      exigirCsrf(request, csrfDaSessao(restrito));
+      return { db: banco(), token: restrito, agora: contexto.agora };
+    }
+    const token = autorizarMutacao(request);
+    const sessao = await resolverSessaoEquipe(banco(), token, contexto.agora);
+    if (!sessao) throw new ErroNegocio("sem_sessao", "Sessão necessária", 401);
+    return { ...sessao, ...contexto };
+  }
+
   return {
     entrar: rota(
       { publica: true, entrada: schemaLogin },
       async ({ agora }, entrada, request) => {
         exigirOrigem(request);
-        const { sessaoToken, ...resultado } = await login(
-          banco(),
-          {
-            ...entrada,
-            ip: ipDeOrigem(request),
-            ua: request.headers.get("user-agent") ?? "",
-          },
-          agora,
-        );
+        const { sessaoToken, configuracaoTotpToken, ...resultado } =
+          await login(
+            banco(),
+            {
+              ...entrada,
+              ip: ipDeOrigem(request),
+              ua: request.headers.get("user-agent") ?? "",
+            },
+            agora,
+          );
         const resposta = Response.json(resultado);
-        return sessaoToken ? cookiesDaSessao(resposta, sessaoToken) : resposta;
+        return sessaoToken || configuracaoTotpToken
+          ? cookiesDaSessao(resposta, sessaoToken, configuracaoTotpToken)
+          : resposta;
       },
     ),
     escritorio: rota(
@@ -86,5 +138,48 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
       await logout({ db: banco(), token, agora });
       return cookiesDaSessao(new Response(null, { status: 204 }));
     }),
+    totpIniciar: rota({ publica: true }, async (ctx, _, request) => {
+      const uri = await iniciarTotp(await autorizarTotp(request, ctx));
+      return { uri };
+    }),
+    totpConfirmar: rota(
+      { publica: true, entrada: schemaConfirmarTotp },
+      async (ctx, { codigo }, request) => {
+        await confirmarTotp(await autorizarTotp(request, ctx), codigo);
+        return cookiesDaSessao(new Response(null, { status: 204 }));
+      },
+    ),
+    solicitarRedefinicao: rota(
+      { publica: true, entrada: schemaSolicitarRedefinicao },
+      async ({ agora, requestId }, { identificador }, request) => {
+        exigirOrigem(request);
+        try {
+          await solicitarRedefinicao(banco(), identificador, agora);
+        } catch (erro) {
+          log.error(
+            {
+              requestId,
+              classe: erro instanceof Error ? erro.name : typeof erro,
+            },
+            "Falha ao enfileirar redefinição de senha",
+          );
+        }
+        return Response.json(
+          {
+            mensagem:
+              "Se a conta estiver apta, enviaremos um link de redefinição.",
+          },
+          { status: 202 },
+        );
+      },
+    ),
+    redefinirSenha: rota(
+      { publica: true, entrada: schemaRedefinirSenha },
+      async ({ agora }, { token, senha }, request) => {
+        exigirOrigem(request);
+        await redefinirSenha(banco(), token, senha, agora);
+        return cookiesDaSessao(new Response(null, { status: 204 }));
+      },
+    ),
   };
 }
