@@ -99,7 +99,7 @@
 - Sócio recebe 403 em `admin:usuarios:editar` para um usuário Admin.
 - A mudança de grupo vale na próxima requisição.
 
-- [ ] Commit `feat(acesso): permissões`.
+- [x] Commit `feat(acesso): permissões`.
 
 ## Tarefa 02.5 — Telas de acesso
 

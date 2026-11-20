@@ -1,5 +1,12 @@
 export { login } from "./login.service.ts";
 export { iniciarTotp, confirmarTotp } from "./totp.service.ts";
+export {
+  carregarPermissoes,
+  exigirAlteracaoUsuario,
+  alterarGruposUsuario,
+  alterarPermissoesGrupo,
+  alterarPermissoesUsuario,
+} from "./permissoes.service.ts";
 export { redefinirSenha, solicitarRedefinicao } from "./redefinicao.service.ts";
 export {
   hashSenha,

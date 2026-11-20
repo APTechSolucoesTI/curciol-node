@@ -15,7 +15,8 @@
     "./outbox": "./src/mensageria/outbox.ts",
     "./ambiente": "./src/mensageria/ambiente.ts",
     "./escritorio": "./src/escritorio/escritorio.service.ts",
-    "./acesso": "./src/acesso/index.ts"
+    "./acesso": "./src/acesso/index.ts",
+    "./acesso/destinatarios-admin": "./src/acesso/destinatarios-admin.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

@@ -17,8 +17,6 @@ const grupos = [
   ["dashboard", "Dashboard"],
   ["configuracoes", "Configurações"],
   ["basico", "Básico"],
-  ["advogado", "Advogado"],
-  ["recepcao-agenda", "Recepção/Agenda"],
 ] as const;
 
 type ProgramaSeed = Pick<

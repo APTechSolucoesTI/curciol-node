@@ -27,6 +27,7 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     programas.find(({ codigo }) => codigo === "escritorios")?.acoes,
   ).toEqual(["ver", "acao_especial"]);
   const grupos = await dbTeste.select().from(grupo);
+  expect(grupos).toHaveLength(14);
   expect(new Set(grupos.map(({ codigo }) => codigo)).size).toBe(grupos.length);
   expect(grupos.map(({ nome }) => nome)).toEqual(
     expect.arrayContaining([

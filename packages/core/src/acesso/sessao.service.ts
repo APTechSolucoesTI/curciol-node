@@ -12,6 +12,7 @@ import {
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Contexto, SessaoApi } from "../contexto.ts";
+import { carregarPermissoes } from "./consultar-permissoes.ts";
 import {
   gerarToken,
   hashToken,
@@ -166,7 +167,7 @@ export async function resolverSessaoEquipe(
         isAdmin: perfis.has("admin"),
         isSocio: perfis.has("socio"),
       },
-      permissoes: new Set<string>(),
+      permissoes: await carregarPermissoes(tx, atual.id, atual.escritorioId),
     };
   });
 }
