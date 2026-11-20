@@ -17,7 +17,8 @@
     "./escritorio": "./src/escritorio/escritorio.service.ts",
     "./acesso": "./src/acesso/index.ts",
     "./acesso/destinatarios-admin": "./src/acesso/destinatarios-admin.ts",
-    "./pessoas": "./src/pessoas/index.ts"
+    "./pessoas": "./src/pessoas/index.ts",
+    "./cadastros-gerais": "./src/pessoas/cadastros-gerais.service.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

@@ -7,13 +7,14 @@ import {
   text,
   varchar,
 } from "drizzle-orm/pg-core";
-import { colunasAuditoria, identidade } from "./_comum.ts";
+import { colunasAuditoria, exclusaoLogica, identidade } from "./_comum.ts";
 
 export const estado = pgTable("estado", {
   id: identidade(),
   nome: text("nome").notNull(),
   sigla: varchar("sigla", { length: 2 }).notNull().unique(),
   codigoIbge: text("codigo_ibge").unique(),
+  excluidoEm: exclusaoLogica(),
   ...colunasAuditoria(),
 });
 
@@ -26,6 +27,7 @@ export const cidade = pgTable(
       .references(() => estado.id),
     nome: text("nome").notNull(),
     codigoIbge: text("codigo_ibge").notNull().unique(),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [index("cidade_estado_nome_idx").on(t.estadoId, t.nome)],

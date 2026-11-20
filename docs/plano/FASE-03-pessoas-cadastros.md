@@ -79,7 +79,9 @@ As seis listas usam as permissões canônicas e um formulário compartilhado. Os
 
 Todas usam uma lista e um formulário padrão (`ConfigurableTable` + `Sheet`).
 
-- [ ] Commit.
+- [x] Commit `feat(web): gerenciar os catálogos de pessoas`.
+
+Os oito catálogos usam a mesma interface, com filtros e escopo do escritório nos registros locais. Tipos de profissional, especialidades, classificações, parceiros, estados e cidades têm inativação lógica. O CEP pode ser removido do cache. O catálogo de parceiros fica separado da lista de pessoas com papel Parceiro.
 
 ## Revisão da fase
 - [ ] A tabela RN-PES → teste está completa no fim deste arquivo; RN sem teste entra em `PENDENCIAS.md`.

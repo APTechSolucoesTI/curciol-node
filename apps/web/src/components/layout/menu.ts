@@ -147,7 +147,7 @@ export const menu: MenuGrupo[] = [
           ["Estados", "estados"],
           ["CEPs", "ceps"],
         ]),
-        { Escritórios: administracao.itens[2], Parceiros: pessoas.itens[1] },
+        { Escritórios: administracao.itens[2] },
       ),
       grupo("APChat", "configuracoes/apchat", Settings2, [
         ["Contatos sem vínculo", "contatos-sem-vinculo"],

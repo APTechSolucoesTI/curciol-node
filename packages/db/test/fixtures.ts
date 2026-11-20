@@ -1,4 +1,5 @@
 import type { Banco } from "../src/client.ts";
+import { sql } from "drizzle-orm";
 import { cidade, estado } from "../src/schema/geografia.ts";
 import {
   pessoa,
@@ -60,6 +61,12 @@ export async function garantirCidadeTeste(db: Banco): Promise<void> {
     .insert(cidade)
     .values({ id: 1n, estadoId: 1n, nome: "Campinas", codigoIbge: "3509502" })
     .onConflictDoNothing();
+  await db.execute(sql`
+    select setval(pg_get_serial_sequence('estado', 'id'),
+      greatest((select max(id) from estado), (select last_value from estado_id_seq)), true),
+      setval(pg_get_serial_sequence('cidade', 'id'),
+      greatest((select max(id) from cidade), (select last_value from cidade_id_seq)), true)
+  `);
 }
 
 type DadosPessoa = Partial<Omit<typeof pessoa.$inferInsert, "escritorioId">>;

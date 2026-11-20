@@ -30,7 +30,8 @@
 | 2026-11-20 | 03.2 (papéis) | Papéis implícitos, cadastro profissional, classificações, endereços e representantes no escritório. | `dcf4267` |
 | 2026-11-20 | 03.2 (inativação) | Inativação com vínculos preservados, classificação em uso, retirada de consentimento e testes transacionais. | `25b372c` |
 | 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | `b60da25` |
-| 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | feat(web): publicar os cadastros de pessoas |
+| 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | `f1690c9` |
+| 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | feat(web): gerenciar os catálogos de pessoas |
 
 ## Autorrevisão PRE.1
 

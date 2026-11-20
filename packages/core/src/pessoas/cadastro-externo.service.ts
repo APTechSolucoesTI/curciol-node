@@ -6,7 +6,7 @@ import {
 } from "@curciol/integrations/brasilapi";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { cnpjValido } from "@curciol/shared/escritorio";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { normalizarTelefonePessoa } from "./telefone.rules.ts";
 
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
@@ -47,16 +47,24 @@ const estados = new Map<string, [string, string]>([
 ]);
 
 async function obterCidade(tx: Transacao, local: Localidade) {
-  if (!local.codigoIbge || !/^\d{7}$/.test(local.codigoIbge) || !local.cidade)
-    return null;
-  const codigoUf = local.codigoIbge.slice(0, 2);
+  const { codigoIbge } = local;
+  if (!codigoIbge || !/^\d{7}$/.test(codigoIbge) || !local.cidade) return null;
+  const codigoUf = codigoIbge.slice(0, 2);
   const dadosUf = estados.get(codigoUf);
   if (!dadosUf || dadosUf[0] !== local.uf) return null;
-  const filtroCidade = eq(cidade.codigoIbge, local.codigoIbge);
-  const [existente] = await tx
-    .select({ id: cidade.id })
-    .from(cidade)
-    .where(filtroCidade);
+  const procurarCidade = () =>
+    tx
+      .select({ id: cidade.id })
+      .from(cidade)
+      .innerJoin(estado, eq(estado.id, cidade.estadoId))
+      .where(
+        and(
+          eq(cidade.codigoIbge, codigoIbge),
+          isNull(cidade.excluidoEm),
+          isNull(estado.excluidoEm),
+        ),
+      );
+  const [existente] = await procurarCidade();
   if (existente) return existente.id;
 
   const [sigla, nome] = dadosUf;
@@ -67,20 +75,17 @@ async function obterCidade(tx: Transacao, local: Localidade) {
   const [uf] = await tx
     .select({ id: estado.id })
     .from(estado)
-    .where(eq(estado.sigla, sigla));
+    .where(and(eq(estado.sigla, sigla), isNull(estado.excluidoEm)));
   if (!uf) return null;
   await tx
     .insert(cidade)
     .values({
       estadoId: uf.id,
       nome: local.cidade,
-      codigoIbge: local.codigoIbge,
+      codigoIbge,
     })
     .onConflictDoNothing({ target: cidade.codigoIbge });
-  const [municipio] = await tx
-    .select({ id: cidade.id })
-    .from(cidade)
-    .where(filtroCidade);
+  const [municipio] = await procurarCidade();
   return municipio?.id ?? null;
 }
 
@@ -98,7 +103,24 @@ export async function consultarCepCadastro(
     );
   const filtro = eq(cepCache.cep, cep);
   const [cache] = await db.select().from(cepCache).where(filtro);
-  if (cache?.cidadeId) return cache;
+  if (cache?.cidadeId) {
+    const [ativa] = await db
+      .select({
+        cidade: cidade.nome,
+        codigoIbge: cidade.codigoIbge,
+        uf: estado.sigla,
+      })
+      .from(cidade)
+      .innerJoin(estado, eq(estado.id, cidade.estadoId))
+      .where(
+        and(
+          eq(cidade.id, cache.cidadeId),
+          isNull(cidade.excluidoEm),
+          isNull(estado.excluidoEm),
+        ),
+      );
+    return ativa ? { ...cache, ...ativa } : { ...cache, cidadeId: null };
+  }
 
   const dados =
     cache ??

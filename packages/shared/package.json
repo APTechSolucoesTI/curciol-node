@@ -27,6 +27,7 @@
     "./telefone": "./src/telefone.ts",
     "./acesso": "./src/acesso.ts",
     "./administracao": "./src/administracao.ts",
-    "./pessoas": "./src/pessoas.ts"
+    "./pessoas": "./src/pessoas.ts",
+    "./cadastros-gerais": "./src/cadastros-gerais.ts"
   }
 }

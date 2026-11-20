@@ -416,7 +416,13 @@ export async function opcoesPessoa(
       })
       .from(cidade)
       .innerJoin(estado, eq(estado.id, cidade.estadoId))
-      .where(ilike(cidade.nome, busca(q)))
+      .where(
+        and(
+          isNull(cidade.excluidoEm),
+          isNull(estado.excluidoEm),
+          ilike(cidade.nome, busca(q)),
+        ),
+      )
       .orderBy(asc(cidade.nome), asc(cidade.id))
       .limit(30);
   if (modo === "representantes")
@@ -464,14 +470,24 @@ export async function opcoesPessoa(
             exigeRegistro: tipoProfissional.exigeRegistro,
           })
           .from(tipoProfissional)
-          .where(eq(tipoProfissional.escritorioId, escritorioId))
+          .where(
+            and(
+              eq(tipoProfissional.escritorioId, escritorioId),
+              isNull(tipoProfissional.excluidoEm),
+            ),
+          )
           .orderBy(asc(tipoProfissional.nome))
       : [],
     papel === "profissional"
       ? ctx.db
           .select({ id: especialidade.id, nome: especialidade.descricao })
           .from(especialidade)
-          .where(eq(especialidade.escritorioId, escritorioId))
+          .where(
+            and(
+              eq(especialidade.escritorioId, escritorioId),
+              isNull(especialidade.excluidoEm),
+            ),
+          )
           .orderBy(asc(especialidade.descricao))
       : [],
     papel === "profissional"
@@ -489,7 +505,12 @@ export async function opcoesPessoa(
       ? ctx.db
           .select({ id: classificacoes.id, nome: classificacoes.nome })
           .from(classificacoes)
-          .where(eq(classificacoes.escritorioId, escritorioId))
+          .where(
+            and(
+              eq(classificacoes.escritorioId, escritorioId),
+              isNull(classificacoes.excluidoEm),
+            ),
+          )
           .orderBy(asc(classificacoes.nome))
       : papel === "contraparte"
         ? ctx.db

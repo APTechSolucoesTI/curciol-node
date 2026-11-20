@@ -134,7 +134,7 @@ export function BuscaReferencia({
   limpar,
 }: {
   url: string;
-  modo: "cidades" | "representantes";
+  modo?: "cidades" | "representantes";
   label: string;
   selecao?: string;
   selecionar: (opcao: Opcao) => void;
@@ -148,7 +148,8 @@ export function BuscaReferencia({
     if (selecao || busca.trim().length < 3) return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      const params = new URLSearchParams({ modo, q: busca.trim() });
+      const params = new URLSearchParams({ q: busca.trim() });
+      if (modo) params.set("modo", modo);
       requisitar<Opcao[]>(url + "/opcoes?" + params, { signal: ctrl.signal })
         .then((opcoes) => {
           if (!ctrl.signal.aborted) setOpcoes(opcoes);

@@ -97,6 +97,7 @@ export const tipoProfissional = pgTable(
     escritorioId: escritorioLocal(),
     nome: varchar("nome", { length: 255 }).notNull(),
     exigeRegistro: boolean("exige_registro").notNull().default(false),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [
@@ -124,6 +125,7 @@ export const especialidade = pgTable(
     id: identidade(),
     escritorioId: escritorioLocal(),
     descricao: text("descricao").notNull(),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [
@@ -139,6 +141,7 @@ export const classificacoes = pgTable(
     escritorioId: escritorioLocal(),
     codigo: text("codigo"),
     nome: varchar("nome", { length: 255 }).notNull(),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [
@@ -506,6 +509,7 @@ export const parceiro = pgTable(
     nome: text("nome").notNull(),
     percentual: percentual("percentual"),
     pessoaId: id("pessoa_id"),
+    excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },
   (t) => [
