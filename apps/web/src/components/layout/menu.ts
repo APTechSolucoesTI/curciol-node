@@ -51,12 +51,12 @@ function grupo(
 }
 
 const pessoas = grupo("Pessoas", "pessoas", UsersRound, [
-  ["Clientes", "clientes", "clientes"],
-  ["Parceiros", "parceiros", "parceiros"],
-  ["Representantes Legais", "representantes-legais", "representantes-legais"],
-  ["Parte Contrária", "parte-contraria", "parte-contraria"],
-  ["Profissionais", "profissionais", "profissionais"],
-  ["Fornecedores", "fornecedores", "fornecedores"],
+  ["Clientes", "clientes", "pessoas.clientes"],
+  ["Parceiros", "parceiros", "pessoas.parceiros"],
+  ["Representantes Legais", "representantes-legais", "pessoas.representantes"],
+  ["Parte Contrária", "parte-contraria", "pessoas.contraparte"],
+  ["Profissionais", "profissionais", "pessoas.profissionais"],
+  ["Fornecedores", "fornecedores", "pessoas.fornecedores"],
 ]);
 
 const administracao = grupo("Administração", "administracao", Shield, [

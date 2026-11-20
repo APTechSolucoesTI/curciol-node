@@ -1,4 +1,11 @@
-import { pessoa, tipoPessoa } from "@curciol/db/schema";
+import {
+  pessoa,
+  tipoPessoa,
+  situacaoProfissional,
+  sexo,
+  nacionalidade,
+  estadoCivil,
+} from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
@@ -12,6 +19,7 @@ import {
   type TipoDocumentoPessoa,
   validarDocumentoPessoa,
 } from "./documento.rules.ts";
+import { filtroPapelPessoa } from "./leitura.service.ts";
 import {
   salvarVinculosPessoa,
   validarTipoProfissional,
@@ -22,7 +30,7 @@ type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
 export { adicionarPapelPessoa } from "./vinculos.service.ts";
 
-type DadosPessoa = DadosContatos &
+export type DadosPessoa = DadosContatos &
   DadosVinculosPessoa & {
     id?: bigint;
     nome: string;
@@ -34,6 +42,20 @@ type DadosPessoa = DadosContatos &
     orgaoRegistroProfissional?: string | null;
     aceitaReceberMensagensWhatsapp?: boolean;
     confirmarRetiradaConsentimento?: boolean;
+    dtNascimentoAbertura?: string | null;
+    dtFalecimento?: string | null;
+    sexoId?: bigint | null;
+    nacionalidadeId?: bigint | null;
+    estadoCivilId?: bigint | null;
+    profissao?: string | null;
+    nit?: string | null;
+    ctps?: string | null;
+    situacaoProfissionalId?: bigint | null;
+    orgao?: string | null;
+    unidade?: string | null;
+    observacao?: string | null;
+    tratamento?: string | null;
+    exigirPapelExistente?: boolean;
   };
 
 type ResultadoPessoa =
@@ -138,7 +160,15 @@ export async function salvarPessoa(
                 eq(tipoPessoa.escritorioId, pessoa.escritorioId),
               ),
             )
-            .where(and(escopo, eq(pessoa.id, dados.id)))
+            .where(
+              and(
+                escopo,
+                eq(pessoa.id, dados.id),
+                dados.exigirPapelExistente && dados.papel
+                  ? filtroPapelPessoa(tx, escritorioId, dados.papel)
+                  : undefined,
+              ),
+            )
             .for("update", { of: pessoa });
     const anterior = encontrada?.pessoa;
     if (dados.id !== undefined && !anterior)
@@ -232,6 +262,42 @@ export async function salvarPessoa(
         orgao,
         dados.papel === "profissional",
       );
+    for (const [tabela, id] of [
+      [sexo, dados.sexoId],
+      [nacionalidade, dados.nacionalidadeId],
+      [estadoCivil, dados.estadoCivilId],
+    ] as const) {
+      if (!id) continue;
+      const [opcao] = await tx
+        .select({ id: tabela.id })
+        .from(tabela)
+        .where(eq(tabela.id, id))
+        .for("key share");
+      if (!opcao)
+        throw new ErroNegocio(
+          "opcao_nao_encontrada",
+          "Opção de cadastro não encontrada.",
+          404,
+        );
+    }
+    if (dados.situacaoProfissionalId) {
+      const [situacao] = await tx
+        .select({ id: situacaoProfissional.id })
+        .from(situacaoProfissional)
+        .where(
+          and(
+            eq(situacaoProfissional.escritorioId, escritorioId),
+            eq(situacaoProfissional.id, dados.situacaoProfissionalId),
+          ),
+        )
+        .for("key share");
+      if (!situacao)
+        throw new ErroNegocio(
+          "situacao_nao_encontrada",
+          "Situação profissional não encontrada.",
+          404,
+        );
+    }
     const valores = {
       nome,
       nomeBusca: nome.normalize("NFD").replace(/\p{M}/gu, ""),
@@ -242,6 +308,19 @@ export async function salvarPessoa(
       registroProfissional: registro,
       orgaoRegistroProfissional: orgao,
       tipoProfissionalId,
+      dtNascimentoAbertura: dados.dtNascimentoAbertura,
+      dtFalecimento: dados.dtFalecimento,
+      sexoId: dados.sexoId,
+      nacionalidadeId: documento.tipo === "PJ" ? null : dados.nacionalidadeId,
+      estadoCivilId: dados.estadoCivilId,
+      profissao: dados.profissao?.toLowerCase() ?? dados.profissao,
+      nit: dados.nit,
+      ctps: dados.ctps,
+      situacaoProfissionalId: dados.situacaoProfissionalId,
+      orgao: dados.orgao,
+      unidade: dados.unidade,
+      observacao: dados.observacao,
+      tratamento: dados.tratamento,
       aceitaReceberMensagensWhatsapp:
         dados.aceitaReceberMensagensWhatsapp ??
         anterior?.aceitaReceberMensagensWhatsapp ??

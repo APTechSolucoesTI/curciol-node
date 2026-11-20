@@ -741,13 +741,11 @@ export async function salvarContatosPessoa(
   return { pessoa: pessoaAtual, aviso, trocas };
 }
 
-export async function buscarPessoasPorTelefone(
-  ctx: Contexto,
+export function filtroTelefonePessoa(
+  db: Contexto["db"],
+  escritorioId: bigint,
   busca: string,
-  pagina = 1,
-  porPagina = 10,
 ) {
-  const escritorioId = BigInt(ctx.escritorioId);
   const termo = busca.trim();
   const numero = termo.replace(/\D/g, "");
   const semDdi =
@@ -770,14 +768,13 @@ export async function buscarPessoasPorTelefone(
       ? sql`(${padrao} or ${digitos(coluna)} like ${"%" + semDdi + "%"})`
       : padrao;
   }
-  const filtro = and(
-    eq(pessoa.escritorioId, escritorioId),
-    isNull(pessoa.excluidoEm),
-    termo
+  return {
+    prioridade: sql`case when ${combina(pessoa.telefone)} then 0 else 1 end`,
+    filtro: termo
       ? or(
           combina(pessoa.telefone),
           exists(
-            ctx.db
+            db
               .select({ id: pessoaContato.id })
               .from(pessoaContato)
               .where(
@@ -790,6 +787,21 @@ export async function buscarPessoasPorTelefone(
           ),
         )
       : undefined,
+  };
+}
+
+export async function buscarPessoasPorTelefone(
+  ctx: Contexto,
+  busca: string,
+  pagina = 1,
+  porPagina = 10,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const telefone = filtroTelefonePessoa(ctx.db, escritorioId, busca);
+  const filtro = and(
+    eq(pessoa.escritorioId, escritorioId),
+    isNull(pessoa.excluidoEm),
+    telefone.filtro,
   );
   const itens = await ctx.db
     .select({
@@ -800,11 +812,7 @@ export async function buscarPessoasPorTelefone(
     })
     .from(pessoa)
     .where(filtro)
-    .orderBy(
-      sql`case when ${combina(pessoa.telefone)} then 0 else 1 end`,
-      asc(pessoa.nome),
-      asc(pessoa.id),
-    )
+    .orderBy(telefone.prioridade, asc(pessoa.nome), asc(pessoa.id))
     .limit(porPagina)
     .offset((pagina - 1) * porPagina);
   const [{ total }] = await ctx.db

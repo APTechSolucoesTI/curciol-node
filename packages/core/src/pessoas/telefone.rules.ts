@@ -19,10 +19,7 @@ export function exigirTelefonePessoa(valor: string | null | undefined) {
   return numero;
 }
 
-export function formatarTelefonePessoa(valor: string) {
-  const numero = valor.replace(/\D/g, "");
-  return numero.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
-}
+export { formatarTelefonePessoa } from "@curciol/shared/telefone";
 
 export function mesmoTelefoneComNonoDigito(a: string, b: string) {
   if (a === b) return true;

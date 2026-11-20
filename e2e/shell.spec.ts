@@ -28,7 +28,7 @@ test("exibe o menu na ordem definida e abre uma página do módulo", async ({
   await expect(
     page.getByRole("heading", { name: "Clientes", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText("Em construção")).toBeVisible();
+  await expect(page.getByText("Nenhum cadastro encontrado")).toBeVisible();
   await expect(
     menu.getByRole("link", { name: "Clientes", exact: true }),
   ).toHaveAttribute("aria-current", "page");

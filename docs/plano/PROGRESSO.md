@@ -29,7 +29,8 @@
 | 2026-11-20 | 03.2 (contatos) | Sincronização transacional do contato principal, busca por telefone, representantes e confirmação de trocas. | `dfbf936` |
 | 2026-11-20 | 03.2 (papéis) | Papéis implícitos, cadastro profissional, classificações, endereços e representantes no escritório. | `dcf4267` |
 | 2026-11-20 | 03.2 (inativação) | Inativação com vínculos preservados, classificação em uso, retirada de consentimento e testes transacionais. | `25b372c` |
-| 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | feat(pessoas): consultar CEP e CNPJ com cache |
+| 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | `b60da25` |
+| 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | feat(web): publicar os cadastros de pessoas |
 
 ## Autorrevisão PRE.1
 

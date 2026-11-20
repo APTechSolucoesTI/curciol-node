@@ -5,6 +5,8 @@ export class ErroApi extends Error {
     readonly status: number,
     mensagem: string,
     readonly campos?: Record<string, string[]>,
+    readonly codigo?: string,
+    readonly detalhes?: unknown,
   ) {
     super(mensagem);
   }
@@ -31,6 +33,8 @@ export async function requisitar<T>(
       resposta.status,
       dados?.erro?.mensagem ?? "Não foi possível concluir a ação.",
       dados?.erro?.campos,
+      dados?.erro?.codigo,
+      dados?.erro?.dados,
     );
   }
   return resposta.status === 204 ? (undefined as T) : resposta.json();

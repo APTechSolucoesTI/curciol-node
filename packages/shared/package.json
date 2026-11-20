@@ -26,6 +26,7 @@
     "./escritorio": "./src/escritorio.ts",
     "./telefone": "./src/telefone.ts",
     "./acesso": "./src/acesso.ts",
-    "./administracao": "./src/administracao.ts"
+    "./administracao": "./src/administracao.ts",
+    "./pessoas": "./src/pessoas.ts"
   }
 }

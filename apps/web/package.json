@@ -18,6 +18,7 @@
     "react-dom": "^19.0.0",
     "lucide-react": "^0.577.0",
     "@curciol/db": "workspace:*",
+    "@curciol/integrations": "workspace:*",
     "@curciol/core": "workspace:*",
     "@curciol/shared": "workspace:*",
     "react-hook-form": "^7.60.0",

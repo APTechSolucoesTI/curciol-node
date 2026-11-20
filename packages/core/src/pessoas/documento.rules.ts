@@ -1,5 +1,6 @@
 import { ErroNegocio } from "@curciol/shared/erros";
-import { cnpjValido, formatarCnpj } from "@curciol/shared/escritorio";
+import { cnpjValido } from "@curciol/shared/escritorio";
+import { formatarDocumentoPessoa } from "@curciol/shared/pessoas";
 
 export type TipoDocumentoPessoa = "PF" | "PJ";
 type DadosDocumentoPessoa = {
@@ -19,12 +20,6 @@ function cpfValido(cpf: string) {
     if (((soma * 10) % 11) % 10 !== Number(cpf[posicao])) return false;
   }
   return true;
-}
-
-export function formatarDocumentoPessoa(numero: string): string {
-  return numero.length === 14
-    ? formatarCnpj(numero)
-    : numero.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
 }
 
 export function normalizarRgIe(valor: string, tipo: TipoDocumentoPessoa) {

@@ -70,7 +70,9 @@ RN-PES-050 é verificada em `packages/core/test/pessoa-cadastro-externo.test.ts`
 
 **Testes:** autorização (401/403/404) em todas as rotas; E2E "cadastrar cliente com contato principal e endereço por CEP".
 
-- [ ] Commit.
+- [x] Commit `feat(web): publicar os cadastros de pessoas`.
+
+As seis listas usam as permissões canônicas e um formulário compartilhado. Os E2E verificam o cadastro com CEP e contato principal, a continuidade na aba ativa e a inclusão de representante sem sair do cadastro do cliente. Sublistas de módulos futuros e formatos de exportação constam em PEND-024.
 
 ## Tarefa 03.5 — Configurações do módulo
 **Telas** (relatório §3.11): Especialidades, Tipos de profissional (com "Exige registro"), Classificação de clientes, Classificação de parte contrária, Parceiros (convênios **não**: `MUDANCAS` 6.3), Cidades, Estados e CEPs.

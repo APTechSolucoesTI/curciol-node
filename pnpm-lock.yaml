@@ -16,6 +16,9 @@ importers:
       '@curciol/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@curciol/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@curciol/shared':
         specifier: workspace:*
         version: link:../../packages/shared
