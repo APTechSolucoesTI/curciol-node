@@ -47,7 +47,7 @@
   - `md5_legado` → sempre `ok: false`, com `precisa_redefinir` (RN-SEG-007).
 - `login(db, { login, senha, totp?, ip, ua }): Promise<{ sessaoToken, escritorios: {id,nome}[], exige2fa?: true }>`:
   - limite de 10 falhas por login em 15 min e 100 por IP em 15 min, com mensagem genérica;
-  - 2FA obrigatório para os grupos Admin e Financeiro, se ativo;
+  - 2FA obrigatório para Admin e Financeiro e opcional para os demais. A configuração inicial de quem ainda não ativou o TOTP entra na 02.3;
   - com **um** escritório, entra direto nele; com mais de um, devolve a lista para escolha.
 - `escolherEscritorio(sessao, escritorioId)`: confere `usuario_escritorio`, grava na sessão e regenera o token.
 - `trocarEscritorio(ctx, escritorioId)`: mesma checagem, sem novo login.
@@ -64,12 +64,13 @@
 - Usuário com 2 escritórios precisa escolher, e escolher um escritório sem vínculo → 403.
 - Sessão expirada → 401; após logout → 401; troca de senha derruba as outras sessões.
 
-- [ ] Commit `feat(acesso): login, sessões e escolha de escritório`.
+- [x] Commit `feat(acesso): login, sessões e escolha de escritório`.
 
 ## Tarefa 02.3 — 2FA e "esqueci a senha"
 
 **Interfaces:**
 - `iniciarTotp(ctx)` devolve o QR em `otpauth://`; `confirmarTotp(ctx, codigo)`.
+- Para Admin e Financeiro sem TOTP, permitir o primeiro cadastro com autorização temporária restrita ao fluxo de configuração (PEND-015).
 - `solicitarRedefinicao(login | email)`:
   - responde sempre igual, sem revelar se o usuário existe;
   - enfileira um e-mail (outbox) com um link de uso único válido por 1 h.
@@ -86,6 +87,7 @@
 
 **Interfaces:**
 - `carregarPermissoes(db, usuarioId, escritorioId): Set<string>`: união de `grupo_programa` e `usuario_programa`, no formato `programa:acao`.
+- Revogar sessões na mesma transação que alterar grupos de um usuário, reaproveitando `revogarSessoesUsuario` da 02.2.
 - Regras fixas:
   - Admin pode tudo;
   - Sócio pode tudo, exceto `admin:*` (usuários Admin, segurança e integrações);

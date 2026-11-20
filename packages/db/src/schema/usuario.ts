@@ -26,6 +26,7 @@ export const usuario = pgTable(
     precisaRedefinir: boolean("precisa_redefinir").default(false).notNull(),
     totpSegredoCifrado: bytea("totp_segredo_cifrado"),
     totpAtivo: boolean("totp_ativo").default(false).notNull(),
+    totpUltimoPasso: bigint("totp_ultimo_passo", { mode: "number" }),
     ativo: boolean("ativo").default(true).notNull(),
     pessoaId: bigint("pessoa_id", { mode: "bigint" }),
     ultimoAcessoEm: timestamp("ultimo_acesso_em", { withTimezone: true }),

@@ -11,7 +11,7 @@ export default defineConfig({
     command: "pnpm dev --port 3102",
     url,
     timeout: 120_000,
-    env: { DATABASE_URL: "" },
+    env: { DATABASE_URL: "", APP_URL: url },
     reuseExistingServer: false,
   },
 });

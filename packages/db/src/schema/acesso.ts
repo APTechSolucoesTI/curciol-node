@@ -124,10 +124,14 @@ export const sessao = pgTable(
     ip: inet("ip").notNull(),
     userAgent: text("user_agent").notNull(),
     revogadaEm: timestamp("revogada_em", { withTimezone: true }),
+    logAcessoId: bigint("log_acesso_id", { mode: "bigint" }).references(
+      () => logAcesso.id,
+    ),
   },
   (t) => [
     index("sessao_usuario_idx").on(t.usuarioId),
     index("sessao_escritorio_idx").on(t.escritorioId),
+    index("sessao_log_acesso_idx").on(t.logAcessoId),
     check("sessao_hash_ck", sql`${t.id} ~ '^[0-9a-f]{64}$'`),
     check(
       "sessao_titular_ck",

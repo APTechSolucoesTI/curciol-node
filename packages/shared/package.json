@@ -24,6 +24,7 @@
     "./erros": "./src/erros.ts",
     "./preferencias": "./src/preferencias-lista.ts",
     "./escritorio": "./src/escritorio.ts",
-    "./telefone": "./src/telefone.ts"
+    "./telefone": "./src/telefone.ts",
+    "./acesso": "./src/acesso.ts"
   }
 }

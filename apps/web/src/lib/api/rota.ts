@@ -1,15 +1,14 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { exigir } from "@curciol/core/autorizacao";
 import type {
   Contexto,
   ContextoPublico,
   ResolverSessao,
-  SessaoApi,
 } from "@curciol/core/contexto";
 import { log } from "@curciol/core/log";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { z } from "zod";
-import { CABECALHO_CSRF, COOKIE_CSRF } from "./csrf-nomes";
+import { exigirCsrf, metodosSeguros } from "./csrf";
 import { camposInvalidos, responder } from "./respostas";
 import { resolverSessao } from "./sessao";
 
@@ -17,54 +16,6 @@ type MetodoParams = Record<string, string | string[] | undefined>;
 type RotaParams<P extends MetodoParams> = { params: Promise<P> };
 type Entrada<S> = S extends z.ZodType ? z.output<S> : undefined;
 type ContextoRota<Publica> = Publica extends true ? ContextoPublico : Contexto;
-
-const metodosSeguros = new Set(["GET", "HEAD", "OPTIONS"]);
-
-function tokenDoCookie(request: Request): string | undefined {
-  const prefixo = COOKIE_CSRF + "=";
-  const cookies = request.headers.get("cookie")?.split(";") ?? [];
-  const tokens = cookies
-    .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith(prefixo));
-  if (tokens.length === 1) return tokens[0].slice(prefixo.length);
-}
-
-function mesmoToken(token: string, esperado: string): boolean {
-  const bytes = Buffer.from(token);
-  const referencia = Buffer.from(esperado);
-  return (
-    bytes.length === referencia.length && timingSafeEqual(bytes, referencia)
-  );
-}
-
-function exigirCsrf(request: Request, sessao: SessaoApi): void {
-  if (metodosSeguros.has(request.method)) return;
-
-  const appUrl = process.env.APP_URL;
-  const origem = appUrl
-    ? new URL(appUrl).origin
-    : process.env.NODE_ENV !== "production"
-      ? new URL(request.url).origin
-      : undefined;
-  const token = request.headers.get(CABECALHO_CSRF);
-  const cookie = tokenDoCookie(request);
-
-  if (
-    !origem ||
-    request.headers.get("origin") !== origem ||
-    !token ||
-    !cookie ||
-    !sessao.csrfToken ||
-    !mesmoToken(token, sessao.csrfToken) ||
-    !mesmoToken(cookie, sessao.csrfToken)
-  ) {
-    throw new ErroNegocio(
-      "csrf_invalido",
-      "Não foi possível validar a origem da ação",
-      403,
-    );
-  }
-}
 
 function queryDa(request: Request): Record<string, string | string[]> {
   const valores = new URL(request.url).searchParams;
@@ -116,7 +67,7 @@ export function rota<
           ...contextoPublico,
         };
         if (opcoes.permissao) exigir(contexto, opcoes.permissao);
-        exigirCsrf(request, sessao);
+        exigirCsrf(request, sessao.csrfToken);
       }
 
       let entrada: unknown;

@@ -1,4 +1,8 @@
-import { escritorio, escritorioIntegracao } from "@curciol/db/schema";
+import {
+  escritorio,
+  escritorioIntegracao,
+  usuarioEscritorio,
+} from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, isNull } from "drizzle-orm";
 import {
@@ -157,7 +161,9 @@ export async function criarEscritorio(ctx: Contexto, dados: DadosEscritorio) {
       .returning(campos);
     if (!novo) throw codigoEmUso();
 
-    // PENDENCIA PEND-012: vincular o criador ao novo escritório na fase 02.
+    await tx
+      .insert(usuarioEscritorio)
+      .values({ escritorioId: novo.id, usuarioId: BigInt(ctx.usuario.id) });
     // PENDENCIA PEND-013: inicializar os templates padrão na fase 10.
     await registrarAuditoria(
       tx,
