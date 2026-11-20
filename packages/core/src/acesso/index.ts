@@ -1,4 +1,13 @@
 export { login } from "./login.service.ts";
+export {
+  editarPerfil,
+  executarAcaoUsuario,
+  lerPerfil,
+  opcoesAdministracao,
+  salvarGrupo,
+  salvarUsuario,
+} from "./administracao.service.ts";
+export { derrubarSessao, listarAdministracao } from "./listas-administracao.ts";
 export { iniciarTotp, confirmarTotp } from "./totp.service.ts";
 export {
   carregarPermissoes,
@@ -17,6 +26,7 @@ export {
 export {
   csrfDaSessao,
   escolherEscritorio,
+  listarEscritoriosDoUsuario,
   logout,
   resolverSessaoEquipe,
   revogarSessoesUsuario,

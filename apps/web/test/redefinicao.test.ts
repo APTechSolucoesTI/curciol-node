@@ -32,7 +32,7 @@ function post(
   });
 }
 
-it("recuperação responde igual para e-mail válido e inexistente e protege a origem", async () => {
+it("11/RN-ACE-010: recuperação responde igual para e-mail válido e inexistente e protege a origem", async () => {
   vi.stubEnv("APP_URL", origem);
   vi.stubEnv("APP_ENCRYPTION_KEY", "22".repeat(32));
   const office = await criarEscritorio(dbTeste);

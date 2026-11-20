@@ -25,6 +25,7 @@
     "./preferencias": "./src/preferencias-lista.ts",
     "./escritorio": "./src/escritorio.ts",
     "./telefone": "./src/telefone.ts",
-    "./acesso": "./src/acesso.ts"
+    "./acesso": "./src/acesso.ts",
+    "./administracao": "./src/administracao.ts"
   }
 }

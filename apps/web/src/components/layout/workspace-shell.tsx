@@ -1,5 +1,7 @@
 "use client";
 
+import { temPermissao } from "@curciol/core/autorizacao";
+
 import {
   AppShell,
   PreferenciasTabelaProvider,
@@ -8,6 +10,7 @@ import {
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HeaderAcesso } from "../../features/acesso/header-acesso";
 import { menu, type MenuGrupo } from "./menu";
 import { preferenciasTabela } from "./preferencias-tabela";
 import { Sino } from "./sino";
@@ -25,19 +28,64 @@ function navigation(grupos: MenuGrupo[]): NavigationGroup[] {
   }));
 }
 
-const groups = navigation(menu).map((group, index) => ({
-  ...group,
-  defaultOpen: index === 0,
-}));
+type Acesso = {
+  id: number;
+  nome: string;
+  isAdmin: boolean;
+  isSocio: boolean;
+  permissoes: string[];
+  escritorios: { id: number; nome: string }[];
+  escritorioId: number;
+};
 
-export function WorkspaceShell({ children }: { children: ReactNode }) {
+function filtrar(
+  grupos: MenuGrupo[],
+  pode: (programa: string) => boolean,
+): MenuGrupo[] {
+  return grupos.flatMap((grupo) => {
+    const itens = grupo.itens.filter((item) => pode(item.programa));
+    const subgrupos = filtrar(grupo.grupos ?? [], pode);
+    return itens.length || subgrupos.length
+      ? [{ ...grupo, itens, grupos: subgrupos }]
+      : [];
+  });
+}
+
+export function WorkspaceShell({
+  children,
+  acesso,
+}: {
+  children: ReactNode;
+  acesso: Acesso;
+}) {
+  const usuario = {
+    id: acesso.id,
+    nome: acesso.nome,
+    isAdmin: acesso.isAdmin,
+    isSocio: acesso.isSocio,
+  };
+  const permissoes = new Set(acesso.permissoes);
+  const groups = navigation(
+    filtrar(menu, (programa) =>
+      temPermissao({ usuario, permissoes }, programa + ":ver"),
+    ),
+  ).map((grupo, i) => ({ ...grupo, defaultOpen: i === 0 }));
   return (
     <PreferenciasTabelaProvider value={preferenciasTabela}>
       <AppShell
         groups={groups}
         currentPath={usePathname()}
         linkComponent={Link}
-        actions={<Sino />}
+        actions={
+          <>
+            <HeaderAcesso
+              unidades={acesso.escritorios}
+              escritorioId={acesso.escritorioId}
+              nome={acesso.nome}
+            />
+            <Sino />
+          </>
+        }
       >
         {children}
       </AppShell>

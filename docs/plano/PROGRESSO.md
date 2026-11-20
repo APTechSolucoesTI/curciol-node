@@ -22,7 +22,8 @@
 | 2026-11-19 | 02.1 | Migração de usuários, vínculos, permissões, sessões, tokens e logs do acesso. Seed idempotente de grupos e programas do menu. | `5d09aab` |
 | 2026-11-19 | 02.2 | Login com Argon2id, migração de bcrypt, limite de tentativas, TOTP, sessões com expiração e troca segura de escritório. | `98b6ac4` |
 | 2026-11-19 | 02.3 | Cadastro TOTP opcional ou inicial restrito, link único de redefinição e conteúdo protegido na fila de e-mail. | `94c87f7` |
-| 2026-11-19 | 02.4 | União de grupos e permissões diretas, proteção de contas Admin, revogação por troca de grupo e alertas de jobs por escritório. | feat(acesso): permissões |
+| 2026-11-19 | 02.4 | União de grupos e permissões diretas, proteção de contas Admin, revogação por troca de grupo e alertas de jobs por escritório. | `193de1b` |
+| 2026-11-20 | 02.5 | Login, perfil, gestão de usuários e grupos, sessões e logs, com autorização por escritório. | feat(web): telas de acesso e administração |
 
 ## Autorrevisão PRE.1
 

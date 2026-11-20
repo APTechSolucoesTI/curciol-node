@@ -173,7 +173,7 @@ it("11/RN-ACE-006: seleção e troca validam vínculo e atividade e renovam o to
   expect(await resolverSessaoEquipe(dbTeste, trocada, agora)).toBeNull();
 });
 
-it("13/RN-SEG-009 e 11/RN-ACE-005: sessão hash, 8h inativa, 12h absoluta, logout e troca de senha", async () => {
+it("13/RN-SEG-009, 11/RN-ACE-005 e 11/RN-ACE-009: sessões simultâneas, expiração, logout e troca de senha", async () => {
   const { pessoa } = await preparar();
   const [a, b, c] = await Promise.all([entrar(), entrar(), entrar()]);
   expect(new Set([a.sessaoToken, b.sessaoToken, c.sessaoToken]).size).toBe(3);

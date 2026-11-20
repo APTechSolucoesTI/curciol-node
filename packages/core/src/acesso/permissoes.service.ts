@@ -60,12 +60,14 @@ async function alvoDoEscritorio(
 export async function exigirAlteracaoUsuario(
   ctx: Contexto,
   alvo: bigint | number,
+  transacao?: TransacaoAcesso,
 ): Promise<void> {
   exigir(ctx, "admin-usuarios:editar");
   const id = BigInt(alvo);
-  await alvoDoEscritorio(ctx.db, ctx, id);
+  const db = transacao ?? ctx.db;
+  await alvoDoEscritorio(db, ctx, id, Boolean(transacao));
   if (ctx.usuario.isAdmin) return;
-  const [admin] = await ctx.db
+  const [admin] = await db
     .select({ id: grupo.id })
     .from(usuarioGrupo)
     .innerJoin(grupo, eq(grupo.id, usuarioGrupo.grupoId))
@@ -123,10 +125,11 @@ export async function alterarPermissoesGrupo(
   ctx: Contexto,
   alvo: bigint | number,
   entradas: AcoesPrograma[],
+  transacao?: TransacaoAcesso,
 ): Promise<void> {
   exigirAdmin(ctx);
   const id = BigInt(alvo);
-  await ctx.db.transaction(async (tx) => {
+  const gravar = async (tx: TransacaoAcesso) => {
     const [registro] = await tx
       .select({ id: grupo.id })
       .from(grupo)
@@ -144,15 +147,13 @@ export async function alterarPermissoesGrupo(
       .where(eq(grupoPrograma.grupoId, id))
       .returning();
     if (proximas.length)
-      await tx
-        .insert(grupoPrograma)
-        .values(
-          proximas.map(({ programaId, acoes }) => ({
-            grupoId: id,
-            programaId,
-            acoes,
-          })),
-        );
+      await tx.insert(grupoPrograma).values(
+        proximas.map(({ programaId, acoes }) => ({
+          grupoId: id,
+          programaId,
+          acoes,
+        })),
+      );
     await registrarAuditoria(tx, ctx, {
       entidade: "grupo_programa",
       entidadeId: id,
@@ -160,18 +161,21 @@ export async function alterarPermissoesGrupo(
       antes: anteriores,
       depois: proximas,
     });
-  });
+  };
+  if (transacao) await gravar(transacao);
+  else await ctx.db.transaction(gravar);
 }
 
 export async function alterarGruposUsuario(
   ctx: Contexto,
   alvo: bigint | number,
   grupos: (bigint | number)[],
+  transacao?: TransacaoAcesso,
 ): Promise<void> {
   const id = BigInt(alvo);
   exigirOutroUsuario(ctx, id);
   const ids = [...new Set(grupos.map(BigInt))];
-  await ctx.db.transaction(async (tx) => {
+  const gravar = async (tx: TransacaoAcesso) => {
     await alvoDoEscritorio(tx, ctx, id, true);
     const anteriores = await tx
       .select({ grupoId: usuarioGrupo.grupoId })
@@ -208,17 +212,20 @@ export async function alterarGruposUsuario(
       antes: anteriores,
       depois: ids,
     });
-  });
+  };
+  if (transacao) await gravar(transacao);
+  else await ctx.db.transaction(gravar);
 }
 
 export async function alterarPermissoesUsuario(
   ctx: Contexto,
   alvo: bigint | number,
   entradas: AcoesPrograma[],
+  transacao?: TransacaoAcesso,
 ): Promise<void> {
   const id = BigInt(alvo);
   exigirOutroUsuario(ctx, id);
-  await ctx.db.transaction(async (tx) => {
+  const gravar = async (tx: TransacaoAcesso) => {
     await alvoDoEscritorio(tx, ctx, id, true);
     const proximas = await validarAcoes(tx, entradas);
     const anteriores = await tx
@@ -226,15 +233,13 @@ export async function alterarPermissoesUsuario(
       .where(eq(usuarioPrograma.usuarioId, id))
       .returning();
     if (proximas.length)
-      await tx
-        .insert(usuarioPrograma)
-        .values(
-          proximas.map(({ programaId, acoes }) => ({
-            usuarioId: id,
-            programaId,
-            acoes,
-          })),
-        );
+      await tx.insert(usuarioPrograma).values(
+        proximas.map(({ programaId, acoes }) => ({
+          usuarioId: id,
+          programaId,
+          acoes,
+        })),
+      );
     await registrarAuditoria(tx, ctx, {
       entidade: "usuario_programa",
       entidadeId: id,
@@ -242,5 +247,7 @@ export async function alterarPermissoesUsuario(
       antes: anteriores,
       depois: proximas,
     });
-  });
+  };
+  if (transacao) await gravar(transacao);
+  else await ctx.db.transaction(gravar);
 }

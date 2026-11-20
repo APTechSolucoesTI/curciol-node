@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { prepararConta } from "./fixtures-acesso";
 
 const unidade = {
   id: "1",
@@ -47,6 +48,7 @@ test("edita e inativa o escritório a partir da listagem no celular", async ({
       },
     });
   });
+  await prepararConta(page);
   await page.goto("/admin/escritorios");
   await expect(
     page.getByRole("heading", { name: "Escritórios", level: 1 }),
@@ -90,6 +92,7 @@ test("mostra falta de permissão sem exibir ações", async ({ page }) => {
   await page.route("**/api/escritorios**", (route) =>
     route.fulfill({ status: 403, json: {} }),
   );
+  await prepararConta(page);
   await page.goto("/admin/escritorios");
   await expect(
     page.getByText("Acesso restrito", { exact: true }),

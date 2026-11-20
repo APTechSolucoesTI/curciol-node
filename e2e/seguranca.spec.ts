@@ -1,14 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { prepararConta } from "./fixtures-acesso";
 
-test("11/RN-INF-009: arquivos do workspace e arquivos privados não são públicos", async ({
-  request,
+test("11/RN-INF-009 e 11/RN-ACE-024: arquivos privados e instaladores legados retornam 404", async ({
+  page,
 }) => {
+  await prepararConta(page);
   for (const caminho of [
     "/.git/config",
     "/docs/PROMPT-MESTRE.md",
     "/files/privado.pdf",
+    "/DatabaseInstall",
+    "/ExtensionsInstall",
+    "/PathInstall",
+    "/SummaryDatabaseInstall",
   ]) {
-    expect((await request.get(caminho)).status(), caminho).toBe(404);
+    expect((await page.request.get(caminho)).status(), caminho).toBe(404);
   }
 });
 

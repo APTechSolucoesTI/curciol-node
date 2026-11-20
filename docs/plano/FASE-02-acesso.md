@@ -118,6 +118,12 @@
 - E2E: login → escolher escritório → menu mostra só os módulos permitidos.
 - O Admin cria um grupo com "Contas a receber: ver" e o usuário desse grupo vê só essa tela.
 
-- [ ] Commit `feat(web): telas de acesso e administração`.
+- [x] Commit `feat(web): telas de acesso e administração`.
 
 **Fim da fase:** suíte verde, `PROGRESSO.md` atualizado e merge.
+
+**Regras verificadas na fase**
+
+- Relatório 11. RN-ACE-001, RN-ACE-002, RN-ACE-003, RN-ACE-004, RN-ACE-005, RN-ACE-006, RN-ACE-007, RN-ACE-008, RN-ACE-009, RN-ACE-010, RN-ACE-012, RN-ACE-013, RN-ACE-020, RN-ACE-021, RN-ACE-023, RN-ACE-024, RN-ACE-025, RN-ACE-026 e RN-INF-013.
+- Relatório 13. RN-SEG-001, RN-SEG-006, RN-SEG-007, RN-SEG-008 e RN-SEG-009 e RN-SEG-010.
+- A cobertura usa as regras aplicáveis à fase. Portal, permissões de integração e importação de vínculos pertencem às fases de seus módulos. As decisões sobre ações legadas, cadastro TOTP e retenção estão em PEND-018 a PEND-020.
