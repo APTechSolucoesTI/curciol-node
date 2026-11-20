@@ -3,11 +3,13 @@ import {
   type AdaptadoresSaida,
 } from "@curciol/core/outbox";
 import type { criarAgendador } from "../agendador.ts";
+import { jobConferirSaldos } from "./conferir-saldos.ts";
 
 export function registrarJobs(
   agendador: ReturnType<typeof criarAgendador>,
   adaptadores: AdaptadoresSaida = {},
 ) {
+  agendador.registrarJob(jobConferirSaldos);
   agendador.registrarJob({
     nome: "mensagens-saida",
     cron: "* * * * *",

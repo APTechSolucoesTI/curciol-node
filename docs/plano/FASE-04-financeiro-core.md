@@ -64,7 +64,7 @@ Dashboards do relatório §3.14: Contas Caixa, Contas a receber, Contas a pagar,
 
 **Testes:** as fórmulas da seção 8 do relatório, com a mudança D-06 aplicada; o período vazio devolve zeros.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): projetar fluxo e conferir saldos`.
 
 ## Tarefa 04.6 — API e telas
 **Telas** (relatório §3.1–3.13):

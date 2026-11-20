@@ -1,3 +1,4 @@
+import type { Banco } from "@curciol/db";
 import { banco, contaCaixa, extrato, tipoContaCaixa } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { Money } from "@curciol/shared/money";
@@ -69,13 +70,12 @@ export function validarDataCompensacao(
   return data;
 }
 
-export async function recalcularSaldos(
+async function calcularSaldos(
   tx: TransacaoFinanceira,
-  ctx: Contexto,
-  caixas: ReadonlyMap<bigint, ContaCaixa>,
+  escritorioId: bigint,
+  caixas: ContaCaixa[],
 ) {
-  if (caixas.size === 0) return;
-  const escritorioId = BigInt(ctx.escritorioId);
+  if (!caixas.length) return [];
   const totais = await tx
     .select({
       caixaId: extrato.contaCaixaId,
@@ -86,25 +86,72 @@ export async function recalcularSaldos(
     .where(
       and(
         eq(extrato.escritorioId, escritorioId),
-        inArray(extrato.contaCaixaId, [...caixas.keys()]),
+        inArray(
+          extrato.contaCaixaId,
+          caixas.map((caixa) => caixa.id),
+        ),
       ),
     )
     .groupBy(extrato.contaCaixaId);
   const porCaixa = new Map(totais.map((t) => [t.caixaId, t]));
-  for (const caixa of caixas.values()) {
+  return caixas.map((caixa) => {
     const total = porCaixa.get(caixa.id);
+    return {
+      contaCaixaId: caixa.id,
+      gravado: {
+        saldo: caixa.saldo,
+        saldoNaoCompensado: caixa.saldoNaoCompensado,
+      },
+      calculado: {
+        saldo: Money.of(caixa.saldoInicial)
+          .plus(total?.compensado ?? "0")
+          .toString(),
+        saldoNaoCompensado: Money.of(total?.pendente ?? "0").toString(),
+      },
+    };
+  });
+}
+
+export async function recalcularSaldos(
+  tx: TransacaoFinanceira,
+  ctx: Contexto,
+  caixas: ReadonlyMap<bigint, ContaCaixa>,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const resultados = await calcularSaldos(tx, escritorioId, [
+    ...caixas.values(),
+  ]);
+  for (const { contaCaixaId, calculado } of resultados) {
     await tx
       .update(contaCaixa)
       .set({
-        saldo: valorMonetario(
-          Money.of(caixa.saldoInicial).plus(total?.compensado ?? "0"),
+        saldo: valorMonetario(Money.of(calculado.saldo)),
+        saldoNaoCompensado: valorMonetario(
+          Money.of(calculado.saldoNaoCompensado),
         ),
-        saldoNaoCompensado: valorMonetario(Money.of(total?.pendente ?? "0")),
         atualizadoEm: ctx.agora,
         atualizadoPor: BigInt(ctx.usuario.id),
       })
-      .where(filtroCaixa(escritorioId, caixa.id));
+      .where(filtroCaixa(escritorioId, contaCaixaId));
   }
+}
+
+export async function conferirSaldos(db: Banco, escritorioId: bigint) {
+  return db.transaction(
+    async (tx) => {
+      const caixas = await tx
+        .select()
+        .from(contaCaixa)
+        .where(eq(contaCaixa.escritorioId, escritorioId));
+      const resultados = await calcularSaldos(tx, escritorioId, caixas);
+      return resultados.filter(
+        ({ gravado, calculado }) =>
+          gravado.saldo !== calculado.saldo ||
+          gravado.saldoNaoCompensado !== calculado.saldoNaoCompensado,
+      );
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
 
 type DadosCaixa = {
