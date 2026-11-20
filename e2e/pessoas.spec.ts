@@ -7,7 +7,7 @@ import { prepararConta } from "./fixtures-acesso";
 test("01/RN-PES-040, 01/RN-PES-050 e 01/RN-PES-091: cadastra cliente com contato principal e endereço por CEP", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await prepararConta(page);
   const db = criarDb(urlBancoE2e());
   try {
@@ -46,10 +46,17 @@ test("01/RN-PES-040, 01/RN-PES-050 e 01/RN-PES-091: cadastra cliente com contato
     sheet.getByRole("textbox", { name: "Rua", exact: true }),
   ).toHaveValue("Rua de Teste", { timeout: 15000 });
   await sheet.getByRole("textbox", { name: "Número", exact: true }).fill("100");
+  const detalhe = page.waitForResponse(
+    (resposta) =>
+      resposta.request().method() === "GET" &&
+      /^\/api\/pessoas\/clientes\/\d+$/.test(new URL(resposta.url()).pathname),
+    { timeout: 45_000 },
+  );
   await sheet.getByRole("button", { name: "Salvar cadastro" }).click();
   await expect(
     page.getByRole("status").getByText("Cadastro salvo."),
   ).toBeVisible({ timeout: 15000 });
+  expect((await detalhe).ok()).toBe(true);
   await expect(
     sheet.getByRole("textbox", { name: "Rua", exact: true }),
   ).toHaveValue("Rua de Teste", { timeout: 15000 });

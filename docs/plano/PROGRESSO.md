@@ -107,3 +107,5 @@ O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de m�
 - Os relatórios 01 e 13 tiveram 40/40 e 8/8 regras aplicáveis com testes, respectivamente. A revisão conferiu variações do nono dígito, RG/CIN normalizado, homônimo, vínculo de representante, inativação, escopo por escritório, JSON validado, MIME de arquivos privados, ordenação fechada e limite da resposta de CEP.
 - Lint, typecheck, 179 testes, build e 15 E2E passaram na branch. Os formulários foram inspecionados em desktop, tablet e celular, nos temas claro e escuro.
 - PEND-021 a PEND-024 registram o escopo do telefone, referências futuras, lembretes, sincronização com APChat, sublistas e exportações. Os templates de escritório permanecem na fase 10 conforme PEND-013. A sincronização e os templates correspondem às duas regras restantes do relatório 01 e pertencem a outras fases.
+
+A validação na main repetiu lint, typecheck, 179 testes, build e 15 E2E. O teste de Pessoas aguarda a resposta dos detalhes antes de verificar a aba reaberta.
