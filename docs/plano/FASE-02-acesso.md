@@ -51,6 +51,7 @@
   - com **um** escritório, entra direto nele; com mais de um, devolve a lista para escolha.
 - `escolherEscritorio(sessao, escritorioId)`: confere `usuario_escritorio`, grava na sessão e regenera o token.
 - `trocarEscritorio(ctx, escritorioId)`: mesma checagem, sem novo login.
+- No cadastro de escritório, vincular o criador em `usuario_escritorio` na mesma transação. Rejeitar escritório inativo na escolha, troca e resolução de sessão (PEND-012).
 - `logout(sessao)`: revoga no servidor.
 - Expiração: 8 h de inatividade e 12 h absolutas (RN-SEG-009). O cookie `sid` é `HttpOnly; Secure; SameSite=Lax`.
 - Sessões são revogadas quando a senha ou os grupos do usuário mudam.

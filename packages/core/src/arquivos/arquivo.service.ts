@@ -32,6 +32,7 @@ type Entrada = {
   maxBytes: number;
 };
 type RegistroArquivo = typeof arquivo.$inferSelect;
+type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
 function arquivoNaoEncontrado(): ErroNegocio {
   return new ErroNegocio(
@@ -113,6 +114,7 @@ async function criarPastas(raiz: string, partes: string[]) {
 export async function salvarArquivo(
   ctx: Contexto,
   { nome, bytes, permitidos, maxBytes }: Entrada,
+  vincular?: (tx: Transacao, id: string) => Promise<void>,
 ): Promise<{ id: string }> {
   if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
     throw new ErroNegocio(
@@ -156,7 +158,7 @@ export async function salvarArquivo(
     } finally {
       await gravacao.close();
     }
-    await ctx.db.insert(arquivo).values({
+    const registro = {
       id,
       escritorioId,
       nomeOriginal: original,
@@ -166,7 +168,15 @@ export async function salvarArquivo(
       caminho: [...partes, id].join("/"),
       criadoPor: BigInt(ctx.usuario.id),
       criadoEm: ctx.agora,
-    });
+    };
+    if (vincular) {
+      await ctx.db.transaction(async (tx) => {
+        await tx.insert(arquivo).values(registro);
+        await vincular(tx, id);
+      });
+    } else {
+      await ctx.db.insert(arquivo).values(registro);
+    }
   } catch (erro) {
     await unlink(destino).catch(() => undefined);
     throw erro;

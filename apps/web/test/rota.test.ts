@@ -122,7 +122,7 @@ it("13/RN-SEG-004: rejeita campo extra e informa a origem do erro", async () => 
   expect(handler).not.toHaveBeenCalled();
 });
 
-it("13/RN-SEG-003: ordenação aceita apenas colunas da lista e tamanho de página permitido", async () => {
+it("13/RN-SEG-003 e 11/RN-INF-002: ordenação e tamanho de página usam lista fechada", async () => {
   const entrada = paginacao(z.object({ nome: z.string().optional() }), [
     "nome",
   ]);

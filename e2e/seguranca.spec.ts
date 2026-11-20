@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+test("11/RN-INF-009: arquivos do workspace e arquivos privados não são públicos", async ({
+  request,
+}) => {
+  for (const caminho of [
+    "/.git/config",
+    "/docs/PROMPT-MESTRE.md",
+    "/files/privado.pdf",
+  ]) {
+    expect((await request.get(caminho)).status(), caminho).toBe(404);
+  }
+});
+
 test("13/RN-SEG-016: cabeçalhos de segurança e nonce por resposta", async ({
   page,
   request,

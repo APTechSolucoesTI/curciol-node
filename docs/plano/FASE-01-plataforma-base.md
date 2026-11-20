@@ -204,6 +204,15 @@ Lista e formulário com os dados cadastrais, o logo do documento (arquivo), a UR
 
 **Testes:** CRUD, CNPJ só com números e validado, permissão `escritorios:*`, inativação em vez de exclusão.
 
-- [ ] Commit `feat(escritorio): cadastro`.
+- [x] Commit `feat(escritorio): cadastro`.
 
 **Fim da fase:** todos os testes passando, `PROGRESSO.md` atualizado e merge.
+
+**Regras transversais cobertas nesta fase:**
+- 04: RN-PRZ-006 (datas e prazos).
+- 05: RN-FIN-006 (rateio e arredondamento).
+- 08: RN-AMB-001, RN-AMB-002 e RN-AMB-003 (bloqueio de envios).
+- 10: RN-NOT-003 e RN-NOT-004 (registro e leitura de notificações).
+- 11: RN-INF-001, RN-INF-002, RN-INF-003, RN-INF-008 e RN-INF-009 (ambiente, filtros, busca e arquivos). Avisos de publicação, sessões e portal são verificados nas respectivas fases.
+- 13: RN-ARQ-002, RN-PERF-003, RN-PERF-005, RN-PERF-006, RN-SEG-001, RN-SEG-003, RN-SEG-004, RN-SEG-006, RN-SEG-011, RN-SEG-012, RN-SEG-014, RN-SEG-016 e RN-SEG-019.
+- O relatório 12 especifica propriedades do esquema sem IDs RN. A cobertura nesta fase é verificada em `packages/db/test/esquema.test.ts`.

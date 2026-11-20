@@ -22,6 +22,8 @@
     "./money": "./src/money.ts",
     "./datas": "./src/datas.ts",
     "./erros": "./src/erros.ts",
-    "./preferencias": "./src/preferencias-lista.ts"
+    "./preferencias": "./src/preferencias-lista.ts",
+    "./escritorio": "./src/escritorio.ts",
+    "./telefone": "./src/telefone.ts"
   }
 }

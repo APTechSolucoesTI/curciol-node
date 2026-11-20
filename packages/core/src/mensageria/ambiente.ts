@@ -1,15 +1,11 @@
+import { normalizarTelefone } from "@curciol/shared/telefone";
+
 export type CanalMensagem = "whatsapp" | "email";
 
 function normalizar(destino: string, canal: CanalMensagem): string | undefined {
+  if (canal === "whatsapp") return normalizarTelefone(destino);
   const texto = destino.trim();
-  if (canal === "email")
-    return /^[^\s@]+@[^\s@]+$/.test(texto) ? texto.toLowerCase() : undefined;
-  if (!/^\+?[\d ().-]+$/.test(texto)) return;
-  const digitos = texto.replace(/\D/g, "");
-  if (texto.startsWith("+"))
-    return /^[1-9]\d{7,14}$/.test(digitos) ? digitos : undefined;
-  if (digitos.length === 10 || digitos.length === 11) return "55" + digitos;
-  return digitos.length >= 12 && digitos.length <= 15 ? digitos : undefined;
+  return /^[^\s@]+@[^\s@]+$/.test(texto) ? texto.toLowerCase() : undefined;
 }
 
 export function listaDestinosTeste(): string[] {

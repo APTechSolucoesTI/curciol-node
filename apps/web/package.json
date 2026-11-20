@@ -19,6 +19,7 @@
     "@curciol/db": "workspace:*",
     "@curciol/core": "workspace:*",
     "@curciol/shared": "workspace:*",
+    "react-hook-form": "^7.60.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {

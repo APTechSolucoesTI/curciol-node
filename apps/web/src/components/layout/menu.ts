@@ -40,7 +40,9 @@ function grupo(
     rotulo,
     itens: itens.map(([nome, slug, programa]) => ({
       rotulo: nome,
-      href: slug ? "/" + prefixo + "/" + slug : "/" + prefixo,
+      href: slug.startsWith("/")
+        ? slug
+        : "/" + prefixo + (slug ? "/" + slug : ""),
       icone,
       programa:
         programa ?? prefixo.replaceAll("/", "-") + (slug ? "-" + slug : ""),
@@ -60,7 +62,7 @@ const pessoas = grupo("Pessoas", "pessoas", UsersRound, [
 const administracao = grupo("Administração", "administracao", Shield, [
   ["Grupos", "grupos", "admin-grupos"],
   ["Usuários", "usuarios", "admin-usuarios"],
-  ["Escritórios", "escritorios", "escritorios"],
+  ["Escritórios", "/admin/escritorios", "escritorios"],
   ["Usuários das integrações", "usuarios-das-integracoes", "admin-integracoes"],
   ["Logs de acesso", "logs-de-acesso", "admin-logs-acesso"],
   ["Logs de alteração", "logs-de-alteracao", "admin-logs-alteracao"],

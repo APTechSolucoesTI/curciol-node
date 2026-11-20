@@ -47,7 +47,7 @@ it("13/RN-PERF-006: dois despachantes em paralelo não enviam duas vezes", async
   expect((await consultar(mensagem)).status).toBe("enviado");
 });
 
-it("08/RN-AMB-001: só o ambiente explícito de produção permite qualquer destino", () => {
+it("08/RN-AMB-001 e 11/RN-INF-001: só produção explícita permite qualquer destino", () => {
   vi.stubEnv("APP_ENV", undefined);
   vi.stubEnv("DESTINOS_TESTE", "");
   expect(podeEnviar("cliente@example.test", "email")).toBe(false);

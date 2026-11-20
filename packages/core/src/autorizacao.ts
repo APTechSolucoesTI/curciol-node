@@ -1,17 +1,20 @@
 import { ErroNegocio } from "@curciol/shared/erros";
 import type { Contexto } from "./contexto";
 
-export function exigir(
+export function temPermissao(
   { usuario, permissoes }: Contexto,
   permissao: string,
-): void {
+): boolean {
   const administrativa =
     permissao.startsWith("admin:") || permissao.startsWith("admin-");
-  if (
+  return (
     usuario.isAdmin ||
     (usuario.isSocio ? !administrativa : permissoes.has(permissao))
-  )
-    return;
+  );
+}
+
+export function exigir(ctx: Contexto, permissao: string): void {
+  if (temPermissao(ctx, permissao)) return;
 
   throw new ErroNegocio(
     "sem_permissao",

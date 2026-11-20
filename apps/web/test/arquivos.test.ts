@@ -112,7 +112,7 @@ it("13/RN-SEG-001: upload e download conferem autenticação e permissão", asyn
   ).toBe(403);
 });
 
-it("13/RN-SEG-012: baixa como anexo para o dono e devolve 404 em outro escritório", async () => {
+it("13/RN-SEG-012 e 11/RN-INF-008: anexo autorizado e 404 em outro escritório", async () => {
   const ativa = await sessao();
   const outro = await sessao("outro");
   const resposta = await criarUploadArquivo(async () => ativa)(

@@ -59,23 +59,21 @@ async function lerFormulario(request: Request): Promise<FormData> {
   }
 }
 
+export async function lerArquivoFormulario(request: Request) {
+  const campos = Array.from((await lerFormulario(request)).entries());
+  const [nome, anexo] = campos[0] ?? [];
+  if (campos.length !== 1 || nome !== "arquivo" || !(anexo instanceof File)) {
+    throw new ErroNegocio("upload_invalido", "Selecione um arquivo", 400);
+  }
+  return { nome: anexo.name, bytes: new Uint8Array(await anexo.arrayBuffer()) };
+}
+
 export function criarUploadArquivo(resolverSessao?: ResolverSessao) {
   return rota(
     { permissao: "arquivos:enviar", resolverSessao },
     async (ctx, _, request) => {
-      const form = await lerFormulario(request);
-      const campos = Array.from(form.entries());
-      const [nome, anexo] = campos[0] ?? [];
-      if (
-        campos.length !== 1 ||
-        nome !== "arquivo" ||
-        !(anexo instanceof File)
-      ) {
-        throw new ErroNegocio("upload_invalido", "Selecione um arquivo", 400);
-      }
       const resultado = await salvarArquivo(ctx, {
-        nome: anexo.name,
-        bytes: new Uint8Array(await anexo.arrayBuffer()),
+        ...(await lerArquivoFormulario(request)),
         permitidos: TIPOS_DOCUMENTO,
         maxBytes: MAX_ARQUIVO,
       });
