@@ -40,11 +40,13 @@ Implementar todas as RN-PES da seção 4 do relatório, com estes destaques:
 
 - [ ] Commit por grupo de regras: documento, contatos, grupos, exclusão.
   - [x] Documentos, identificação e duplicidade → commit `feat(pessoas): validar documentos e duplicidades`.
-  - [ ] Contatos e sincronização do principal.
+  - [x] Contatos e sincronização do principal → commit `feat(pessoas): sincronizar contatos e telefone principal`.
   - [ ] Papéis, vínculos e regras do profissional.
   - [ ] Inativação e dependências.
 
 Os testes do grupo de documentos cobrem RN-PES-001 a RN-PES-005, RN-PES-007 a RN-PES-009 e RN-PES-042. O RG/CIN fica normalizado e o aviso de duplicidade considera o valor normalizado no escritório. O tamanho de 16 caracteres permite todos os RGs que passam pela validação.
+
+Os testes de contatos em `packages/core/test/pessoa-contato.test.ts` cobrem RN-PES-020 a RN-PES-030. A gravação e a propagação de contatos ficam na mesma transação da pessoa. O encaminhamento de trocas ao APChat consta em PEND-022.
 
 ## Tarefa 03.3 — Integrações de cadastro
 - `packages/integrations/brasilapi/`: `consultarCep(cep)` e `consultarCnpj(cnpj)`, com fake.

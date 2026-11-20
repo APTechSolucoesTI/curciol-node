@@ -25,7 +25,8 @@
 | 2026-11-19 | 02.4 | União de grupos e permissões diretas, proteção de contas Admin, revogação por troca de grupo e alertas de jobs por escritório. | `193de1b` |
 | 2026-11-20 | 02.5 | Login, perfil, gestão de usuários e grupos, sessões e logs, com autorização por escritório. | `f7444a2` |
 | 2026-11-20 | 03.1 | Migração de 25 tabelas de pessoas e cadastros, chaves por escritório, índices de documentos e contatos, fixtures e validação de cidade. | `a36f23a` |
-| 2026-11-20 | 03.2 (documentos) | Validação de CPF/CNPJ e RG/CIN, duplicidade por escritório, aviso de RG, homônimos e auditoria transacional. | feat(pessoas): validar documentos e duplicidades |
+| 2026-11-20 | 03.2 (documentos) | Validação de CPF/CNPJ e RG/CIN, duplicidade por escritório, aviso de RG, homônimos e auditoria transacional. | `9243b3d` |
+| 2026-11-20 | 03.2 (contatos) | Sincronização transacional do contato principal, busca por telefone, representantes e confirmação de trocas. | feat(pessoas): sincronizar contatos e telefone principal |
 
 ## Autorrevisão PRE.1
 

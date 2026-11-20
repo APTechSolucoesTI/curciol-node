@@ -3,6 +3,7 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { salvarContatosPessoa, type DadosContatos } from "./contato.service.ts";
 import {
   type TipoDocumentoPessoa,
   validarDocumentoPessoa,
@@ -10,7 +11,7 @@ import {
 
 type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
-type DadosPessoa = {
+type DadosPessoa = DadosContatos & {
   id?: bigint;
   nome: string;
   tipo?: TipoDocumentoPessoa;
@@ -23,7 +24,13 @@ type DadosPessoa = {
 
 type ResultadoPessoa =
   | { conflito: "cpf" | "registro"; pessoaId: bigint }
-  | { pessoaId: bigint; aviso?: "rg_duplicado"; homonimoId?: bigint };
+  | {
+      pessoaId: bigint;
+      aviso?: "rg_duplicado";
+      homonimoId?: bigint;
+      avisosContato?: string[];
+      trocasTelefone?: { anterior: string; novo: string }[];
+    };
 
 function texto(valor: string | null | undefined) {
   return valor?.trim().toUpperCase() || null;
@@ -221,17 +228,26 @@ export async function salvarPessoa(
             criadoPor: BigInt(ctx.usuario.id),
           })
           .returning();
+    const contatos = await salvarContatosPessoa(
+      tx,
+      ctx,
+      atual,
+      anterior,
+      dados,
+    );
     await registrarAuditoria(tx, ctx, {
       entidade: "pessoa",
       entidadeId: atual.id,
       acao: anterior ? "alterar" : "criar",
       antes: anterior,
-      depois: atual,
+      depois: contatos.pessoa,
     });
     return {
       pessoaId: atual.id,
       ...(rgDuplicado ? { aviso: "rg_duplicado" } : {}),
       ...(homonimoId ? { homonimoId } : {}),
+      ...(contatos.aviso ? { avisosContato: [contatos.aviso] } : {}),
+      ...(contatos.trocas.length ? { trocasTelefone: contatos.trocas } : {}),
     };
   });
 }
