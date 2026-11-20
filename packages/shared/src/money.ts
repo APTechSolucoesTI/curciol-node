@@ -55,8 +55,8 @@ export class Money {
     return new Money(this.#valor.times(decimal(fator)));
   }
 
-  div(divisor: Valor): Money {
-    const valor = decimal(divisor);
+  div(divisor: Money | Valor): Money {
+    const valor = Money.operand(divisor);
     if (valor.isZero())
       throw new RangeError("O divisor deve ser diferente de zero.");
     return new Money(this.#valor.dividedBy(valor));

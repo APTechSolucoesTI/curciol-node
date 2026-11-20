@@ -48,7 +48,7 @@ Desquitar, excluir e descompensar exigem as permissões `financeiro:desquitar`, 
 - **Concorrência:** duas quitações simultâneas da mesma parcela → uma passa e a outra recebe 409.
 - O saldo da conta-caixa é igual à soma do extrato depois de 50 operações aleatórias.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): registrar baixas e estornos`.
 
 ## Tarefa 04.4 — Lotes
 `lote.service.ts`: quitar em lote, compensar em lote e a visão do lote (`LoteExtratoView`), seguindo as RN de lote do relatório e `docs/spec-financeiro-lote-extrato-contrato.md`, que já estão resumidas no relatório.
