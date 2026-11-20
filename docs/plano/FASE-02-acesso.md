@@ -36,7 +36,7 @@
 - grupos com os nomes de hoje (Admin, Agendamentos, Atendimento, Pessoas, Processos, Contratos, Documentos, Financeiro, Financeiro do agendamento, Tarefas, Dashboard, Configurações, Básico) **mais** o grupo **Sócio**;
 - um `programa` para cada item do menu (fase 00.4), com as ações padrão `ver`, `criar`, `editar`, `excluir`. As ações especiais (`quitar`, `desquitar`, `compensar`, `descompensar`, `exportar`, `gerar_financeiro`, `desfazer_financeiro`, `alterar_status`, `invalidar`, `reabrir`) entram em cada fase, na tarefa de API do módulo, como uma migração de dados idempotente.
 
-- [ ] Teste de esquema → commit `feat(db): schema de acesso`.
+- [x] Teste de esquema → commit `feat(db): schema de acesso`.
 
 ## Tarefa 02.2 — Senhas e login da equipe
 
@@ -47,7 +47,7 @@
   - `md5_legado` → sempre `ok: false`, com `precisa_redefinir` (RN-SEG-007).
 - `login(db, { login, senha, totp?, ip, ua }): Promise<{ sessaoToken, escritorios: {id,nome}[], exige2fa?: true }>`:
   - limite de 10 falhas por login em 15 min e 100 por IP em 15 min, com mensagem genérica;
-  - 2FA obrigatório para os grupos Admin e Financeiro, se ativo;
+  - 2FA obrigatório para Admin e Financeiro e opcional para os demais. A configuração inicial de quem ainda não ativou o TOTP entra na 02.3;
   - com **um** escritório, entra direto nele; com mais de um, devolve a lista para escolha.
 - `escolherEscritorio(sessao, escritorioId)`: confere `usuario_escritorio`, grava na sessão e regenera o token.
 - `trocarEscritorio(ctx, escritorioId)`: mesma checagem, sem novo login.
@@ -64,12 +64,13 @@
 - Usuário com 2 escritórios precisa escolher, e escolher um escritório sem vínculo → 403.
 - Sessão expirada → 401; após logout → 401; troca de senha derruba as outras sessões.
 
-- [ ] Commit `feat(acesso): login, sessões e escolha de escritório`.
+- [x] Commit `feat(acesso): login, sessões e escolha de escritório`.
 
 ## Tarefa 02.3 — 2FA e "esqueci a senha"
 
 **Interfaces:**
 - `iniciarTotp(ctx)` devolve o QR em `otpauth://`; `confirmarTotp(ctx, codigo)`.
+- Para Admin e Financeiro sem TOTP, permitir o primeiro cadastro com autorização temporária restrita ao fluxo de configuração (PEND-015).
 - `solicitarRedefinicao(login | email)`:
   - responde sempre igual, sem revelar se o usuário existe;
   - enfileira um e-mail (outbox) com um link de uso único válido por 1 h.
@@ -80,12 +81,13 @@
 - Token expirado → 410.
 - TOTP errado → 401.
 
-- [ ] Commit `feat(acesso): 2fa e redefinição de senha`.
+- [x] Commit `feat(acesso): 2fa e redefinição de senha`.
 
 ## Tarefa 02.4 — Permissões
 
 **Interfaces:**
 - `carregarPermissoes(db, usuarioId, escritorioId): Set<string>`: união de `grupo_programa` e `usuario_programa`, no formato `programa:acao`.
+- Revogar sessões na mesma transação que alterar grupos de um usuário, reaproveitando `revogarSessoesUsuario` da 02.2.
 - Regras fixas:
   - Admin pode tudo;
   - Sócio pode tudo, exceto `admin:*` (usuários Admin, segurança e integrações);
@@ -97,7 +99,7 @@
 - Sócio recebe 403 em `admin:usuarios:editar` para um usuário Admin.
 - A mudança de grupo vale na próxima requisição.
 
-- [ ] Commit `feat(acesso): permissões`.
+- [x] Commit `feat(acesso): permissões`.
 
 ## Tarefa 02.5 — Telas de acesso
 
@@ -116,6 +118,12 @@
 - E2E: login → escolher escritório → menu mostra só os módulos permitidos.
 - O Admin cria um grupo com "Contas a receber: ver" e o usuário desse grupo vê só essa tela.
 
-- [ ] Commit `feat(web): telas de acesso e administração`.
+- [x] Commit `feat(web): telas de acesso e administração`.
 
 **Fim da fase:** suíte verde, `PROGRESSO.md` atualizado e merge.
+
+**Regras verificadas na fase**
+
+- Relatório 11. RN-ACE-001, RN-ACE-002, RN-ACE-003, RN-ACE-004, RN-ACE-005, RN-ACE-006, RN-ACE-007, RN-ACE-008, RN-ACE-009, RN-ACE-010, RN-ACE-012, RN-ACE-013, RN-ACE-020, RN-ACE-021, RN-ACE-023, RN-ACE-024, RN-ACE-025, RN-ACE-026 e RN-INF-013.
+- Relatório 13. RN-SEG-001, RN-SEG-006, RN-SEG-007, RN-SEG-008 e RN-SEG-009 e RN-SEG-010.
+- A cobertura usa as regras aplicáveis à fase. Portal, permissões de integração e importação de vínculos pertencem às fases de seus módulos. As decisões sobre ações legadas, cadastro TOTP e retenção estão em PEND-018 a PEND-020.

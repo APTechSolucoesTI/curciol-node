@@ -1,0 +1,3 @@
+ALTER TABLE "token_uso_unico" DROP CONSTRAINT "token_uso_unico_finalidade_ck";--> statement-breakpoint
+ALTER TABLE "mensagem_saida" ADD COLUMN "payload_cifrado" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "token_uso_unico" ADD CONSTRAINT "token_uso_unico_finalidade_ck" CHECK ("token_uso_unico"."finalidade" in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento', 'configurar_totp'));

@@ -19,6 +19,11 @@
 | 2026-11-19 | 01.6 | Preferências da tabela por usuário e notificações com ETag | `85d95bf` |
 | 2026-11-19 | 01.7 | Agendamento com lock no PostgreSQL, registro de execuções, notificações de falha e outbox com filtro de ambiente e retentativas. | `3b14170` |
 | 2026-11-19 | 01.8 | Cadastro do escritório ativo com CNPJ validado, logo privado, auditoria, inativação e estado das integrações. | `9d53d1e` |
+| 2026-11-19 | 02.1 | Migração de usuários, vínculos, permissões, sessões, tokens e logs do acesso. Seed idempotente de grupos e programas do menu. | `5d09aab` |
+| 2026-11-19 | 02.2 | Login com Argon2id, migração de bcrypt, limite de tentativas, TOTP, sessões com expiração e troca segura de escritório. | `98b6ac4` |
+| 2026-11-19 | 02.3 | Cadastro TOTP opcional ou inicial restrito, link único de redefinição e conteúdo protegido na fila de e-mail. | `94c87f7` |
+| 2026-11-19 | 02.4 | União de grupos e permissões diretas, proteção de contas Admin, revogação por troca de grupo e alertas de jobs por escritório. | `193de1b` |
+| 2026-11-20 | 02.5 | Login, perfil, gestão de usuários e grupos, sessões e logs, com autorização por escritório. | `f7444a2` |
 
 ## Autorrevisão PRE.1
 
@@ -77,3 +82,11 @@ O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de m�
 - O cadastro e as notificações foram conferidos em desktop, tablet e celular. O cadastro preserva os dados ao inativar o escritório e revela apenas a situação das integrações. O logo está sujeito às permissões e ao escopo do escritório.
 - Lint, typecheck, 104 testes, build e 10 E2E passaram na branch da fase.
 - As decisões e dependências futuras constam em PEND-003 a PEND-013. Destaque para a sessão e os administradores na fase 02, cidades na fase 03, os templates na fase 10 e os adaptadores de envio nas fases 10 e 11.
+
+## Resumo da fase 02 — Acesso e administração
+
+- As cinco tarefas entregaram o esquema de acesso, os grupos e programas iniciais, login com Argon2id e TOTP, sessões com troca de escritório, recuperação de senha, permissões por grupo e usuário e as telas administrativas.
+- O E2E criou um grupo com acesso a Contas a receber, autenticou um usuário desse grupo, escolheu o escritório e confirmou que o menu exibia apenas a tela concedida. A API aplicou os controles 401, 403 e 404 nos cenários de sessão ausente, operação sem permissão e registro de outro escritório.
+- Os relatórios 11 e 13 tiveram respectivamente 19/19 e 6/6 regras aplicáveis com teste, sem descartes. A revisão dos casos de borda conferiu revogação, bloqueio de login, senha atual no perfil, permissões próprias, navegação autenticada, CSRF, mascaramento e entradas de lista validadas.
+- Na branch da fase passaram lint, typecheck, 134 testes, build e 12 E2E.
+- PEND-014 a PEND-020 registram as decisões da fase. As chaves estrangeiras de pessoa entram na fase 03, o proxy confiável e o expurgo de logs na fase 15. O cadastro TOTP oferece a URI para o autenticador e a chave manual. Portabilidade de clonagem, personificação e exportações administrativas ficou registrada em PEND-018.

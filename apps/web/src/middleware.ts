@@ -23,6 +23,7 @@ export function middleware(request: NextRequest) {
 
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", politica);
+  headers.set("x-curciol-caminho", request.nextUrl.pathname);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", politica);
   response.headers.set(
@@ -30,7 +31,12 @@ export function middleware(request: NextRequest) {
     "max-age=31536000; includeSubDomains",
   );
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set(
+    "Referrer-Policy",
+    request.nextUrl.pathname.startsWith("/redefinir-senha/")
+      ? "no-referrer"
+      : "strict-origin-when-cross-origin",
+  );
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",

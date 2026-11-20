@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test";
+import { prepararConta } from "./fixtures-acesso";
 
 test("sino mostra a contagem e atualiza após marcar uma notificação", async ({
   page,
   context,
 }) => {
-  await context.addCookies([
-    {
-      name: "curciol_csrf",
-      value: "token-teste",
-      url: "http://127.0.0.1:3102",
-    },
-  ]);
+  await prepararConta(page);
+  const csrf = (await context.cookies()).find(
+    ({ name }) => name === "curciol_csrf",
+  )?.value;
+  expect(csrf).toBeTruthy();
   let lida = false;
   const id = "10";
   await page.route("**/api/topo", (route) =>
@@ -38,7 +37,7 @@ test("sino mostra a contagem e atualiza após marcar uma notificação", async (
   );
   await page.route("**/api/topo/notificacoes/10", async (route) => {
     expect(route.request().method()).toBe("PATCH");
-    expect(route.request().headers()["x-csrf-token"]).toBe("token-teste");
+    expect(route.request().headers()["x-csrf-token"]).toBe(csrf);
     lida = true;
     await route.fulfill({ status: 204 });
   });
@@ -68,6 +67,7 @@ test("13/RN-PERF-005: o sino envia ETag ao retomar e pausa a consulta com aba oc
       headers: { etag: '"topo"' },
     });
   });
+  await prepararConta(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Notificações", exact: true }).click();
   await expect(page.getByText("Nenhuma notificação")).toBeVisible();

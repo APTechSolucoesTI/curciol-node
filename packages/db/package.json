@@ -6,8 +6,9 @@
   "exports": {
     "./health": "./src/health.ts",
     ".": "./src/client.ts",
-    "./schema": "./src/schema/plataforma.ts",
-    "./schema/_comum": "./src/schema/_comum.ts"
+    "./schema": "./src/schema/index.ts",
+    "./schema/_comum": "./src/schema/_comum.ts",
+    "./seed/acesso": "./src/seed/acesso.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

@@ -1,6 +1,7 @@
 import type { Banco } from "@curciol/db";
 import { mensagemSaida } from "@curciol/db/schema";
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { cifrar, decifrar } from "../cripto.ts";
 import {
   listaDestinosTeste,
   podeEnviar,
@@ -14,6 +15,7 @@ type NovaMensagem = {
   canal: CanalMensagem;
   destino: string;
   payload: Record<string, unknown>;
+  protegerPayload?: true;
   origem?: { tipo: string; id: number | bigint };
 };
 
@@ -26,6 +28,14 @@ export type AdaptadoresSaida = Partial<Record<CanalMensagem, AdaptadorSaida>>;
 
 const atrasoEmMinutos = [1, 5, 15, 60];
 
+function abrirPayload({
+  conteudo,
+}: Record<string, unknown>): Record<string, unknown> {
+  if (typeof conteudo !== "string")
+    throw new Error("Conteúdo cifrado ausente.");
+  return JSON.parse(decifrar(Buffer.from(conteudo, "base64")));
+}
+
 export async function enfileirarMensagem(
   tx: Transacao,
   entrada: NovaMensagem,
@@ -37,7 +47,14 @@ export async function enfileirarMensagem(
       escritorioId: BigInt(entrada.escritorioId),
       canal: entrada.canal,
       destino: entrada.destino,
-      payload: entrada.payload,
+      payload: entrada.protegerPayload
+        ? {
+            conteudo: cifrar(JSON.stringify(entrada.payload)).toString(
+              "base64",
+            ),
+          }
+        : entrada.payload,
+      payloadCifrado: entrada.protegerPayload ?? false,
       origemTipo: entrada.origem?.tipo,
       origemId: entrada.origem ? BigInt(entrada.origem.id) : undefined,
       criadoEm: agora,
@@ -101,7 +118,9 @@ export async function despacharMensagens({
         await enviar({
           escritorioId: registro.escritorioId,
           destino: registro.destino,
-          payload: registro.payload,
+          payload: registro.payloadCifrado
+            ? abrirPayload(registro.payload)
+            : registro.payload,
           idempotencyKey: "curciol-outbox-" + registro.id.toString(),
         });
       } catch {

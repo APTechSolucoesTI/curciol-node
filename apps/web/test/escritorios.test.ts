@@ -8,7 +8,10 @@ import {
 } from "@curciol/db/schema";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { criarEscritorio } from "../../../packages/db/test/fixtures";
+import {
+  criarEscritorio,
+  garantirUsuarioTeste,
+} from "../../../packages/db/test/fixtures";
 import { dbTeste } from "../../../packages/db/test/setup";
 import { criarApiEscritorios } from "../src/lib/api/escritorios";
 
@@ -39,6 +42,7 @@ beforeEach(() => vi.stubEnv("APP_URL", origem));
 afterEach(() => vi.unstubAllEnvs());
 
 async function sessao(...permissoes: string[]): Promise<SessaoApi> {
+  await garantirUsuarioTeste(dbTeste, 1);
   const registro = await criarEscritorio(dbTeste);
   return {
     db: dbTeste,

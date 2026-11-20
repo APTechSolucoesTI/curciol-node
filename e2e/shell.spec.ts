@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { prepararConta } from "./fixtures-acesso";
 
 const areas = [
   "Agendamentos",
@@ -17,6 +18,7 @@ const areas = [
 test("exibe o menu na ordem definida e abre uma página do módulo", async ({
   page,
 }) => {
+  await prepararConta(page);
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   await expect(menu.getByRole("heading", { level: 2 })).toHaveText(areas);
@@ -34,6 +36,7 @@ test("exibe o menu na ordem definida e abre uma página do módulo", async ({
 
 test("alterna e preserva o tema em uma nova navegação", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
+  await prepararConta(page);
   await page.goto("/");
   await page.getByRole("combobox", { name: "Tema" }).click();
   await page.getByRole("option", { name: "Escuro" }).click();
@@ -49,6 +52,7 @@ test("abre o menu no celular e fecha o painel ao escolher um item", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await prepararConta(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Abrir menu" }).click();
   const painel = page.getByRole("dialog", { name: "Menu principal" });

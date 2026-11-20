@@ -1,7 +1,18 @@
-import { jobExecucao, notificacao } from "@curciol/db/schema";
+import { buscarDestinatariosAdmin } from "@curciol/core/acesso/destinatarios-admin";
+import {
+  grupo,
+  jobExecucao,
+  notificacao,
+  usuario,
+  usuarioEscritorio,
+  usuarioGrupo,
+} from "@curciol/db/schema";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { criarEscritorio } from "../../../packages/db/test/fixtures";
+import {
+  criarEscritorio,
+  garantirUsuarioTeste,
+} from "../../../packages/db/test/fixtures";
 import { dbTeste } from "../../../packages/db/test/setup";
 import { criarAgendador } from "../src/agendador";
 
@@ -24,11 +35,25 @@ it("13/RN-PERF-006: pula um job que já tem o lock", async () => {
   }
 });
 
-it("grava erro e notifica somente os administradores devolvidos pelo resolvedor", async () => {
+it("grava erro e notifica apenas Admins ativos vinculados ao escritório", async () => {
+  await garantirUsuarioTeste(dbTeste, 3);
+  await garantirUsuarioTeste(dbTeste, 4);
+  await garantirUsuarioTeste(dbTeste, 5);
   const office = await criarEscritorio(dbTeste);
-  const buscarAdmins = vi.fn(async () => [
-    { escritorioId: Number(office.id), usuarioIds: [3] },
-  ]);
+  const [admin] = await dbTeste
+    .insert(grupo)
+    .values({ codigo: "admin", nome: "Admin" })
+    .returning();
+  await dbTeste
+    .insert(usuarioEscritorio)
+    .values(
+      [3n, 4n, 5n].map((usuarioId) => ({ usuarioId, escritorioId: office.id })),
+    );
+  await dbTeste
+    .insert(usuarioGrupo)
+    .values([3n, 5n].map((usuarioId) => ({ usuarioId, grupoId: admin.id })));
+  await dbTeste.update(usuario).set({ ativo: false }).where(eq(usuario.id, 5n));
+  const buscarAdmins = () => buscarDestinatariosAdmin(dbTeste);
   const job = {
     nome: "falha-de-teste",
     cron: "* * * * *",
@@ -48,11 +73,12 @@ it("grava erro e notifica somente os administradores devolvidos pelo resolvedor"
     mensagem: "Falha ao executar o job",
   });
   expect(registro.fim).toBeInstanceOf(Date);
-  const [aviso] = await dbTeste
+  const avisos = await dbTeste
     .select()
     .from(notificacao)
     .where(eq(notificacao.escritorioId, office.id));
-  expect(aviso).toMatchObject({
+  expect(avisos).toHaveLength(1);
+  expect(avisos[0]).toMatchObject({
     usuarioId: 3n,
     titulo: "Falha em tarefa agendada",
   });

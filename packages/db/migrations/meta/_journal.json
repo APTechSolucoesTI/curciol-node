@@ -8,6 +8,27 @@
       "when": 1795123568522,
       "tag": "0000_plataforma_base",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795138163461,
+      "tag": "0001_acesso",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795138904591,
+      "tag": "0002_sessao_equipe",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795139765805,
+      "tag": "0003_token_totp_e_outbox",
+      "breakpoints": true
     }
   ]
 }

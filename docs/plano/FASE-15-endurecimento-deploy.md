@@ -10,6 +10,7 @@ Para **cada** item P0 e P1 do relatório 13 §13, escreva uma verificação auto
 - `pnpm audit --prod` sem vulnerabilidade alta ou crítica;
 - os cabeçalhos de segurança;
 - a varredura de segredos no repositório (gitleaks ou um script equivalente).
+- Expurgo automatizado dos logs conforme MUDANCAS. Acesso tem retenção de 12 meses. Alterações cadastrais e financeiras têm retenção de cinco anos (PEND-020).
 
 - [ ] Commit.
 

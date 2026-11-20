@@ -1,4 +1,12 @@
-import { bigint, numeric, timestamp } from "drizzle-orm/pg-core";
+import { bigint, customType, numeric, timestamp } from "drizzle-orm/pg-core";
+
+export const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export function identidade() {
+  return bigint("id", { mode: "bigint" })
+    .primaryKey()
+    .generatedByDefaultAsIdentity();
+}
 
 export function colunasAuditoria() {
   return {
