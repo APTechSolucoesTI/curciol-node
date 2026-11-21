@@ -140,3 +140,5 @@ A validação na main repetiu lint, typecheck, 219 testes, build e 16 E2E. No na
 - A revisão de segurança conferiu escritórios, programas, trava das agendas, transação financeira, saída textual escapada, token de uso único por ação com vencimento, limite por origem e omissão da observação interna.
 - Lint, typecheck, 258 testes, build e 17 E2E passaram na branch. A Agenda e a listagem foram inspecionadas em desktop claro, tablet escuro e celular, com navegação por teclado.
 - PEND-033 a PEND-036 registram o mapeamento histórico, os efeitos em Atendimento e Mensageria, os repasses na fase 09 e a retenção da proteção pública na fase 15.
+
+A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O teste de acesso aguarda as respostas do cadastro de grupo, do login e da escolha de escritório antes de verificar o resultado na interface.

@@ -1,9 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { criarDb } from "../packages/db/src/client.ts";
 import { grupo, usuarioGrupo } from "../packages/db/src/schema/index.ts";
 import { prepararConta } from "./fixtures-acesso";
 import { urlBancoE2e } from "./ambiente";
+
+function aguardarPost(page: Page, caminho: string) {
+  return page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" && new URL(r.url()).pathname === caminho,
+    { timeout: 45_000 },
+  );
+}
 
 test("11/RN-ACE-021: exige login ao abrir página operacional", async ({
   page,
@@ -23,7 +31,7 @@ test("11/RN-ACE-021: exige login ao abrir página operacional", async ({
 test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à tela autorizada", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   await prepararConta(page);
   const conta = await prepararConta(undefined, true);
   const nome = "Financeiro limitado " + conta.login;
@@ -39,7 +47,9 @@ test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à 
   await financeiro
     .getByRole("checkbox", { name: "Ver Contas a receber", exact: true })
     .click();
+  const cadastro = aguardarPost(page, "/api/administracao/acoes");
   await painel.getByRole("button", { name: "Salvar", exact: true }).click();
+  expect((await cadastro).ok()).toBe(true);
   await expect(
     page.getByRole("status").getByText("Cadastro salvo."),
   ).toBeVisible({ timeout: 15000 });
@@ -58,20 +68,17 @@ test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à 
   await expect(page).toHaveURL(/\/login\?proximo=/);
   await page.getByLabel("Usuário").fill(conta.login);
   await page.getByLabel("Senha", { exact: true }).fill(conta.senha);
-  const login = page.waitForResponse(
-    (r) =>
-      r.request().method() === "POST" &&
-      new URL(r.url()).pathname === "/api/acesso/login",
-    { timeout: 45_000 },
-  );
+  const login = aguardarPost(page, "/api/acesso/login");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   expect((await login).ok()).toBe(true);
   await expect(
     page.getByRole("heading", { name: "Escolha o escritório" }),
   ).toBeVisible({ timeout: 15000 });
+  const escolha = aguardarPost(page, "/api/acesso/escritorio");
   await page
     .getByRole("button", { name: conta.unidade.nome, exact: true })
     .click();
+  expect((await escolha).ok()).toBe(true);
   await page.waitForURL(/\/financeiro\/contas-a-receber$/, {
     waitUntil: "domcontentloaded",
     timeout: 30_000,
