@@ -8,7 +8,7 @@ if (process.env.NODE_ENV === "development" && existsSync(envLocal))
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  serverExternalPackages: ["@node-rs/argon2"],
+  serverExternalPackages: ["@node-rs/argon2", "pdfmake", "exceljs"],
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
   transpilePackages: [
     "@curciol/ui",
@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     "@curciol/core",
     "@curciol/integrations",
     "@curciol/shared",
+    "@curciol/documents",
   ],
 };
 

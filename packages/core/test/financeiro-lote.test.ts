@@ -25,7 +25,7 @@ import {
 } from "../src/financeiro/quitacao.service.ts";
 import { fixture, parcelas, saldo } from "./financeiro-fixtures.ts";
 
-it("06/RN-FIN-071 06/RN-FIN-075: ignora cancelada, baixa o saldo 600 e registra uma linha por conta", async () => {
+it("06/RN-FIN-060 06/RN-FIN-071 06/RN-FIN-075: ignora cancelada, baixa o saldo 600 e registra uma linha por conta", async () => {
   const { ctx, escritorioId, dados, dadosBaixa, principal } =
     await fixture("lote-parcelas");
   const [a] = await criarConta(ctx, {

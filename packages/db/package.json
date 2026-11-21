@@ -8,7 +8,8 @@
     ".": "./src/client.ts",
     "./schema": "./src/schema/index.ts",
     "./schema/_comum": "./src/schema/_comum.ts",
-    "./seed/acesso": "./src/seed/acesso.ts"
+    "./seed/acesso": "./src/seed/acesso.ts",
+    "./seed/financeiro": "./src/seed/financeiro.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

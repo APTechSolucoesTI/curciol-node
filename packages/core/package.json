@@ -24,7 +24,9 @@
     "./financeiro/extrato": "./src/financeiro/extrato.service.ts",
     "./financeiro/quitacao": "./src/financeiro/quitacao.service.ts",
     "./financeiro/lotes": "./src/financeiro/lote.service.ts",
-    "./financeiro/fluxo": "./src/financeiro/fluxo.service.ts"
+    "./financeiro/fluxo": "./src/financeiro/fluxo.service.ts",
+    "./financeiro/leitura": "./src/financeiro/leitura.service.ts",
+    "./financeiro/catalogos": "./src/financeiro/catalogos.service.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

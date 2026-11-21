@@ -36,7 +36,8 @@
 | 2026-11-20 | 04.2 | Contas e parcelas com numeração transacional, datas mensais, rateio, edição, cancelamento e auditoria. | `0186584` |
 | 2026-11-20 | 04.3 | Quitações totais e parciais, descontos, estornos e movimentos de caixa com saldos transacionais e auditoria. | `d4735ec` |
 | 2026-11-20 | 04.4 | Quitação, compensação, desfazimento e visão de lotes no extrato, com controle por escritório. | `6cce4d4` |
-| 2026-11-20 | 04.5 | Fluxo por saldo devido, indicadores agregados e conferência noturna com alerta por escritório. | feat(financeiro): projetar fluxo e conferir saldos |
+| 2026-11-20 | 04.5 | Fluxo por saldo devido, indicadores agregados e conferência noturna com alerta por escritório. | `01145bf` |
+| 2026-11-20 | 04.6 | API e telas de contas, extrato, caixas, lotes, cadastros e dashboards, com PDF/XLSX em stream. | feat(web): publicar o núcleo financeiro |
 
 ## Autorrevisão PRE.1
 

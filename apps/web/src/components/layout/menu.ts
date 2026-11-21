@@ -1,3 +1,4 @@
+import { programasFinanceiros } from "@curciol/shared/financeiro";
 import {
   Activity,
   BriefcaseBusiness,
@@ -112,20 +113,52 @@ export const menu: MenuGrupo[] = [
     ["Contratos", "", "contratos"],
   ]),
   grupo("Financeiro", "financeiro", Landmark, [
-    ["Fluxo de caixa", "fluxo-de-caixa", "fluxo-caixa"],
-    ["Extrato", "extrato", "extrato"],
-    ["Contas a receber", "contas-a-receber", "contas-receber"],
-    ["Contas a pagar", "contas-a-pagar", "contas-pagar"],
+    [
+      "Fluxo de caixa",
+      "fluxo-de-caixa",
+      programasFinanceiros["fluxo-de-caixa"],
+    ],
+    ["Extrato", "extrato", programasFinanceiros["extrato"]],
+    [
+      "Contas a receber",
+      "contas-a-receber",
+      programasFinanceiros["contas-a-receber"],
+    ],
+    [
+      "Contas a pagar",
+      "contas-a-pagar",
+      programasFinanceiros["contas-a-pagar"],
+    ],
     ["Repasses a colaboradores", "repasses", "repasses"],
   ]),
   grupo("Dashboard", "dashboard", LayoutDashboard, [
     ["Agendamento", "agendamento"],
     ["Atendimento", "atendimento"],
-    ["Contas Caixa", "contas-caixa"],
-    ["Contas a receber", "contas-a-receber"],
-    ["Contas a pagar", "contas-a-pagar"],
-    ["Contas recebidas", "contas-recebidas"],
-    ["Contas pagas", "contas-pagas"],
+    [
+      "Contas Caixa",
+      "contas-caixa",
+      programasFinanceiros["dashboard-contas-caixa"],
+    ],
+    [
+      "Contas a receber",
+      "contas-a-receber",
+      programasFinanceiros["dashboard-contas-a-receber"],
+    ],
+    [
+      "Contas a pagar",
+      "contas-a-pagar",
+      programasFinanceiros["dashboard-contas-a-pagar"],
+    ],
+    [
+      "Contas recebidas",
+      "contas-recebidas",
+      programasFinanceiros["dashboard-contas-recebidas"],
+    ],
+    [
+      "Contas pagas",
+      "contas-pagas",
+      programasFinanceiros["dashboard-contas-pagas"],
+    ],
   ]),
   {
     rotulo: "Configurações",
@@ -196,14 +229,34 @@ export const menu: MenuGrupo[] = [
         ["Indexadores", "indexadores"],
       ]),
       grupo("Financeiro", "configuracoes/financeiro", ChartNoAxesCombined, [
-        ["Bancos", "bancos"],
-        ["Contas Caixa", "contas-caixa"],
-        ["Categoria contas", "categorias-de-conta"],
-        ["Tipos de pagamento", "tipos-de-pagamento"],
-        ["Documentos financeiros", "documentos-financeiros"],
-        ["Beneficiários do crédito", "beneficiarios-do-credito"],
+        ["Bancos", "bancos", programasFinanceiros["bancos"]],
+        ["Contas Caixa", "contas-caixa", programasFinanceiros["contas-caixa"]],
+        [
+          "Categoria contas",
+          "categorias-de-conta",
+          programasFinanceiros["categorias-de-conta"],
+        ],
+        [
+          "Tipos de pagamento",
+          "tipos-de-pagamento",
+          programasFinanceiros["tipos-de-pagamento"],
+        ],
+        [
+          "Documentos financeiros",
+          "documentos-financeiros",
+          programasFinanceiros["documentos-financeiros"],
+        ],
+        [
+          "Beneficiários do crédito",
+          "beneficiarios-do-credito",
+          programasFinanceiros["beneficiarios-do-credito"],
+        ],
         ["Parcerias de levantamento", "parcerias-de-levantamento"],
-        ["Configuração do financeiro", "configuracao"],
+        [
+          "Configuração do financeiro",
+          "configuracao",
+          programasFinanceiros["configuracao"],
+        ],
       ]),
     ],
   },

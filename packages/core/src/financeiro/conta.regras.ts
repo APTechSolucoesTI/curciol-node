@@ -1,6 +1,6 @@
 import { adicionarMeses, formatarBR } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { Money } from "@curciol/shared/money";
+import { Money, normalizarMoedaTexto } from "@curciol/shared/money";
 import type { lancamento } from "@curciol/db/schema";
 
 export type Parcela = typeof lancamento.$inferSelect;
@@ -42,12 +42,10 @@ export function conflito(mensagem: string): never {
 }
 
 export function moedaFinanceira(entrada: string): Money {
-  const valor = entrada.trim().replace(/^R\$/u, "").replace(/\s/gu, "");
-  if (/^-?[0-9]+(?:\.[0-9]{1,2})?$/.test(valor)) return Money.of(valor);
-  if (/^-?(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,[0-9]{1,2})?$/.test(valor)) {
-    return Money.of(valor.replaceAll(".", "").replace(",", "."));
-  }
-  return invalido("Informe um valor monetário válido.");
+  const valor = normalizarMoedaTexto(entrada);
+  return valor === null
+    ? invalido("Informe um valor monetário válido.")
+    : Money.of(valor);
 }
 
 export function valorMonetario(valor: Money): string {

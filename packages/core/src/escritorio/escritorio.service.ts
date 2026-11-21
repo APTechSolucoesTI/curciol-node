@@ -176,6 +176,7 @@ export async function criarEscritorio(ctx: Contexto, dados: DadosEscritorio) {
       .onConflictDoNothing({ target: escritorio.codigo })
       .returning(campos);
     if (!novo) throw codigoEmUso();
+    await semearFinanceiro(tx, novo.id);
 
     await tx
       .insert(usuarioEscritorio)
@@ -290,3 +291,4 @@ export async function baixarLogoEscritorio(ctx: Contexto, id: string) {
     ["image/png", "image/jpeg"].includes(arquivo.mime),
   );
 }
+import { semearFinanceiro } from "@curciol/db/seed/financeiro";

@@ -8,6 +8,15 @@ const MoedaDecimal = Decimal.clone({
 type Valor = string | number;
 type DestinoResiduo = "primeira" | "ultima" | number;
 
+export function normalizarMoedaTexto(entrada: string): string | null {
+  const valor = entrada.trim().replace(/^R\$/u, "").replace(/\s/gu, "");
+  if (/^-?\d+(?:\.\d{1,2})?$/.test(valor)) return valor;
+  const brasileiro = /^-?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/;
+  return brasileiro.test(valor)
+    ? valor.replaceAll(".", "").replace(",", ".")
+    : null;
+}
+
 function decimal(valor: Valor): Decimal {
   const resultado = new MoedaDecimal(valor);
   if (!resultado.isFinite()) throw new RangeError("O valor deve ser finito.");

@@ -21,6 +21,7 @@
     "@curciol/integrations": "workspace:*",
     "@curciol/core": "workspace:*",
     "@curciol/shared": "workspace:*",
+    "@curciol/documents": "workspace:*",
     "react-hook-form": "^7.60.0",
     "zod": "^4.0.0"
   },

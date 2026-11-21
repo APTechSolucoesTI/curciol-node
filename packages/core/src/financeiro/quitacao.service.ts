@@ -596,6 +596,7 @@ async function aplicarBaixa(
       const assinatura = hashToken(
         JSON.stringify([
           String(parcela.id),
+          ctx.sessaoReferencia,
           parcela.atualizadoEm?.toISOString(),
           dataBaixa,
           dataCompensacao,
