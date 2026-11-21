@@ -54,6 +54,13 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
     codigoAnterior: undefined,
     acoes: ["desquitar", "descompensar", "excluir"],
   });
+  programas.push({
+    codigo: "agendamentos-financeiro",
+    nome: "Financeiro do agendamento",
+    modulo: "agendamentos",
+    codigoAnterior: undefined,
+    acoes: ["ver", "criar", "excluir"],
+  });
   await semearAcesso(db, programas);
   const oficinas = await db
     .select({ id: escritorio.id })

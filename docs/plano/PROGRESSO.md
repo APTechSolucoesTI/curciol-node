@@ -40,7 +40,8 @@
 | 2026-11-20 | 04.6 | API e telas de contas, extrato, caixas, lotes, cadastros e dashboards, com PDF/XLSX em stream. | `3e36abe` |
 | 2026-11-20 | 05.1 | Schema da agenda com 15 tabelas, estados e procedimentos locais, isolamento e mapeamento legado. | `7bdeb80` |
 | 2026-11-20 | 05.2 | Horários livres em São Paulo, expediente, exceções, bloqueios e conflitos de agendas principais e convidadas. | `2f16d41` |
-| 2026-11-21 | 05.3 | Criação transacional, repetição, edição, máquina de estados, procedimentos, auditoria e link de reunião. | feat(agenda): registrar agendamentos e estados |
+| 2026-11-21 | 05.3 | Criação transacional, repetição, edição, máquina de estados, procedimentos, auditoria e link de reunião. | `e7afd0f` |
+| 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | feat(agenda): gerar e desfazer o financeiro do agendamento |
 
 ## Autorrevisão PRE.1
 

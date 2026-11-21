@@ -24,6 +24,7 @@ import {
   referenciaLocal,
 } from "./_comum.ts";
 import { conta, contaCaixa, lancamento } from "./financeiro.ts";
+import { parceriaLevantamento } from "./parceria-levantamento.ts";
 import { especialidade, parceiro, pessoa } from "./pessoas.ts";
 import { escritorio } from "./plataforma.ts";
 import { usuario } from "./usuario.ts";
@@ -237,7 +238,6 @@ export const agendamento = pgTable(
     observacao: text("observacao"),
     online: boolean("online").default(false).notNull(),
     linkReuniao: text("link_reuniao"),
-    // PENDENCIA PEND-033: adicionar a FK quando a tabela de parceria existir.
     parceriaLevantamentoId: id("parceria_levantamento_id"),
     excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
@@ -248,6 +248,7 @@ export const agendamento = pgTable(
     referenciaLocal("agendamento_cliente_fk", t, t.clienteId, pessoa),
     referenciaLocal("agendamento_estado_fk", t, t.estadoAgendaId, estadoAgenda),
     referenciaLocal("agendamento_especialidade_fk", t, t.especialidadeId, especialidade),
+    referenciaLocal("agendamento_parceria_fk", t, t.parceriaLevantamentoId, parceriaLevantamento),
     referenciaLocal("agendamento_original_fk", t, t.agendamentoOriginalId, t),
     index("agendamento_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicial, t.dtFinal),
     index("agendamento_cliente_idx").on(t.escritorioId, t.clienteId),
@@ -356,6 +357,7 @@ export const agendamentoFinanceiro = pgTable(
     referenciaLocal("agendamento_financeiro_conta_fk", t, t.contaReceberId, conta),
     referenciaLocal("agendamento_financeiro_lancamento_fk", t, t.lancamentoId, lancamento),
     referenciaLocal("agendamento_financeiro_caixa_fk", t, t.contaCaixaId, contaCaixa),
+    referenciaLocal("agendamento_financeiro_parceria_fk", t, t.parceriaLevantamentoId, parceriaLevantamento),
     index("agendamento_financeiro_registro_idx").on(t.escritorioId, t.agendamentoId),
     uniqueIndex("agendamento_financeiro_ativo_uq").on(t.escritorioId, t.agendamentoId).where(sql`${t.excluidoEm} is null`),
     index("agendamento_financeiro_conta_idx").on(t.escritorioId, t.contaReceberId),

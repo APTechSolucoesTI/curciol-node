@@ -2,7 +2,6 @@ import {
   agenda,
   agendaProfissional,
   agendamento,
-  agendamentoFinanceiro,
   agendamentoProcedimento,
   convidado,
   especialidade,
@@ -39,6 +38,7 @@ import {
   type Periodo,
 } from "./conflito.service.ts";
 import { datasDaRepeticao, type RepeticaoAgenda } from "./repeticao.ts";
+import { fichaAtiva, selecionarParceriaAgendamento } from "./agendamento-financeiro.service.ts";
 
 type Tx = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 type Agendamento = typeof agendamento.$inferSelect;
@@ -53,6 +53,7 @@ type Dados = Periodo & {
   observacao?: string | null;
   online?: boolean;
   linkReuniao?: string | null;
+  parceriaLevantamentoId?: bigint | null;
   procedimentos?: readonly Item[];
 };
 type Novo = Dados & { repeticao?: RepeticaoAgenda };
@@ -297,6 +298,8 @@ export async function criarAgendamento(ctx: Contexto, dados: Novo) {
     const config = configs.find(({ id }) => id === dados.agendaId)!;
     await exigirCliente(tx, escritorioId, dados.clienteId);
     await exigirEspecialidade(tx, escritorioId, dados.especialidadeId);
+    if (dados.parceriaLevantamentoId != null)
+      await selecionarParceriaAgendamento(tx, escritorioId, config.profissionalId, dados.parceriaLevantamentoId);
     const atendimento = camposAtendimento(config, dados.online ?? false, dados.linkReuniao);
     const estado = await lerEstado(tx, escritorioId, "agendado");
     const itens = await resolverProcedimentos(tx, escritorioId, dados.procedimentos ?? []);
@@ -320,6 +323,7 @@ export async function criarAgendamento(ctx: Contexto, dados: Novo) {
         estadoAgendaId: estado.id, dtInicial: inicio, dtFinal: fim,
         agendamentoOriginalId: criados[0]?.id ?? null,
         especialidadeId: dados.especialidadeId ?? null, observacao: dados.observacao ?? null,
+        parceriaLevantamentoId: dados.parceriaLevantamentoId ?? null,
         ...atendimento, criadoPor: usuarioId, criadoEm: ctx.agora,
       }).returning();
       await incluirConvidados(tx, registro, convidados);
@@ -343,14 +347,8 @@ async function lerParaEditar(tx: Tx, escritorioId: bigint, id: bigint) {
   return registro;
 }
 
-async function temFinanceiro(tx: Tx, registro: Agendamento) {
-  const [ficha] = await tx.select({ conta: agendamentoFinanceiro.contaReceberId })
-    .from(agendamentoFinanceiro).where(and(
-      eq(agendamentoFinanceiro.escritorioId, registro.escritorioId),
-      eq(agendamentoFinanceiro.agendamentoId, registro.id),
-      isNull(agendamentoFinanceiro.excluidoEm),
-    )).limit(1);
-  return ficha;
+function temFinanceiro(tx: Tx, registro: Agendamento) {
+  return fichaAtiva(tx, registro.escritorioId, registro.id);
 }
 
 export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao) {
@@ -371,9 +369,14 @@ export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao
     const atual = normalizarPeriodo({ inicio: anterior.dtInicial, fim: anterior.dtFinal });
     const mudouHorario = periodo.inicio.getTime() !== atual.inicio.getTime() ||
       periodo.fim.getTime() !== atual.fim.getTime();
-    if (mudouAgenda && await temFinanceiro(tx, anterior)) {
-      throw new ErroNegocio("agendamento_com_financeiro", "Desfaça o financeiro antes de alterar a agenda.", 409);
+    const parceriaId = dados.parceriaLevantamentoId === undefined
+      ? anterior.parceriaLevantamentoId : dados.parceriaLevantamentoId;
+    const mudouParceria = parceriaId !== anterior.parceriaLevantamentoId;
+    if ((mudouAgenda || mudouParceria) && await temFinanceiro(tx, anterior)) {
+      throw new ErroNegocio("agendamento_com_financeiro", "Desfaça o financeiro antes de alterar a agenda ou a parceria.", 409);
     }
+    if (parceriaId !== null && (mudouAgenda || mudouParceria))
+      await selecionarParceriaAgendamento(tx, escritorioId, config.profissionalId, parceriaId);
     if (mudouHorario || mudouAgenda || mudouConvidados) {
       verificarPassado(ctx, periodo, dados.confirmarPassado ?? false);
       await exigirLivre({ db: tx, escritorioId: ctx.escritorioId }, {
@@ -388,7 +391,7 @@ export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao
       ? { online: anterior.online, linkReuniao: anterior.linkReuniao }
       : camposAtendimento(config, dados.online ?? anterior.online, dados.linkReuniao === undefined ? anterior.linkReuniao : dados.linkReuniao);
     const [registro] = await tx.update(agendamento).set({
-      agendaId, clienteId, ...atendimento,
+      agendaId, clienteId, parceriaLevantamentoId: parceriaId, ...atendimento,
       dtInicial: mudouHorario ? periodo.inicio : anterior.dtInicial,
       dtFinal: mudouHorario ? periodo.fim : anterior.dtFinal,
       especialidadeId: dados.especialidadeId === undefined ? anterior.especialidadeId : dados.especialidadeId,

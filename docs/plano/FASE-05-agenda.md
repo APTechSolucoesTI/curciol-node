@@ -16,7 +16,7 @@
 
 O estado do agendamento é um enum `codigo` (os estados do relatório §5, sem "aguardando_validacao"). O ETL mapeia os ids antigos.
 
-+### Mapeamento para o ETL (fase 14)
+### Mapeamento para o ETL (fase 14)
 
 | ID anterior | Código no novo esquema |
 |---|---|
@@ -67,7 +67,8 @@ Os gatilhos de mensagem (confirmação e lembrete) só **chamam** `enfileirarCon
 
 **Testes:** as RN de financeiro do agendamento.
 
-- [ ] Commit.
+- [x] RN-AG-060, RN-AG-061, RN-AG-062, RN-AG-063, RN-AG-064, RN-AG-065, RN-AG-066 e RN-AG-067 → `packages/core/test/agendamento-financeiro.test.ts` e `apps/web/test/seed-acesso.test.ts`.
+- [x] Commit `feat(agenda): gerar e desfazer o financeiro do agendamento`.
 
 ## Tarefa 05.5 — API e telas
 **Telas** (relatório §3.1–3.10):

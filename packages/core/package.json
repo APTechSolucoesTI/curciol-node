@@ -22,6 +22,7 @@
     "./agenda/conflito": "./src/agenda/conflito.service.ts",
     "./agenda/horarios": "./src/agenda/horarios.service.ts",
     "./agenda/agendamento": "./src/agenda/agendamento.service.ts",
+    "./agenda/financeiro": "./src/agenda/agendamento-financeiro.service.ts",
     "./financeiro/contas": "./src/financeiro/conta.service.ts",
     "./financeiro/contas-caixa": "./src/financeiro/conta-caixa.service.ts",
     "./financeiro/extrato": "./src/financeiro/extrato.service.ts",
