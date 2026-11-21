@@ -16,7 +16,21 @@
 
 O estado do agendamento é um enum `codigo` (os estados do relatório §5, sem "aguardando_validacao"). O ETL mapeia os ids antigos.
 
-- [ ] Commit.
++### Mapeamento para o ETL (fase 14)
+
+| ID anterior | Código no novo esquema |
+|---|---|
+| 1 | `agendado` |
+| 2 | `cancelado` |
+| 3 | `nao_compareceu` |
+| 4 | `atendido` |
+| 5 | `em_atendimento` |
+| 6 | `confirmado` |
+| 7 | `agendado` com o estado anterior preservado na trilha de importação |
+
+O ETL resolve os novos IDs pelo código do estado no escritório do registro. Um ID desconhecido deve aparecer no relatório de inconsistências da importação. As agendas importadas mantêm a política de choque: apenas `T` permite a sobreposição. Valores `F` ou nulos constam como falso. O CSV legado de dias converte para inteiros de 0 a 6. Os horários legados são interpretados em `America/Sao_Paulo` para gravar os instantes. Registros explicitamente inativos são preservados com exclusão lógica.
+
+- [x] Commit `feat(db): schema de agenda e agendamentos`.
 
 ## Tarefa 05.2 — Horários disponíveis e conflitos
 `packages/core/src/agenda/horarios.service.ts` e `conflito.service.ts`.

@@ -2,6 +2,7 @@ import { isNull } from "drizzle-orm";
 import type { Banco } from "@curciol/db";
 import { escritorio } from "@curciol/db/schema";
 import { semearAcesso } from "@curciol/db/seed/acesso";
+import { semearAgenda } from "@curciol/db/seed/agenda";
 import { semearFinanceiro } from "@curciol/db/seed/financeiro";
 import { menuPorHref } from "../components/layout/menu.ts";
 
@@ -59,5 +60,8 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
     .from(escritorio)
     .where(isNull(escritorio.excluidoEm));
   for (const { id } of oficinas)
-    await db.transaction((tx) => semearFinanceiro(tx, id));
+    await db.transaction(async (tx) => {
+      await semearFinanceiro(tx, id);
+      await semearAgenda(tx, id);
+    });
 }

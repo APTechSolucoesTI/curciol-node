@@ -23,6 +23,7 @@ import {
   percentual,
   referenciaLocal,
 } from "./_comum.ts";
+import { agendamento } from "./agenda.ts";
 import { escritorio } from "./plataforma.ts";
 import { pessoa } from "./pessoas.ts";
 
@@ -305,6 +306,7 @@ export const conta = pgTable(
     referenciaLocal("conta_caixa_prevista_fk", t, t.contaCaixaId, contaCaixa),
     referenciaLocal("conta_profissional_fk", t, t.profissionalId, pessoa),
     referenciaLocal("conta_origem_fk", t, t.contaOrigemId, t),
+    referenciaLocal("conta_agendamento_fk", t, t.agendamentoId, agendamento),
     unique("conta_documento_numero_unique").on(
       t.escritorioId,
       t.tipoDocumentoFinanceiroId,

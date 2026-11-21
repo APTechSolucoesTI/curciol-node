@@ -4,6 +4,8 @@ import {
   escritorioIntegracao,
   usuarioEscritorio,
 } from "@curciol/db/schema";
+import { semearAgenda } from "@curciol/db/seed/agenda";
+import { semearFinanceiro } from "@curciol/db/seed/financeiro";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, isNull } from "drizzle-orm";
 import {
@@ -177,6 +179,7 @@ export async function criarEscritorio(ctx: Contexto, dados: DadosEscritorio) {
       .returning(campos);
     if (!novo) throw codigoEmUso();
     await semearFinanceiro(tx, novo.id);
+    await semearAgenda(tx, novo.id);
 
     await tx
       .insert(usuarioEscritorio)
@@ -291,4 +294,3 @@ export async function baixarLogoEscritorio(ctx: Contexto, id: string) {
     ["image/png", "image/jpeg"].includes(arquivo.mime),
   );
 }
-import { semearFinanceiro } from "@curciol/db/seed/financeiro";
