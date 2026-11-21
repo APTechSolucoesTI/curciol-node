@@ -45,5 +45,5 @@
 - [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-ATD → teste ou "descartada".
-- [ ] Merge.
+- [x] Tabela RN-ATD → teste ou "descartada".
+- [x] Merge.

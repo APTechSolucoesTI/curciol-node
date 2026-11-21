@@ -45,7 +45,7 @@
 | 2026-11-21 | 05.5 | Agenda visual, listagem, cadastros, ficha financeira, PDF e confirmação pública. | `520c81d` |
 | 2026-11-21 | 06.1 | Oito tabelas de atendimento, histórico datado, vínculos por escritório e migração 0017. | `77d5641` |
 | 2026-11-21 | 06.2 | Ciclo da ficha, histórico, anexos, cobrança avulsa e interfaces com contratos e documentos. | `16d2cf1` |
-| 2026-11-21 | 06.3 | Listas e ficha, anotação, histórico do cliente, anexos, exportações e formulários de documentos e contratos. | feat(web): publicar as fichas e listas de atendimento |
+| 2026-11-21 | 06.3 | Listas e ficha, anotação, histórico do cliente, anexos, exportações e formulários de documentos e contratos. | `3add4e9` |
 
 ## Autorrevisão PRE.1
 
@@ -145,3 +145,12 @@ A validação na main repetiu lint, typecheck, 219 testes, build e 16 E2E. No na
 - PEND-033 a PEND-036 registram o mapeamento histórico, os efeitos em Atendimento e Mensageria, os repasses na fase 09 e a retenção da proteção pública na fase 15.
 
 A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O teste de acesso aguarda as respostas do cadastro de grupo, do login e da escolha de escritório antes de verificar o resultado na interface.
+
+## Resumo da fase 06 — Atendimento
+
+- As três tarefas entregaram o esquema e a ficha de atendimento, a criação na confirmação da agenda, as anotações com cobrança única, o histórico datado, os anexos, as listas e as exportações em CSV, PDF e XLSX.
+- O ciclo impede iniciar com cadastro incompleto, finaliza junto com a agenda e bloqueia alterações. Admin ou Sócio podem reabrir. O financeiro preserva o pagamento e reaproveita a mesma conta quando uma anotação volta a ter valor.
+- O relatório 03 teve 29 regras com teste e 12 retiradas expressamente pela MUDANCAS. O relatório 13 teve 3/3 regras aplicáveis. O caso 02/RN-AG-028 passou com a criação de atendimento no link público.
+- A revisão conferiu reconfirmação com vínculo, cópia de procedimentos, concorrência, datas e centavos, escopo de escritório e agenda, anexos com tipo e tamanho validados, saída textual escapada e entradas de API restritas.
+- Documentos, contratos e pré-processo possuem operações e formulários testados por adaptadores simulados. Os provedores reais e os itens das integrações na linha do tempo continuam nas fases 07, 08, 10 e 11 em PEND-037 e PEND-038. PEND-039 e PEND-040 registram o tratamento de texto e da cobrança zerada.
+- Lint, typecheck, 275 testes, build e 18 E2E passaram na branch. O navegador confirmou reserva, iniciou atendimento, registrou histórico e verificou o bloqueio após finalizar. A listagem e a ficha foram conferidas em desktop claro, tablet escuro e celular claro.
