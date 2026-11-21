@@ -28,6 +28,7 @@
     "./acesso": "./src/acesso.ts",
     "./administracao": "./src/administracao.ts",
     "./pessoas": "./src/pessoas.ts",
-    "./cadastros-gerais": "./src/cadastros-gerais.ts"
+    "./cadastros-gerais": "./src/cadastros-gerais.ts",
+    "./financeiro": "./src/financeiro.ts"
   }
 }

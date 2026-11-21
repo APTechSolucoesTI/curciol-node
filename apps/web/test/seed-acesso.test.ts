@@ -9,23 +9,36 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
   await semearAcessoDoMenu(dbTeste);
   const originais = await dbTeste.select().from(programa);
   expect(originais.map(({ codigo }) => codigo).sort()).toEqual(
-    [...menuPorHref.values()].map(({ programa }) => programa).sort(),
+    ["financeiro", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
   );
-  expect(
-    originais.every(
-      ({ acoes }) => acoes.join(",") === "ver,criar,editar,excluir",
-    ),
-  ).toBe(true);
+  const basicas = ["ver", "criar", "editar", "excluir"];
+  const acoesFinanceiras: Record<string, string[]> = {
+    financeiro: ["desquitar", "descompensar", "excluir"],
+    "financeiro.extrato": [...basicas, "compensar", "exportar"],
+    "financeiro.contas_receber": [...basicas, "quitar", "compensar"],
+    "financeiro.contas_pagar": [...basicas, "quitar", "compensar"],
+  };
+  for (const { codigo, acoes } of originais) {
+    expect(acoes, codigo).toEqual(acoesFinanceiras[codigo] ?? basicas);
+  }
   await dbTeste
     .update(programa)
     .set({ acoes: ["ver", "acao_especial"] })
     .where(eq(programa.codigo, "escritorios"));
+  await dbTeste
+    .update(programa)
+    .set({ codigo: "extrato", acoes: [...basicas, "acao_especial"] })
+    .where(eq(programa.codigo, "financeiro.extrato"));
   await semearAcessoDoMenu(dbTeste);
   const programas = await dbTeste.select().from(programa);
   expect(programas).toHaveLength(originais.length);
   expect(
     programas.find(({ codigo }) => codigo === "escritorios")?.acoes,
   ).toEqual(["ver", "acao_especial"]);
+  expect(programas.find(({ codigo }) => codigo === "financeiro.extrato")).toMatchObject({
+    id: originais.find(({ codigo }) => codigo === "financeiro.extrato")?.id,
+    acoes: [...basicas, "acao_especial", "compensar", "exportar"],
+  });
   const grupos = await dbTeste.select().from(grupo);
   expect(grupos).toHaveLength(14);
   expect(new Set(grupos.map(({ codigo }) => codigo)).size).toBe(grupos.length);

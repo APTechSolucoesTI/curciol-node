@@ -178,6 +178,7 @@ export const tokenUsoUnico = pgTable(
         "primeiro_acesso",
         "link_agendamento",
         "configurar_totp",
+        "confirmar_ajuste_financeiro",
       ],
     }).notNull(),
     usuarioId: usuarioRef(),
@@ -197,7 +198,7 @@ export const tokenUsoUnico = pgTable(
     check("token_uso_unico_hash_ck", sql`${t.hash} ~ '^[0-9a-f]{64}$'`),
     check(
       "token_uso_unico_finalidade_ck",
-      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento', 'configurar_totp')`,
+      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento', 'configurar_totp', 'confirmar_ajuste_financeiro')`,
     ),
   ],
 );

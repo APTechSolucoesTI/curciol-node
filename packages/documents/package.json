@@ -2,5 +2,16 @@
   "name": "@curciol/documents",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./extrato": "./src/extrato.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@curciol/shared": "workspace:*",
+    "exceljs": "4.4.0",
+    "pdfmake": "0.2.20"
+  }
 }

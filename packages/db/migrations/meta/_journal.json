@@ -71,6 +71,27 @@
       "when": 1795194824796,
       "tag": "0009_inativacao_cadastros_gerais",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795196035374,
+      "tag": "0010_financeiro_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795196491053,
+      "tag": "0011_conta_documento_numeracao",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795197488661,
+      "tag": "0012_baixa_financeira",
+      "breakpoints": true
     }
   ]
 }

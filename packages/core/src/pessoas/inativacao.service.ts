@@ -2,8 +2,10 @@ import {
   classificacoesCliente,
   classificacoesContraparte,
   classificacoesContraparteDados,
+  conta,
   contaProfissional,
   contraparte,
+  lancamentoProfissional,
   parceiro,
   pessoa,
   pessoaContato,
@@ -63,17 +65,41 @@ export async function inativarPessoa(
               ),
             ),
         ),
-        contas: exists(
-          tx
-            .select()
-            .from(contaProfissional)
-            .where(
-              and(
-                eq(contaProfissional.escritorioId, escritorioId),
-                eq(contaProfissional.pessoaId, id),
+        contas: or(
+          exists(
+            tx
+              .select()
+              .from(conta)
+              .where(
+                and(
+                  eq(conta.escritorioId, escritorioId),
+                  or(eq(conta.pessoaId, id), eq(conta.profissionalId, id)),
+                ),
               ),
-            ),
-        ),
+          ),
+          exists(
+            tx
+              .select()
+              .from(contaProfissional)
+              .where(
+                and(
+                  eq(contaProfissional.escritorioId, escritorioId),
+                  eq(contaProfissional.pessoaId, id),
+                ),
+              ),
+          ),
+          exists(
+            tx
+              .select()
+              .from(lancamentoProfissional)
+              .where(
+                and(
+                  eq(lancamentoProfissional.escritorioId, escritorioId),
+                  eq(lancamentoProfissional.pessoaId, id),
+                ),
+              ),
+          ),
+        )!,
         parceiros: exists(
           tx
             .select()

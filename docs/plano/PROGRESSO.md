@@ -32,6 +32,12 @@
 | 2026-11-20 | 03.3 | Consulta de CEP e CNPJ com adaptador fake, cache prioritário e localidade por IBGE. | `b60da25` |
 | 2026-11-20 | 03.4 | Seis listas e formulário de Pessoas, API autorizada, consultas, arquivos privados e E2E de cliente e representante. | `f1690c9` |
 | 2026-11-20 | 03.5 | Oito catálogos com ConfigurableTable, edição, inativação, CEP e permissões por programa. | `8cf4ade` |
+| 2026-11-20 | 04.1 | Migração com 18 tabelas financeiras, precisão decimal, referências por escritório e estorno sem apagar a linha original. | `3320d7b` |
+| 2026-11-20 | 04.2 | Contas e parcelas com numeração transacional, datas mensais, rateio, edição, cancelamento e auditoria. | `0186584` |
+| 2026-11-20 | 04.3 | Quitações totais e parciais, descontos, estornos e movimentos de caixa com saldos transacionais e auditoria. | `d4735ec` |
+| 2026-11-20 | 04.4 | Quitação, compensação, desfazimento e visão de lotes no extrato, com controle por escritório. | `6cce4d4` |
+| 2026-11-20 | 04.5 | Fluxo por saldo devido, indicadores agregados e conferência noturna com alerta por escritório. | `01145bf` |
+| 2026-11-20 | 04.6 | API e telas de contas, extrato, caixas, lotes, cadastros e dashboards, com PDF/XLSX em stream. | `3e36abe` |
 
 ## Autorrevisão PRE.1
 
@@ -109,3 +115,12 @@ O contêiner `hello-world` executou com sucesso. A PRE não tem relatório de m�
 - PEND-021 a PEND-024 registram o escopo do telefone, referências futuras, lembretes, sincronização com APChat, sublistas e exportações. Os templates de escritório permanecem na fase 10 conforme PEND-013. A sincronização e os templates correspondem às duas regras restantes do relatório 01 e pertencem a outras fases.
 
 A validação na main repetiu lint, typecheck, 179 testes, build e 15 E2E. O teste de Pessoas aguarda a resposta dos detalhes antes de verificar a aba reaberta.
+
+## Resumo da fase 04 — Núcleo financeiro
+
+- As seis tarefas entregaram o esquema financeiro por escritório, contas a receber e a pagar, parcelas, baixas individuais e em lote, estornos, extrato, caixas, projeção de saldos, cinco painéis e os cadastros básicos.
+- O E2E criou uma conta em três parcelas, recebeu 30,00 de 100,00 em uma parcela e conferiu 70,00 em aberto. O fluxo verificou o movimento e o saldo de 30,00, além dos formatos PDF e XLSX. A listagem e os detalhes foram inspecionados em desktop claro, tablet escuro e celular claro.
+- O relatório 06 teve 46/46 regras aplicáveis com teste. O relatório 13 teve 3/3. Nenhuma regra da fase foi descartada. RN-FIN-090 e RN-FIN-091 pertencem à fase 07, e RN-FIN-092 e RN-FIN-093 à fase 09, conforme PEND-032.
+- A revisão dos casos de borda e riscos conferiu cálculos por centavos, preservação dos recebimentos parciais, cancelamentos, concorrência, trilha de auditoria, ações sensíveis, escopo de escritório, numeração e regras de vencimento. Os relatórios leem o extrato em blocos e geram os dois formatos em stream.
+- Lint, typecheck, 219 testes, build e 16 E2E passaram na branch da fase.
+- PEND-025 a PEND-032 registram vínculos e filtros dependentes de esquemas posteriores, o encaminhamento de repasses e requisições, a importação dos dados históricos e a regra de abertura do fluxo. A conferência diária de saldos e os cadastros financeiros básicos estão implementados.

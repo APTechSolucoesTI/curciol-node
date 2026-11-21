@@ -18,7 +18,15 @@
     "./acesso": "./src/acesso/index.ts",
     "./acesso/destinatarios-admin": "./src/acesso/destinatarios-admin.ts",
     "./pessoas": "./src/pessoas/index.ts",
-    "./cadastros-gerais": "./src/pessoas/cadastros-gerais.service.ts"
+    "./cadastros-gerais": "./src/pessoas/cadastros-gerais.service.ts",
+    "./financeiro/contas": "./src/financeiro/conta.service.ts",
+    "./financeiro/contas-caixa": "./src/financeiro/conta-caixa.service.ts",
+    "./financeiro/extrato": "./src/financeiro/extrato.service.ts",
+    "./financeiro/quitacao": "./src/financeiro/quitacao.service.ts",
+    "./financeiro/lotes": "./src/financeiro/lote.service.ts",
+    "./financeiro/fluxo": "./src/financeiro/fluxo.service.ts",
+    "./financeiro/leitura": "./src/financeiro/leitura.service.ts",
+    "./financeiro/catalogos": "./src/financeiro/catalogos.service.ts"
   },
   "dependencies": {
     "@curciol/db": "workspace:*",

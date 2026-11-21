@@ -17,7 +17,7 @@
 - As colunas `anterior_publicacao` e `recebido_sem_repasse` em `lancamento` (relatório 07, RN-LEV).
 - `fluxo_caixa_analitico` e `fluxo_caixa_sintetico` **não** viram tabelas: são consultas (tarefa 04.5).
 
-- [ ] Commit.
+- [x] Commit `feat(db): schema do núcleo financeiro`.
 
 ## Tarefa 04.2 — Contas e parcelas
 `packages/core/src/financeiro/conta.service.ts`:
@@ -30,7 +30,7 @@ Status da conta (D-02): quitada = todas as parcelas **não canceladas** pagas.
 
 **Testes:** todas as RN-FIN de conta e parcela, mais os casos D-02, D-03 e D-04.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): implementar contas e parcelas`.
 
 ## Tarefa 04.3 — Quitação, quitação parcial, desquitação e extrato
 `quitacao.service.ts`, `extrato.service.ts`, `conta-caixa.service.ts`:
@@ -48,14 +48,14 @@ Desquitar, excluir e descompensar exigem as permissões `financeiro:desquitar`, 
 - **Concorrência:** duas quitações simultâneas da mesma parcela → uma passa e a outra recebe 409.
 - O saldo da conta-caixa é igual à soma do extrato depois de 50 operações aleatórias.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): registrar baixas e estornos`.
 
 ## Tarefa 04.4 — Lotes
 `lote.service.ts`: quitar em lote, compensar em lote e a visão do lote (`LoteExtratoView`), seguindo as RN de lote do relatório e `docs/spec-financeiro-lote-extrato-contrato.md`, que já estão resumidas no relatório.
 
 **Testes:** as RN de lote; um lote com uma parcela cancelada a ignora (D-02).
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): operar lotes de pagamento`.
 
 ## Tarefa 04.5 — Fluxo de caixa e dashboards financeiros
 `fluxo.service.ts`: o analítico e o sintético por período, projetados pelo **saldo devido**, com a linha **"Atrasados"** (D-06), sem canceladas e com os dias em ordem.
@@ -64,7 +64,7 @@ Dashboards do relatório §3.14: Contas Caixa, Contas a receber, Contas a pagar,
 
 **Testes:** as fórmulas da seção 8 do relatório, com a mudança D-06 aplicada; o período vazio devolve zeros.
 
-- [ ] Commit.
+- [x] Commit `feat(financeiro): projetar fluxo e conferir saldos`.
 
 ## Tarefa 04.6 — API e telas
 **Telas** (relatório §3.1–3.13):
@@ -82,8 +82,21 @@ Dashboards do relatório §3.14: Contas Caixa, Contas a receber, Contas a pagar,
 
 **Testes:** autorização em todas as rotas; E2E "criar conta a receber em 3 parcelas → quitar 1 parcialmente → ver no extrato e no saldo".
 
-- [ ] Commit.
+- [x] Commit `feat(web): publicar o núcleo financeiro`.
 
 ## Revisão da fase
-- [ ] Tabela RN-FIN (06) → teste completa.
-- [ ] Merge.
+- [x] Tabela RN-FIN (06) → teste completa.
+- [x] Merge.
+
+### Regras verificadas na fase
+
+- [x] RN-FIN-001, RN-FIN-002, RN-FIN-003, RN-FIN-004, RN-FIN-005, RN-FIN-006, RN-FIN-007, RN-FIN-008, RN-FIN-009, RN-FIN-010, RN-FIN-011, RN-FIN-012, RN-FIN-013 → packages/core/test/financeiro-conta.test.ts.
+- [x] RN-FIN-020, RN-FIN-021, RN-FIN-022, RN-FIN-023 → packages/core/test/financeiro-conta.test.ts.
+- [x] RN-FIN-030, RN-FIN-031, RN-FIN-032, RN-FIN-033, RN-FIN-034, RN-FIN-035, RN-FIN-040, RN-FIN-041, RN-FIN-045, RN-FIN-050, RN-FIN-051, RN-FIN-052, RN-FIN-053 → packages/core/test/financeiro-extrato.test.ts.
+- [x] RN-FIN-060, RN-FIN-070, RN-FIN-071, RN-FIN-072, RN-FIN-073, RN-FIN-074, RN-FIN-075 → packages/core/test/financeiro-lote.test.ts.
+- [x] RN-FIN-080, RN-FIN-081, RN-FIN-082 e RN-PERF-004 → packages/core/test/financeiro-fluxo.test.ts e apps/worker/test/conferir-saldos.test.ts.
+- [x] RN-FIN-100 → packages/db/test/financeiro.test.ts e apps/web/test/financeiro.test.ts.
+- [x] RN-FIN-061, RN-FIN-110, RN-FIN-111, RN-FIN-112 e RN-SEG-001 → apps/web/test/financeiro.test.ts.
+- [x] RN-FIN-120 → packages/core/test/permissoes.test.ts.
+
+As regras de requisições e repasses são tratadas nas fases 07 e 09 conforme PEND-032. Os filtros de vínculos de processo e contrato são complementados conforme PEND-031.

@@ -107,7 +107,7 @@ it("11/RN-ACE-025 e 11/RN-ACE-026: une ações dos grupos e permissões diretas 
   );
 });
 
-it("11/RN-ACE-020: Sócio não altera Admin e usuário de outro escritório dá 404", async () => {
+it("11/RN-ACE-020 06/RN-FIN-120: Sócio não altera Admin e usuário de outro escritório dá 404", async () => {
   const office = await criarEscritorio(dbTeste);
   const outro = await criarEscritorio(dbTeste, { codigo: "outro" });
   const administrador = await criarUsuario("admin-fixture", office);

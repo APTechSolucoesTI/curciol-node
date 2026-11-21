@@ -1,0 +1,85 @@
+import { eq } from "drizzle-orm";
+import type { Banco } from "../client.ts";
+import {
+  tipoConta,
+  tipoContaCaixa,
+  tipoDocFinanceiroPadrao,
+  tipoDocumentoFinanceiro,
+  tipoExtrato,
+  tipoPagamento,
+  categoriaConta,
+} from "../schema/financeiro.ts";
+
+type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
+
+export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
+  await tx
+    .insert(tipoConta)
+    .values([
+      { escritorioId, codigo: "receber", nome: "Receber" },
+      { escritorioId, codigo: "pagar", nome: "Pagar" },
+      { escritorioId, codigo: "ambos", nome: "Receber e pagar" },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(tipoContaCaixa)
+    .values([
+      { escritorioId, codigo: "banco", nome: "Banco" },
+      { escritorioId, codigo: "dinheiro", nome: "Dinheiro" },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(tipoExtrato)
+    .values([
+      { escritorioId, codigo: "receber", nome: "Recebimento" },
+      { escritorioId, codigo: "pagar", nome: "Pagamento" },
+      { escritorioId, codigo: "transferencia", nome: "Transferência" },
+      { escritorioId, codigo: "entrada", nome: "Entrada" },
+      { escritorioId, codigo: "saida", nome: "Saída" },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(tipoPagamento)
+    .values([
+      { escritorioId, codigo: "boleto", nome: "Boleto" },
+      { escritorioId, codigo: "pix", nome: "Pix" },
+      { escritorioId, codigo: "transferencia", nome: "Transferência" },
+      { escritorioId, codigo: "cheque", nome: "Cheque" },
+      { escritorioId, codigo: "dinheiro", nome: "Dinheiro" },
+    ])
+    .onConflictDoNothing();
+  await tx
+    .insert(tipoDocFinanceiroPadrao)
+    .values({ escritorioId, codigo: "manual", nome: "Manual" })
+    .onConflictDoNothing();
+  const tipos = await tx
+    .select()
+    .from(tipoConta)
+    .where(eq(tipoConta.escritorioId, escritorioId));
+  const padroes = await tx
+    .select()
+    .from(tipoDocFinanceiroPadrao)
+    .where(eq(tipoDocFinanceiroPadrao.escritorioId, escritorioId));
+  const manual = padroes.find((p) => p.codigo === "manual")!;
+  const ambos = tipos.find((p) => p.codigo === "ambos")!;
+  await tx
+    .insert(tipoDocumentoFinanceiro)
+    .values({
+      escritorioId,
+      padraoId: manual.id,
+      tipoContaId: ambos.id,
+      codigo: "MAN",
+      nome: "Manual",
+      geraCodigo: true,
+    })
+    .onConflictDoNothing();
+  await tx
+    .insert(categoriaConta)
+    .values({
+      escritorioId,
+      tipoContaId: ambos.id,
+      codigo: "geral",
+      nome: "Geral",
+    })
+    .onConflictDoNothing();
+}

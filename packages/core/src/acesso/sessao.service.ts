@@ -161,11 +161,13 @@ export async function resolverSessaoEquipe(
       db,
       escritorioId: Number(atual.escritorioId),
       csrfToken: csrfDaSessao(token),
+      sessaoReferencia: hashToken("financeiro:" + token),
       usuario: {
         id: Number(atual.id),
         nome: atual.nome,
         isAdmin: perfis.has("admin"),
         isSocio: perfis.has("socio"),
+        isFinanceiro: perfis.has("financeiro"),
       },
       permissoes: await carregarPermissoes(tx, atual.id, atual.escritorioId),
     };

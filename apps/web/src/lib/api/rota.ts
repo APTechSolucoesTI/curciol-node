@@ -64,6 +64,7 @@ export function rota<
           usuario,
           escritorioId,
           permissoes,
+          sessaoReferencia: sessao.sessaoReferencia,
           ...contextoPublico,
         };
         if (opcoes.permissao) exigir(contexto, opcoes.permissao);
