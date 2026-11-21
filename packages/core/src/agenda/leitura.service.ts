@@ -1,0 +1,611 @@
+import {
+  agenda,
+  agendaExcecao,
+  agendaProfissional,
+  agendamento,
+  agendamentoFinanceiro,
+  agendamentoProcedimento,
+  bloqueio,
+  compromisso,
+  convidado,
+  convidadoCompromisso,
+  estadoAgenda,
+  estadoAgendamento,
+  especialidade,
+  pessoa,
+  pessoaEspecialidade,
+  procedimento,
+  procedimentoPreco,
+  tipoCompromisso,
+  usuario,
+} from "@curciol/db/schema";
+import { combinarDataHoraSP, somarDiasEmSP } from "@curciol/shared/datas";
+import { ErroNegocio } from "@curciol/shared/erros";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { Contexto } from "../contexto.ts";
+import { filtroPapelPessoa } from "../pessoas/leitura.service.ts";
+import { pendenciasDosClientes } from "./cadastro-cliente.service.ts";
+
+export function agendaAusente(): never {
+  throw new ErroNegocio(
+    "agenda_registro_nao_encontrado",
+    "Registro não encontrado na agenda.",
+    404,
+  );
+}
+
+export async function agendasAcessiveis(ctx: Contexto) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const { db } = ctx;
+  const [operador] = await db
+    .select({ pessoaId: usuario.pessoaId })
+    .from(usuario)
+    .where(eq(usuario.id, BigInt(ctx.usuario.id)));
+  if (!operador?.pessoaId) return [];
+  return db
+    .select({ agenda, profissional: pessoa.nome })
+    .from(agenda)
+    .innerJoin(
+      pessoa,
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        eq(pessoa.id, agenda.profissionalId),
+      ),
+    )
+    .where(
+      and(
+        eq(agenda.escritorioId, escritorioId),
+        isNull(agenda.excluidoEm),
+        or(
+          eq(agenda.profissionalId, operador.pessoaId),
+          exists(
+            db
+              .select({ id: agendaProfissional.id })
+              .from(agendaProfissional)
+              .where(
+                and(
+                  eq(agendaProfissional.escritorioId, escritorioId),
+                  eq(agendaProfissional.agendaId, agenda.id),
+                  eq(agendaProfissional.profissionalId, operador.pessoaId),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    .orderBy(agenda.nome, agenda.id);
+}
+
+export async function exigirAgendasAcessiveis(
+  ctx: Contexto,
+  ids: readonly bigint[],
+) {
+  const agendas = await agendasAcessiveis(ctx);
+  if (ids.some((id) => !agendas.some((item) => item.agenda.id === id)))
+    agendaAusente();
+  return agendas;
+}
+
+type Filtro = {
+  inicio?: string;
+  fim?: string;
+  agendas?: string | string[];
+  q?: string;
+  clienteId?: string;
+  profissionalId?: string;
+  especialidadeId?: string;
+  estadoId?: string;
+  online?: "true" | "false";
+  horaInicio?: string;
+  horaFim?: string;
+  page: number;
+  pageSize: number;
+  sort: "inicio" | "fim" | "cliente" | "estado";
+  dir: "asc" | "desc";
+};
+const responsavel = alias(pessoa, "profissional_agenda");
+
+function busca(valor: string) {
+  return "%" + valor.replace(/[\\%_]/g, "\\$&") + "%";
+}
+
+function textoBusca(valor: string) {
+  return valor.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+}
+
+function consultarAgendamentos(ctx: Contexto) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  return ctx.db
+    .select({
+      registro: agendamento,
+      agenda: agenda.nome,
+      cliente: pessoa.nome,
+      telefone: pessoa.telefone,
+      profissional: responsavel.nome,
+      estado: estadoAgenda.codigo,
+      situacao: estadoAgenda.nome,
+      cor: estadoAgenda.cor,
+      especialidade: especialidade.descricao,
+    })
+    .from(agendamento)
+    .innerJoin(
+      agenda,
+      and(
+        eq(agenda.escritorioId, escritorioId),
+        eq(agenda.id, agendamento.agendaId),
+      ),
+    )
+    .innerJoin(
+      pessoa,
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        eq(pessoa.id, agendamento.clienteId),
+      ),
+    )
+    .innerJoin(
+      responsavel,
+      and(
+        eq(responsavel.escritorioId, escritorioId),
+        eq(responsavel.id, agenda.profissionalId),
+      ),
+    )
+    .innerJoin(
+      estadoAgenda,
+      and(
+        eq(estadoAgenda.escritorioId, escritorioId),
+        eq(estadoAgenda.id, agendamento.estadoAgendaId),
+      ),
+    )
+    .leftJoin(
+      especialidade,
+      and(
+        eq(especialidade.escritorioId, escritorioId),
+        eq(especialidade.id, agendamento.especialidadeId),
+      ),
+    )
+    .$dynamic();
+}
+
+function idsDoFiltro(agendas: Filtro["agendas"]) {
+  return (Array.isArray(agendas) ? agendas : agendas ? [agendas] : []).map(
+    BigInt,
+  );
+}
+
+function filtroComum(
+  ctx: Contexto,
+  ids: bigint[],
+  filtros: Filtro,
+  cruzarPeriodo = false,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const inicio = filtros.inicio
+    ? combinarDataHoraSP(filtros.inicio, "00:00")
+    : null;
+  const fim = filtros.fim
+    ? somarDiasEmSP(combinarDataHoraSP(filtros.fim, "00:00"), 1)
+    : null;
+  return and(
+    eq(agendamento.escritorioId, escritorioId),
+    isNull(agendamento.excluidoEm),
+    cruzarPeriodo
+      ? or(
+          inArray(agendamento.agendaId, ids),
+          exists(
+            ctx.db
+              .select({ id: convidado.id })
+              .from(convidado)
+              .where(
+                and(
+                  eq(convidado.escritorioId, escritorioId),
+                  eq(convidado.agendamentoId, agendamento.id),
+                  inArray(convidado.agendaId, ids),
+                ),
+              ),
+          ),
+        )
+      : inArray(agendamento.agendaId, ids),
+    inicio
+      ? cruzarPeriodo
+        ? gt(agendamento.dtFinal, inicio)
+        : gte(agendamento.dtInicial, inicio)
+      : undefined,
+    fim ? lt(agendamento.dtInicial, fim) : undefined,
+    filtros.clienteId
+      ? eq(agendamento.clienteId, BigInt(filtros.clienteId))
+      : undefined,
+    filtros.profissionalId
+      ? eq(agenda.profissionalId, BigInt(filtros.profissionalId))
+      : undefined,
+    filtros.especialidadeId
+      ? eq(agendamento.especialidadeId, BigInt(filtros.especialidadeId))
+      : undefined,
+    filtros.estadoId
+      ? eq(agendamento.estadoAgendaId, BigInt(filtros.estadoId))
+      : undefined,
+    filtros.online === undefined
+      ? undefined
+      : eq(agendamento.online, filtros.online === "true"),
+    filtros.q
+      ? or(
+          ilike(pessoa.nomeBusca, busca(textoBusca(filtros.q))),
+          ilike(pessoa.nome, busca(filtros.q)),
+        )
+      : undefined,
+    filtros.horaInicio
+      ? sql`(${agendamento.dtInicial} at time zone 'America/Sao_Paulo')::time >= ${filtros.horaInicio}::time`
+      : undefined,
+    filtros.horaFim
+      ? sql`(${agendamento.dtFinal} at time zone 'America/Sao_Paulo')::time <= ${filtros.horaFim}::time`
+      : undefined,
+  );
+}
+
+export async function listarAgendamentos(ctx: Contexto, filtros: Filtro) {
+  const selecionadas = idsDoFiltro(filtros.agendas);
+  const acessiveis = await exigirAgendasAcessiveis(ctx, selecionadas);
+  const ids = selecionadas.length
+    ? selecionadas
+    : acessiveis.map((item) => item.agenda.id);
+  const selecao = filtroComum(ctx, ids, filtros);
+  const ordenar = filtros.dir === "desc" ? desc : asc;
+  const coluna = {
+    inicio: agendamento.dtInicial,
+    fim: agendamento.dtFinal,
+    cliente: pessoa.nome,
+    estado: estadoAgenda.nome,
+  }[filtros.sort];
+  const itens = await consultarAgendamentos(ctx)
+    .where(selecao)
+    .orderBy(ordenar(coluna), ordenar(agendamento.id))
+    .limit(filtros.pageSize)
+    .offset((filtros.page - 1) * filtros.pageSize);
+  const total = await ctx.db.$count(
+    consultarAgendamentos(ctx).where(selecao).as("agendamentos_filtrados"),
+  );
+  return { itens, total, page: filtros.page, pageSize: filtros.pageSize };
+}
+
+export async function lerDetalheAgendamento(ctx: Contexto, id: bigint) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const ids = (await agendasAcessiveis(ctx)).map((item) => item.agenda.id);
+  const [item] = await consultarAgendamentos(ctx).where(
+    and(
+      eq(agendamento.escritorioId, escritorioId),
+      eq(agendamento.id, id),
+      isNull(agendamento.excluidoEm),
+      or(
+        inArray(agendamento.agendaId, ids),
+        exists(
+          ctx.db
+            .select({ id: convidado.id })
+            .from(convidado)
+            .where(
+              and(
+                eq(convidado.escritorioId, escritorioId),
+                eq(convidado.agendamentoId, agendamento.id),
+                inArray(convidado.agendaId, ids),
+              ),
+            ),
+        ),
+      ),
+    ),
+  );
+  if (!item) agendaAusente();
+  const [historico, procedimentos, convidados, ficha, cadastro] =
+    await Promise.all([
+      ctx.db
+        .select({
+          data: estadoAgendamento.atribuidoEm,
+          evento: estadoAgendamento.evento,
+          observacao: estadoAgendamento.observacao,
+          estado: estadoAgenda.nome,
+          usuario: usuario.nome,
+        })
+        .from(estadoAgendamento)
+        .innerJoin(
+          estadoAgenda,
+          and(
+            eq(estadoAgenda.escritorioId, escritorioId),
+            eq(estadoAgenda.id, estadoAgendamento.estadoAgendaId),
+          ),
+        )
+        .leftJoin(usuario, eq(usuario.id, estadoAgendamento.usuarioId))
+        .where(
+          and(
+            eq(estadoAgendamento.escritorioId, escritorioId),
+            eq(estadoAgendamento.agendamentoId, id),
+          ),
+        )
+        .orderBy(
+          desc(estadoAgendamento.atribuidoEm),
+          desc(estadoAgendamento.id),
+        ),
+      ctx.db
+        .select({
+          id: agendamentoProcedimento.id,
+          procedimentoId: procedimento.id,
+          nome: procedimento.nome,
+          quantidade: agendamentoProcedimento.quantidade,
+          valor: agendamentoProcedimento.valor,
+          total: agendamentoProcedimento.valorTotal,
+        })
+        .from(agendamentoProcedimento)
+        .innerJoin(
+          procedimento,
+          and(
+            eq(procedimento.escritorioId, escritorioId),
+            eq(procedimento.id, agendamentoProcedimento.procedimentoId),
+          ),
+        )
+        .where(
+          and(
+            eq(agendamentoProcedimento.escritorioId, escritorioId),
+            eq(agendamentoProcedimento.agendamentoId, id),
+          ),
+        )
+        .orderBy(agendamentoProcedimento.id),
+      ctx.db
+        .select({ id: convidado.agendaId })
+        .from(convidado)
+        .where(
+          and(
+            eq(convidado.escritorioId, escritorioId),
+            eq(convidado.agendamentoId, id),
+          ),
+        )
+        .orderBy(convidado.id),
+      ctx.db
+        .select({ id: agendamentoFinanceiro.id })
+        .from(agendamentoFinanceiro)
+        .where(
+          and(
+            eq(agendamentoFinanceiro.escritorioId, escritorioId),
+            eq(agendamentoFinanceiro.agendamentoId, id),
+            isNull(agendamentoFinanceiro.excluidoEm),
+          ),
+        )
+        .limit(1),
+      pendenciasDosClientes(ctx.db, escritorioId, [item.registro.clienteId]),
+    ]);
+  return {
+    ...item,
+    historico,
+    procedimentos,
+    convidados: convidados.map(({ id }) => id),
+    podeEditarAgenda: ids.includes(item.registro.agendaId),
+    financeiroGerado: ficha.length > 0,
+    pendenciasCadastro: cadastro.get(item.registro.clienteId) ?? [],
+  };
+}
+
+export async function opcoesDaAgenda(ctx: Contexto, q?: string) {
+  const e = BigInt(ctx.escritorioId);
+  const db = ctx.db;
+  const [agendas, clientes, procedimentos, tipos, estados, especialidades] =
+    await Promise.all([
+      agendasAcessiveis(ctx),
+      q && q.length >= 3
+        ? db
+            .select({ id: pessoa.id, nome: pessoa.nome })
+            .from(pessoa)
+            .where(
+              and(
+                eq(pessoa.escritorioId, e),
+                isNull(pessoa.excluidoEm),
+                filtroPapelPessoa(db, e, "cliente"),
+                or(
+                  ilike(pessoa.nomeBusca, busca(textoBusca(q))),
+                  ilike(pessoa.nome, busca(q)),
+                ),
+              ),
+            )
+            .orderBy(pessoa.nome, pessoa.id)
+            .limit(50)
+        : [],
+      db
+        .select({
+          id: procedimento.id,
+          nome: procedimento.nome,
+          valor: sql<string>`coalesce((select ${procedimentoPreco.valor} from ${procedimentoPreco}
+        where ${procedimentoPreco.escritorioId} = ${e} and ${procedimentoPreco.procedimentoId} = ${procedimento.id}
+        order by ${procedimentoPreco.parceiroId}, ${procedimentoPreco.id} limit 1), 0)`,
+        })
+        .from(procedimento)
+        .where(
+          and(
+            eq(procedimento.escritorioId, e),
+            eq(procedimento.ativo, true),
+            isNull(procedimento.excluidoEm),
+          ),
+        )
+        .orderBy(procedimento.nome),
+      db
+        .select()
+        .from(tipoCompromisso)
+        .where(
+          and(
+            eq(tipoCompromisso.escritorioId, e),
+            isNull(tipoCompromisso.excluidoEm),
+          ),
+        )
+        .orderBy(tipoCompromisso.nome),
+      db
+        .select()
+        .from(estadoAgenda)
+        .where(
+          and(
+            eq(estadoAgenda.escritorioId, e),
+            isNull(estadoAgenda.excluidoEm),
+          ),
+        )
+        .orderBy(estadoAgenda.nome),
+      db
+        .select({
+          id: especialidade.id,
+          nome: especialidade.descricao,
+          profissionalId: pessoaEspecialidade.pessoaId,
+        })
+        .from(pessoaEspecialidade)
+        .innerJoin(
+          especialidade,
+          and(
+            eq(especialidade.escritorioId, e),
+            eq(especialidade.id, pessoaEspecialidade.especialidadeId),
+          ),
+        )
+        .where(
+          and(
+            eq(pessoaEspecialidade.escritorioId, e),
+            isNull(especialidade.excluidoEm),
+          ),
+        )
+        .orderBy(especialidade.descricao),
+    ]);
+  return { agendas, clientes, procedimentos, tipos, estados, especialidades };
+}
+
+export async function lerCalendario(
+  ctx: Contexto,
+  filtros: Filtro & { inicio: string; fim: string },
+) {
+  const selecionadas = idsDoFiltro(filtros.agendas);
+  const acessiveis = await exigirAgendasAcessiveis(ctx, selecionadas);
+  const ids = selecionadas.length
+    ? selecionadas
+    : acessiveis.map((d) => d.agenda.id);
+  const e = BigInt(ctx.escritorioId);
+  const inicio = combinarDataHoraSP(filtros.inicio, "00:00");
+  const fim = somarDiasEmSP(combinarDataHoraSP(filtros.fim, "00:00"), 1);
+  if (fim <= inicio || fim > somarDiasEmSP(inicio, 42))
+    throw new ErroNegocio(
+      "periodo_invalido",
+      "Escolha um período de até 42 dias para o calendário.",
+      422,
+    );
+  const db = ctx.db;
+  const [itens, bloqueios, excecoes, compromissos, convidados] =
+    await Promise.all([
+      consultarAgendamentos(ctx)
+        .where(filtroComum(ctx, ids, filtros, true))
+        .orderBy(agendamento.dtInicial, agendamento.id),
+      db
+        .select()
+        .from(bloqueio)
+        .where(
+          and(
+            eq(bloqueio.escritorioId, e),
+            inArray(bloqueio.agendaId, ids),
+            isNull(bloqueio.excluidoEm),
+            lt(bloqueio.dtInicio, fim),
+            gt(bloqueio.dtFinal, inicio),
+          ),
+        ),
+      selecionadas.length
+        ? db
+            .select()
+            .from(agendaExcecao)
+            .where(
+              and(
+                eq(agendaExcecao.escritorioId, e),
+                inArray(agendaExcecao.agendaId, ids),
+                isNull(agendaExcecao.excluidoEm),
+                lt(agendaExcecao.dtInicio, fim),
+                gt(agendaExcecao.dtFinal, inicio),
+              ),
+            )
+        : [],
+      db
+        .select({ registro: compromisso, tipo: tipoCompromisso.nome })
+        .from(compromisso)
+        .innerJoin(
+          tipoCompromisso,
+          and(
+            eq(tipoCompromisso.escritorioId, e),
+            eq(tipoCompromisso.id, compromisso.tipoCompromissoId),
+          ),
+        )
+        .where(
+          and(
+            eq(compromisso.escritorioId, e),
+            isNull(compromisso.excluidoEm),
+            lt(compromisso.dtInicio, fim),
+            gt(compromisso.dtFinal, inicio),
+            or(
+              inArray(compromisso.agendaId, ids),
+              exists(
+                db
+                  .select({ id: convidadoCompromisso.id })
+                  .from(convidadoCompromisso)
+                  .where(
+                    and(
+                      eq(convidadoCompromisso.escritorioId, e),
+                      eq(convidadoCompromisso.compromissoId, compromisso.id),
+                      inArray(convidadoCompromisso.agendaId, ids),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        ),
+      db
+        .select({ id: convidado.agendamentoId, agendaId: convidado.agendaId })
+        .from(convidado)
+        .innerJoin(
+          agendamento,
+          and(
+            eq(agendamento.escritorioId, e),
+            eq(agendamento.id, convidado.agendamentoId),
+          ),
+        )
+        .where(
+          and(
+            eq(convidado.escritorioId, e),
+            inArray(convidado.agendaId, ids),
+            isNull(agendamento.excluidoEm),
+            lt(agendamento.dtInicial, fim),
+            gt(agendamento.dtFinal, inicio),
+          ),
+        ),
+    ]);
+  const clientesAbertos = [
+    ...new Set(
+      itens
+        .filter(
+          (item) =>
+            !["cancelado", "atendido", "nao_compareceu"].includes(item.estado),
+        )
+        .map((item) => item.registro.clienteId),
+    ),
+  ];
+  const pendencias = await pendenciasDosClientes(db, e, clientesAbertos);
+  return {
+    itens: itens.map((item) => ({
+      ...item,
+      cadastroIncompleto:
+        Boolean(pendencias.get(item.registro.clienteId)?.length) &&
+        !["cancelado", "atendido", "nao_compareceu"].includes(item.estado),
+    })),
+    bloqueios,
+    excecoes,
+    compromissos,
+    convidados,
+    agendas: acessiveis,
+    selecionadas,
+  };
+}

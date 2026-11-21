@@ -9,14 +9,10 @@ import {
   estadoAgendamento,
   parceiro,
   pessoa,
-  pessoaContato,
-  pessoaEndereco,
   pessoaGrupo,
   pessoaPapelTipo,
-  pessoaRepresentantesLegais,
   procedimento,
   procedimentoPreco,
-  tipoPessoa,
   usuario,
   usuarioEscritorio,
 } from "@curciol/db/schema";
@@ -38,6 +34,7 @@ import {
   type Periodo,
 } from "./conflito.service.ts";
 import { datasDaRepeticao, type RepeticaoAgenda } from "./repeticao.ts";
+import { pendenciasDosClientes } from "./cadastro-cliente.service.ts";
 import { fichaAtiva, selecionarParceriaAgendamento } from "./agendamento-financeiro.service.ts";
 
 type Tx = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
@@ -122,45 +119,7 @@ async function exigirEspecialidade(tx: Tx, escritorioId: bigint, id?: bigint | n
 
 async function exigirCadastroCompleto(tx: Tx, escritorioId: bigint, id: bigint) {
   await exigirCliente(tx, escritorioId, id);
-  const [[cliente], [endereco], contatos] = await Promise.all([
-    tx.select({ pessoa, tipo: tipoPessoa.sigla }).from(pessoa)
-      .innerJoin(tipoPessoa, and(
-        eq(tipoPessoa.escritorioId, escritorioId), eq(tipoPessoa.id, pessoa.tipoPessoaId),
-      )).where(and(eq(pessoa.escritorioId, escritorioId), eq(pessoa.id, id))),
-    tx.select({ id: pessoaEndereco.id }).from(pessoaEndereco).where(and(
-      eq(pessoaEndereco.escritorioId, escritorioId), eq(pessoaEndereco.pessoaId, id),
-    )).limit(1),
-    tx.select({ telefone: pessoaContato.telefone, email: pessoaContato.email })
-      .from(pessoaContato).where(and(
-        eq(pessoaContato.escritorioId, escritorioId), eq(pessoaContato.pessoaId, id),
-      )),
-  ]);
-  const dados = cliente.pessoa;
-  const juridica = cliente.tipo === "PJ";
-  const obrigatorios: [string, unknown][] = [
-    ["nome", dados.nome.trim()],
-    [juridica ? "CNPJ" : "CPF", dados.cpfCnpj],
-    [juridica ? "data de abertura" : "data de nascimento", dados.dtNascimentoAbertura],
-  ];
-  if (juridica) {
-    const [representante] = await tx.select({ id: pessoaRepresentantesLegais.id })
-      .from(pessoaRepresentantesLegais).where(and(
-        eq(pessoaRepresentantesLegais.escritorioId, escritorioId),
-        eq(pessoaRepresentantesLegais.pessoaJuridicaId, id),
-      )).limit(1);
-    obrigatorios.push(["representante legal", representante]);
-  } else {
-    obrigatorios.push(
-      ["RG/CIN", dados.rgIe], ["órgão emissor", dados.orgaoEmissor],
-      ["nacionalidade", dados.nacionalidadeId], ["sexo", dados.sexoId],
-      ["estado civil", dados.estadoCivilId],
-    );
-  }
-  const temContato = [dados, ...contatos].some(({ telefone, email }) =>
-    /[1-9]/.test(telefone ?? "") || /.+@.+/.test(email ?? ""),
-  );
-  obrigatorios.push(["endereço", endereco], ["contato", temContato]);
-  const pendentes = obrigatorios.filter(([, valor]) => !valor).map(([campo]) => campo);
+  const pendentes = (await pendenciasDosClientes(tx, escritorioId, [id])).get(id) ?? [];
   if (pendentes.length) {
     const lista = new Intl.ListFormat("pt-BR").format(pendentes);
     throw new ErroNegocio(

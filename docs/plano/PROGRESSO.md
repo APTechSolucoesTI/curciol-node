@@ -41,7 +41,8 @@
 | 2026-11-20 | 05.1 | Schema da agenda com 15 tabelas, estados e procedimentos locais, isolamento e mapeamento legado. | `7bdeb80` |
 | 2026-11-20 | 05.2 | Horários livres em São Paulo, expediente, exceções, bloqueios e conflitos de agendas principais e convidadas. | `2f16d41` |
 | 2026-11-21 | 05.3 | Criação transacional, repetição, edição, máquina de estados, procedimentos, auditoria e link de reunião. | `e7afd0f` |
-| 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | feat(agenda): gerar e desfazer o financeiro do agendamento |
+| 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | `329003b` |
+| 2026-11-21 | 05.5 | Agenda visual, listagem, cadastros, ficha financeira, PDF e confirmação pública. | feat(web): publicar agenda e confirmação pública |
 
 ## Autorrevisão PRE.1
 

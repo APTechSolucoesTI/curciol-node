@@ -374,7 +374,7 @@ type Props = Omit<
   "registro" | "opcoes"
 > & { selecao: string };
 
-function ConteudoPessoa({ selecao, ...props }: Props) {
+export function ConteudoPessoa({ selecao, ...props }: Props) {
   const [dados, setDados] = useState<{
     registro?: PessoaDetalhe;
     opcoes: OpcoesPessoa;

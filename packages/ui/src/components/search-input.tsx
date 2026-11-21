@@ -2,6 +2,7 @@
 
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -13,6 +14,7 @@ export function SearchInput({
   onSearch,
   loading = false,
   delay = 400,
+  className,
 }: {
   label?: string;
   placeholder?: string;
@@ -20,6 +22,7 @@ export function SearchInput({
   onSearch: (value: string) => void;
   loading?: boolean;
   delay?: number;
+  className?: string;
 }) {
   const id = useId();
   const [value, setValue] = useState(defaultValue);
@@ -39,7 +42,7 @@ export function SearchInput({
   }
 
   return (
-    <div className="relative w-full max-w-80 sm:w-64">
+    <div className={cn("relative w-full max-w-80 sm:w-64", className)}>
       <Label htmlFor={id} className="sr-only">
         {label}
       </Label>

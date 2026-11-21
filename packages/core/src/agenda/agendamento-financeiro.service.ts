@@ -1,4 +1,5 @@
 import {
+  conta,
   agenda,
   agendamento,
   agendamentoFinanceiro,
@@ -11,7 +12,7 @@ import {
 import { formatarBR, horaEmSP } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { Money } from "@curciol/shared/money";
-import { and, eq, exists, isNull, or, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import { exigir } from "../autorizacao.ts";
 import type { Contexto } from "../contexto.ts";
@@ -202,6 +203,58 @@ export async function listarParceriasAgendamento(ctx: Contexto, id: bigint) {
   });
 }
 
+export async function listarParceriasDoProfissional(
+  ctx: Contexto,
+  profissionalId: bigint,
+) {
+  return ctx.db.transaction((tx) =>
+    tx
+      .select({ id: parceriaLevantamento.id, nome: parceriaLevantamento.nome })
+      .from(parceriaLevantamento)
+      .where(filtroParceria(tx, BigInt(ctx.escritorioId), profissionalId))
+      .orderBy(parceriaLevantamento.nome, parceriaLevantamento.id),
+  );
+}
+
+export async function preverDivisaoAgendamento(
+  ctx: Contexto,
+  profissionalId: bigint,
+  parceriaId: bigint,
+  entrada: string,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const valor = valorMonetario(moedaFinanceira(entrada).round());
+  return ctx.db.transaction(async (tx) => {
+    await selecionarParceriaAgendamento(
+      tx,
+      escritorioId,
+      profissionalId,
+      parceriaId,
+    );
+    const divisoes = dividirValorDaParceria(
+      valor,
+      await participantesDaParceria(tx, escritorioId, parceriaId),
+    );
+    const linhas = await tx
+      .select({ pessoaId: pessoa.id, nome: pessoa.nome })
+      .from(pessoa)
+      .where(
+        and(
+          eq(pessoa.escritorioId, escritorioId),
+          inArray(
+            pessoa.id,
+            divisoes.map((item) => item.pessoaId),
+          ),
+        ),
+      );
+    const nomes = new Map(linhas.map((item) => [item.pessoaId, item.nome]));
+    return divisoes.map((item) => ({
+      ...item,
+      nome: nomes.get(item.pessoaId) ?? "Colaborador",
+    }));
+  });
+}
+
 type Participante = {
   pessoaId: bigint;
   percentual: string | null;
@@ -279,6 +332,21 @@ export async function lerFinanceiroAgendamento(ctx: Contexto, id: bigint) {
         ),
       );
     const ficha = await fichaAtiva(tx, escritorioId, id);
+    const [contaVinculada] = ficha
+      ? await tx
+          .select({
+            id: conta.id,
+            quitada: conta.quitada,
+            numeroDocumento: conta.numeroDocumento,
+          })
+          .from(conta)
+          .where(
+            and(
+              eq(conta.escritorioId, escritorioId),
+              eq(conta.id, ficha.contaReceberId),
+            ),
+          )
+      : [];
     const valorProcedimentos = Money.of(soma.valor).toString();
     const divisoes =
       registro.parceriaLevantamentoId &&
@@ -291,6 +359,7 @@ export async function lerFinanceiroAgendamento(ctx: Contexto, id: bigint) {
         : [];
     return {
       ficha: ficha ?? null,
+      conta: contaVinculada ?? null,
       valorProcedimentos,
       participantes: divisoes,
       parceriaLevantamentoId: registro.parceriaLevantamentoId,
