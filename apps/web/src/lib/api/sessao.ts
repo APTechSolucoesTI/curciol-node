@@ -4,11 +4,13 @@ import type { ResolverSessao } from "@curciol/core/contexto";
 import { cookieDaRequisicao } from "./csrf";
 
 export const COOKIE_SESSAO = "sid";
-let banco: Banco | undefined;
+const processoWeb = globalThis as typeof globalThis & {
+  bancoCurciolWeb?: Banco;
+};
 
 export function obterBancoAcesso(): Banco | undefined {
   const url = process.env.DATABASE_URL;
-  if (url) return (banco ??= criarDb(url));
+  if (url) return (processoWeb.bancoCurciolWeb ??= criarDb(url));
 }
 
 export function tokenDaRequisicao(
