@@ -43,6 +43,7 @@
 | 2026-11-21 | 05.3 | Criação transacional, repetição, edição, máquina de estados, procedimentos, auditoria e link de reunião. | `e7afd0f` |
 | 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | `329003b` |
 | 2026-11-21 | 05.5 | Agenda visual, listagem, cadastros, ficha financeira, PDF e confirmação pública. | `520c81d` |
+| 2026-11-21 | 06.1 | Oito tabelas de atendimento, histórico datado, vínculos por escritório e migração 0017. | feat(db): schema de atendimento |
 
 ## Autorrevisão PRE.1
 

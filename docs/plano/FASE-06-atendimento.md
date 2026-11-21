@@ -7,7 +7,7 @@
 ## Tarefa 06.1 — Schema
 **Tabelas:** `atendimento`, `atendimento_historico` (várias entradas com data, 03-4), `atendimento_procedimento`, `tipo_atendimento`, `atendimento_contrato`, `padrao_atendimento_documento`, `padrao_atend_modelo_doc` e `anexo`. Colunas novas em `atendimento`: `finalizado_em`, `finalizado_por` e `reaberto_em`.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 06.2 — Services
 `atendimento.service.ts`:
