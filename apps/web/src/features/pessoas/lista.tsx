@@ -28,6 +28,7 @@ import {
   type TableQuery,
 } from "@curciol/ui";
 import { Eye, Pencil, Plus } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 import {
@@ -61,10 +62,12 @@ export function ListaPessoas({
   secao,
   idInicial,
   podeCriarRepresentante,
+  podeVerAtendimentos,
 }: {
   secao: SecaoPessoa;
   idInicial?: string;
   podeCriarRepresentante: boolean;
+  podeVerAtendimentos?: boolean;
 }) {
   const papel = papeisPessoa[secao];
   const url = apiPessoas(secao);
@@ -330,6 +333,11 @@ export function ListaPessoas({
             <SheetTitle>{titulo}</SheetTitle>
             <SheetDescription>Dados e vínculos do cadastro</SheetDescription>
           </SheetHeader>
+          {podeVerAtendimentos && secao === "clientes" && selecao && selecao !== "novo" && (
+            <div className="px-4 pb-3">
+              <Button variant="outline" asChild><Link href={"/atendimento?clienteId=" + selecao}>Histórico de atendimentos</Link></Button>
+            </div>
+          )}
           {mensagem && (
             <p role="status" className="px-4 text-sm font-medium">
               {mensagem}

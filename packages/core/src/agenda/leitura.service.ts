@@ -3,6 +3,7 @@ import {
   agendaExcecao,
   agendaProfissional,
   agendamento,
+  atendimento,
   agendamentoFinanceiro,
   agendamentoProcedimento,
   bloqueio,
@@ -49,13 +50,18 @@ export function agendaAusente(): never {
   );
 }
 
-export async function agendasAcessiveis(ctx: Contexto) {
+export async function agendasAcessiveis(
+  ctx: Contexto,
+  db: Pick<Contexto["db"], "select"> = ctx.db,
+  id?: bigint,
+) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const { db } = ctx;
   const [operador] = await db
     .select({ pessoaId: usuario.pessoaId })
     .from(usuario)
-    .where(eq(usuario.id, BigInt(ctx.usuario.id)));
+    .where(
+      and(eq(usuario.id, BigInt(ctx.usuario.id)), eq(usuario.ativo, true)),
+    );
   if (!operador?.pessoaId) return [];
   return db
     .select({ agenda, profissional: pessoa.nome })
@@ -70,6 +76,7 @@ export async function agendasAcessiveis(ctx: Contexto) {
     .where(
       and(
         eq(agenda.escritorioId, escritorioId),
+        id === undefined ? undefined : eq(agenda.id, id),
         isNull(agenda.excluidoEm),
         or(
           eq(agenda.profissionalId, operador.pessoaId),
@@ -101,7 +108,7 @@ export async function exigirAgendasAcessiveis(
   return agendas;
 }
 
-type Filtro = {
+export type FiltroAgenda = {
   inicio?: string;
   fim?: string;
   agendas?: string | string[];
@@ -115,8 +122,14 @@ type Filtro = {
   horaFim?: string;
   page: number;
   pageSize: number;
-  sort: "inicio" | "fim" | "cliente" | "estado";
+  sort: "id" | "inicio" | "fim" | "cliente" | "estado";
   dir: "asc" | "desc";
+};
+type Filtro = FiltroAgenda;
+export type FiltroAgendaAtendimento = {
+  proximos?: boolean;
+  atendimentoId?: bigint;
+  agendamentoId?: bigint;
 };
 const responsavel = alias(pessoa, "profissional_agenda");
 
@@ -192,6 +205,7 @@ function filtroComum(
   ids: bigint[],
   filtros: Filtro,
   cruzarPeriodo = false,
+  atd?: FiltroAgendaAtendimento,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   const inicio = filtros.inicio
@@ -203,6 +217,26 @@ function filtroComum(
   return and(
     eq(agendamento.escritorioId, escritorioId),
     isNull(agendamento.excluidoEm),
+    atd?.proximos
+      ? inArray(estadoAgenda.codigo, ["confirmado", "em_atendimento"])
+      : undefined,
+    atd?.agendamentoId === undefined
+      ? undefined
+      : eq(agendamento.id, atd.agendamentoId),
+    atd?.atendimentoId === undefined
+      ? undefined
+      : exists(
+          ctx.db
+            .select({ id: atendimento.id })
+            .from(atendimento)
+            .where(
+              and(
+                eq(atendimento.escritorioId, escritorioId),
+                eq(atendimento.agendamentoId, agendamento.id),
+                eq(atendimento.id, atd.atendimentoId),
+              ),
+            ),
+        ),
     cruzarPeriodo
       ? or(
           inArray(agendamento.agendaId, ids),
@@ -256,15 +290,20 @@ function filtroComum(
   );
 }
 
-export async function listarAgendamentos(ctx: Contexto, filtros: Filtro) {
+export async function listarAgendamentos(
+  ctx: Contexto,
+  filtros: Filtro,
+  atd?: FiltroAgendaAtendimento,
+) {
   const selecionadas = idsDoFiltro(filtros.agendas);
   const acessiveis = await exigirAgendasAcessiveis(ctx, selecionadas);
   const ids = selecionadas.length
     ? selecionadas
     : acessiveis.map((item) => item.agenda.id);
-  const selecao = filtroComum(ctx, ids, filtros);
+  const selecao = filtroComum(ctx, ids, filtros, false, atd);
   const ordenar = filtros.dir === "desc" ? desc : asc;
   const coluna = {
+    id: agendamento.id,
     inicio: agendamento.dtInicial,
     fim: agendamento.dtFinal,
     cliente: pessoa.nome,

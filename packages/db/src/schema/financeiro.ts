@@ -24,6 +24,7 @@ import {
   referenciaLocal,
 } from "./_comum.ts";
 import { agendamento } from "./agenda.ts";
+import { atendimento } from "./atendimento.ts";
 import { escritorio } from "./plataforma.ts";
 import { pessoa } from "./pessoas.ts";
 
@@ -264,8 +265,8 @@ export const conta = pgTable(
     categoriaContaId: id("categoria_conta_id").notNull(),
     tipoContaId: id("tipo_conta_id").notNull(),
     tipoDocumentoFinanceiroId: id("tipo_documento_financeiro_id").notNull(),
-    // PENDENCIA PEND-025: vincular as origens quando as tabelas existirem.
     atendimentoId: id("atendimento_id"),
+    // PENDENCIA PEND-025: vincular as origens quando as tabelas existirem.
     contratoId: id("contrato_id"),
     profissionalId: id("profissional_id"),
     processoId: id("processo_id"),
@@ -307,6 +308,7 @@ export const conta = pgTable(
     referenciaLocal("conta_profissional_fk", t, t.profissionalId, pessoa),
     referenciaLocal("conta_origem_fk", t, t.contaOrigemId, t),
     referenciaLocal("conta_agendamento_fk", t, t.agendamentoId, agendamento),
+    referenciaLocal("conta_atendimento_fk", t, t.atendimentoId, atendimento),
     unique("conta_documento_numero_unique").on(
       t.escritorioId,
       t.tipoDocumentoFinanceiroId,
@@ -323,6 +325,7 @@ export const conta = pgTable(
     index("conta_origem_idx").on(t.escritorioId, t.contaOrigemId),
     index("conta_requisicao_idx").on(t.escritorioId, t.requisicaoPagamentoId),
     index("conta_agendamento_idx").on(t.escritorioId, t.agendamentoId),
+    index("conta_atendimento_idx").on(t.escritorioId, t.atendimentoId),
     index("conta_processo_idx").on(t.escritorioId, t.processoId),
     index("conta_vencimento_idx").on(
       t.escritorioId,

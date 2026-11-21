@@ -14,14 +14,15 @@ type Evento = {
 
 export async function registrarAuditoria(
   tx: Transacao,
-  ctx: Pick<Contexto, "usuario" | "requestId" | "agora"> & {
+  ctx: Pick<Contexto, "requestId" | "agora"> & {
     escritorioId: number | bigint;
+    usuario: Contexto["usuario"] | null;
   },
   evento: Evento,
 ): Promise<void> {
   await tx.insert(auditoria).values({
     escritorioId: BigInt(ctx.escritorioId),
-    usuarioId: BigInt(ctx.usuario.id),
+    usuarioId: ctx.usuario ? BigInt(ctx.usuario.id) : null,
     requestId: ctx.requestId,
     criadoEm: ctx.agora,
     entidade: evento.entidade,

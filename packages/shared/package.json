@@ -30,6 +30,7 @@
     "./pessoas": "./src/pessoas.ts",
     "./cadastros-gerais": "./src/cadastros-gerais.ts",
     "./financeiro": "./src/financeiro.ts",
-    "./agenda": "./src/agenda.ts"
+    "./agenda": "./src/agenda.ts",
+    "./atendimento": "./src/atendimento.ts"
   }
 }

@@ -102,6 +102,9 @@ function exigirContaEditavel(
   if (atual.agendamentoId !== null && !podeAlterarVencimento) {
     conflito("Altere esta conta pelo agendamento de origem.");
   }
+  if (atual.atendimentoId !== null && !podeAlterarVencimento) {
+    conflito("Altere esta conta pelo atendimento de origem.");
+  }
   if (atual.canceladoEm) conflito("Conta cancelada.");
   if (!parcelas.some(parcelaAberta)) {
     if (parcelas.some((p) => p.canceladoEm === null && p.dtPagamento)) {
@@ -161,7 +164,10 @@ function erroDuplicidadeDocumento(erro: unknown): boolean {
 export async function criarConta(
   ctx: Contexto,
   dados: NovaConta,
-  origem?: { tx: TransacaoFinanceira; agendamentoId: bigint; profissionalId: bigint },
+  origem?: { tx: TransacaoFinanceira; profissionalId: bigint } & (
+    | { agendamentoId: bigint; atendimentoId?: never }
+    | { atendimentoId: bigint; agendamentoId?: never }
+  ),
 ): Promise<Conta[]> {
   const escritorioId = BigInt(ctx.escritorioId);
   const descricao = descricaoObrigatoria(dados.descricao);
@@ -230,6 +236,7 @@ export async function criarConta(
             numeroDocumento: numeros[i],
             descricao,
             agendamentoId: origem?.agendamentoId,
+            atendimentoId: origem?.atendimentoId,
             profissionalId: origem?.profissionalId,
             dataEmissao: hojeFinanceiro(ctx.agora),
             tipoLancamento: dados.plano.forma,

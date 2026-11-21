@@ -3,7 +3,13 @@ import { Readable } from "node:stream";
 import PdfPrinter from "pdfmake";
 import fontes from "pdfmake/build/vfs_fonts.js";
 
-export function relatorioAgenda(linhas: string[][]) {
+export function relatorioTabelaPdf(
+  titulo: string,
+  nome: string,
+  colunas: string[],
+  larguras: (number | "*")[],
+  linhas: string[][],
+) {
   const fonte = {
     normal: Buffer.from(fontes["Roboto-Regular.ttf"], "base64"),
     bold: Buffer.from(fontes["Roboto-Medium.ttf"], "base64"),
@@ -13,22 +19,12 @@ export function relatorioAgenda(linhas: string[][]) {
     pageOrientation: "landscape",
     defaultStyle: { font: "Curciol", fontSize: 9 },
     content: [
-      { text: "Agendamentos", bold: true, fontSize: 16, margin: [0, 0, 0, 12] },
+      { text: titulo, bold: true, fontSize: 16, margin: [0, 0, 0, 12] },
       {
         table: {
           headerRows: 1,
-          widths: [110, 50, "*", "*", 100, 85],
-          body: [
-            [
-              "Início",
-              "Fim",
-              "Cliente",
-              "Agenda",
-              "Especialidade",
-              "Estado",
-            ].map((text) => ({ text, bold: true })),
-            ...linhas,
-          ],
+          widths: larguras,
+          body: [colunas.map((text) => ({ text, bold: true })), ...linhas],
         },
         layout: "lightHorizontalLines",
       },
@@ -39,7 +35,17 @@ export function relatorioAgenda(linhas: string[][]) {
   return new Response(stream, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": 'attachment; filename="agendamentos.pdf"',
+      "Content-Disposition": 'attachment; filename="' + nome + '.pdf"',
     },
   });
+}
+
+export function relatorioAgenda(linhas: string[][]) {
+  return relatorioTabelaPdf(
+    "Agendamentos",
+    "agendamentos",
+    ["Início", "Fim", "Cliente", "Agenda", "Especialidade", "Estado"],
+    [110, 50, "*", "*", 100, 85],
+    linhas,
+  );
 }
