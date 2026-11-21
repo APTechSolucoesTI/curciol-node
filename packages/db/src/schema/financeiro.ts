@@ -27,6 +27,8 @@ import { agendamento } from "./agenda.ts";
 import { atendimento } from "./atendimento.ts";
 import { escritorio } from "./plataforma.ts";
 import { pessoa } from "./pessoas.ts";
+import { processo } from "./processos.ts";
+import { requisicaoPagamento } from "./requisicoes-pagamento.ts";
 
 const id = (nome: string) => bigint(nome, { mode: "bigint" });
 const escritorioLocal = () => escritorioId().references(() => escritorio.id);
@@ -309,6 +311,13 @@ export const conta = pgTable(
     referenciaLocal("conta_origem_fk", t, t.contaOrigemId, t),
     referenciaLocal("conta_agendamento_fk", t, t.agendamentoId, agendamento),
     referenciaLocal("conta_atendimento_fk", t, t.atendimentoId, atendimento),
+    referenciaLocal("conta_processo_fk", t, t.processoId, processo),
+    referenciaLocal(
+      "conta_requisicao_fk",
+      t,
+      t.requisicaoPagamentoId,
+      requisicaoPagamento,
+    ),
     unique("conta_documento_numero_unique").on(
       t.escritorioId,
       t.tipoDocumentoFinanceiroId,

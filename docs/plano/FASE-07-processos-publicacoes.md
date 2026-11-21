@@ -18,17 +18,20 @@
 - Globais: `tribunal`, `foro`, `comarca`, `vara`, `orgao`.
 - Por escritório:
   - processo: `processo`, `processo_vinculo` (com `unique` em incidente → um só principal), `envolvimento`, `area`, `assunto`, `status_processual`, `tipo_processo`;
-  - andamentos: `andamento`, `tipo_andamento`, `movimentacao`;
+  - andamentos: `andamento`, `tipo_andamento`;
   - publicações: `jornal`, `publicacao`, `processo_publicacoes`, `publicacao_movimentacao`, `publicacao_profissional`, `publicacao_sugestao_prazo`, `publicacao_etapa` (com os atributos `oculta_cliente`, `abertura_extrajudicial`, `abertura_judicial` e `padrao`, no lugar dos ids 1, 10, 2/8 e 15/16), `etapa_palavras_chaves`;
   - prazos: `config_busca_prazo`, `config_busca_prazo_texto`, `config_busca_a_partir`, `tipo_prazo`;
   - requisições: `requisicao_pagamento`, `requisicao_pagamento_cliente`, `requisicao_pagamento_etapa2`, `requisicao_pagamento_etapa3`, `status_requisicao_pagamento`, `tipos_requisicao_pagamento`.
 
 **Regras de modelagem:**
+- O descarte do estoque em MUDANCAS §6.3 inclui a tabela legada `movimentacao`, que registrava entradas e baixas de materiais. A trilha de publicações usa `publicacao_movimentacao` e a do processo reúne publicações e andamentos em `processo_publicacoes`.
 - O protocolo DEPRE vira duas colunas: `protocolo_depre_numero text` e `protocolo_depre_data date` (04-12.8).
 - `publicacao` é a tabela grande (cerca de 140 mil linhas): índices para keyset em `(escritorio_id, data_disponibilizacao desc, id desc)` e em `numero_processo`.
 - `processo_view`, `view_publicacao` e `view_andamentos` viram consultas no service (ou views SQL na migração, se o relatório 12 §3 recomendar).
 
-- [ ] Commit.
+- [x] RN-VIN-001, RN-VIN-004 e RN-VIN-008 no banco. Testes em `packages/db/test/processos.test.ts`, com as operações do serviço na tarefa 07.2.
+- [x] RN-PERF-003 em `packages/db/test/esquema.test.ts`. A migração tem índice para todas as FKs e inclui a chave de paginação de publicações.
+- [x] Commit.
 
 ## Tarefa 07.2 — Processos, vínculos e família
 `processo.service.ts`, `familia.service.ts`, `pre-processo.service.ts`: as RN-PRC, RN-VIN, RN-PRE e RN-CAD. Inclui o autovínculo e o processo vinculado a si mesmo (proibido). O algoritmo de família do relatório é usado também pelo portal.

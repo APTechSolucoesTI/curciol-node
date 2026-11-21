@@ -127,6 +127,13 @@
       "when": 1795267561892,
       "tag": "0017_atendimento",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795289265555,
+      "tag": "0018_processos_publicacoes",
+      "breakpoints": true
     }
   ]
 }
