@@ -58,7 +58,9 @@ Os gatilhos de mensagem (confirmação e lembrete) só **chamam** `enfileirarCon
 - Horário passado na criação → 422.
 - Na edição, horário passado exige `confirmarPassado: true`.
 
-- [ ] Commit.
+- [x] RN-AG-012, RN-AG-013, RN-AG-022, RN-AG-023, RN-AG-024, RN-AG-025, RN-AG-026, RN-AG-027, RN-AG-030, RN-AG-031, RN-AG-040, RN-AG-068, RN-AG-069 e RN-AG-080 → `packages/core/test/agendamento.test.ts`.
+- [x] RN-AG-029 descartada (D-02/03 em MUDANCAS §4/02 retirou o estado Aguardando validação e a ação Validar).
+- [x] Commit `feat(agenda): registrar agendamentos e estados`.
 
 ## Tarefa 05.4 — Financeiro do agendamento e parceria
 `agendamento-financeiro.service.ts`: gera a conta a receber a partir do agendamento, usando o `conta.service` da fase 04. Inclui o campo de parceria (`AgendamentoParceriaCampo`, relatório 07 §3.6).

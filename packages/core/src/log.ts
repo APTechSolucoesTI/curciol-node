@@ -12,6 +12,7 @@ const camposSensiveis = [
   "endereco",
   "authorization",
   "segredo",
+  "linkreuniao",
 ];
 const censura = "[Redacted]";
 

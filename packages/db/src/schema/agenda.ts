@@ -236,6 +236,7 @@ export const agendamento = pgTable(
     dtFinal: instante("dt_final").notNull(),
     observacao: text("observacao"),
     online: boolean("online").default(false).notNull(),
+    linkReuniao: text("link_reuniao"),
     // PENDENCIA PEND-033: adicionar a FK quando a tabela de parceria existir.
     parceriaLevantamentoId: id("parceria_levantamento_id"),
     excluidoEm: exclusaoLogica(),
