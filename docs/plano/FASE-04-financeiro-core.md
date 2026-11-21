@@ -85,8 +85,8 @@ Dashboards do relatório §3.14: Contas Caixa, Contas a receber, Contas a pagar,
 - [x] Commit `feat(web): publicar o núcleo financeiro`.
 
 ## Revisão da fase
-- [ ] Tabela RN-FIN (06) → teste completa.
-- [ ] Merge.
+- [x] Tabela RN-FIN (06) → teste completa.
+- [x] Merge.
 
 ### Regras verificadas na fase
 
