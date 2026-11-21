@@ -39,7 +39,8 @@ Implemente o algoritmo descrito no relatório (horários por agenda e profission
 
 **Testes:** cada RN de horário e de conflito; os cenários de `tests/agendamentos/*` citados no relatório, convertidos em casos.
 
-- [ ] Commit.
+- [x] RN-AG-001, RN-AG-002, RN-AG-003, RN-AG-004, RN-AG-005, RN-AG-006, RN-AG-007, RN-AG-008, RN-AG-009, RN-AG-010, RN-AG-011, RN-AG-014, RN-AG-015, RN-AG-016, RN-AG-017, RN-AG-018 e RN-AG-019 → `packages/core/test/agenda-horarios.test.ts`.
+- [x] Commit `feat(agenda): calcular horários e validar conflitos`.
 
 ## Tarefa 05.3 — Agendamento: criar, repetir, editar e estados
 `agendamento.service.ts`:

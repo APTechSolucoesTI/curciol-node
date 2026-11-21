@@ -38,7 +38,8 @@
 | 2026-11-20 | 04.4 | Quitação, compensação, desfazimento e visão de lotes no extrato, com controle por escritório. | `6cce4d4` |
 | 2026-11-20 | 04.5 | Fluxo por saldo devido, indicadores agregados e conferência noturna com alerta por escritório. | `01145bf` |
 | 2026-11-20 | 04.6 | API e telas de contas, extrato, caixas, lotes, cadastros e dashboards, com PDF/XLSX em stream. | `3e36abe` |
-| 2026-11-20 | 05.1 | Schema da agenda com 15 tabelas, estados e procedimentos locais, isolamento e mapeamento legado. | feat(db): schema de agenda e agendamentos |
+| 2026-11-20 | 05.1 | Schema da agenda com 15 tabelas, estados e procedimentos locais, isolamento e mapeamento legado. | `7bdeb80` |
+| 2026-11-20 | 05.2 | Horários livres em São Paulo, expediente, exceções, bloqueios e conflitos de agendas principais e convidadas. | feat(agenda): calcular horários e validar conflitos |
 
 ## Autorrevisão PRE.1
 

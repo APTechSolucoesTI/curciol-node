@@ -78,3 +78,32 @@ export function inicioDoDiaSP(data: Data): Date {
 export function fimDoDiaSP(data: Data): Date {
   return new Date(endOfDay(dataEmSP(data), emSP).getTime());
 }
+
+export function dataISOEmSP(data: Data): string {
+  return format(dataEmSP(data), "yyyy-MM-dd", emSP);
+}
+
+export function horaEmSP(data: Data): string {
+  return format(dataEmSP(data), "HH:mm", emSP);
+}
+
+export function diaDaSemanaEmSP(data: Data) {
+  const instante = dataEmSP(data);
+  return {
+    numero: instante.getDay(),
+    nome: format(instante, "EEEE", { ...emSP, locale: ptBR }),
+  };
+}
+
+export function somarDiasEmSP(data: Data, dias: number): Date {
+  exigirInteiro(dias);
+  return new Date(addDays(dataEmSP(data), dias, emSP).getTime());
+}
+
+export function combinarDataHoraSP(dia: string, hora: string): Date {
+  const data = dataCivilEmSP(dia);
+  if (hora === "24:00") return somarDiasEmSP(data, 1);
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora))
+    throw new RangeError("Use um horário no formato HH:mm.");
+  return new Date(dataEmSP(dia + "T" + hora).getTime());
+}
