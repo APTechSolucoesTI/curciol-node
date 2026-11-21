@@ -44,7 +44,8 @@
 | 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | `329003b` |
 | 2026-11-21 | 05.5 | Agenda visual, listagem, cadastros, ficha financeira, PDF e confirmação pública. | `520c81d` |
 | 2026-11-21 | 06.1 | Oito tabelas de atendimento, histórico datado, vínculos por escritório e migração 0017. | `77d5641` |
-| 2026-11-21 | 06.2 | Ciclo da ficha, histórico, anexos, cobrança avulsa e interfaces com contratos e documentos. | feat(atendimento): implementar ciclo e financeiro das fichas |
+| 2026-11-21 | 06.2 | Ciclo da ficha, histórico, anexos, cobrança avulsa e interfaces com contratos e documentos. | `16d2cf1` |
+| 2026-11-21 | 06.3 | Listas e ficha, anotação, histórico do cliente, anexos, exportações e formulários de documentos e contratos. | feat(web): publicar as fichas e listas de atendimento |
 
 ## Autorrevisão PRE.1
 

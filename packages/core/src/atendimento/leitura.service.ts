@@ -6,11 +6,13 @@ import {
   especialidade,
   estadoAgenda,
   pessoa,
+  procedimento,
   tipoAtendimento,
+  usuario,
 } from "@curciol/db/schema";
 import { dataISOEmSP } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   agendasAcessiveis,
   listarAgendamentos,
@@ -74,7 +76,111 @@ export async function listarAtendimentos(
   };
 }
 
-export async function listarHistoricoCliente(ctx: Contexto, clienteId: bigint) {
+export async function listarOpcoesAtendimento(ctx: Contexto, busca?: string) {
+  exigirPermissaoAtendimento(ctx, "ver");
+  const { db } = ctx;
+  const e = BigInt(ctx.escritorioId);
+  const termo = busca?.trim();
+  const curinga = (texto: string) =>
+    "%" + texto.replace(/[\\%_]/g, "\\$&") + "%";
+  const pessoaAtiva = and(
+    eq(pessoa.escritorioId, e),
+    isNull(pessoa.excluidoEm),
+  );
+  const [
+    agendas,
+    clientes,
+    profissionais,
+    procedimentos,
+    estados,
+    especialidades,
+    operador,
+  ] = await Promise.all([
+    agendasAcessiveis(ctx),
+    termo && termo.length >= 3
+      ? db
+          .select({ id: pessoa.id, nome: pessoa.nome })
+          .from(pessoa)
+          .where(
+            and(
+              pessoaAtiva,
+              filtroPapelPessoa(db, e, "cliente"),
+              or(
+                ilike(pessoa.nome, curinga(termo)),
+                ilike(
+                  pessoa.nomeBusca,
+                  curinga(
+                    termo.normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+                  ),
+                ),
+                ilike(pessoa.email, curinga(termo)),
+              ),
+            ),
+          )
+          .orderBy(pessoa.nome, pessoa.id)
+          .limit(50)
+      : [],
+    db
+      .select({ id: pessoa.id, nome: pessoa.nome })
+      .from(pessoa)
+      .where(and(pessoaAtiva, filtroPapelPessoa(db, e, "profissional")))
+      .orderBy(pessoa.nome, pessoa.id),
+    db
+      .select({ id: procedimento.id, nome: procedimento.nome })
+      .from(procedimento)
+      .where(
+        and(
+          eq(procedimento.escritorioId, e),
+          isNull(procedimento.excluidoEm),
+          eq(procedimento.ativo, true),
+        ),
+      )
+      .orderBy(procedimento.nome),
+    db
+      .select({ id: estadoAgenda.id, nome: estadoAgenda.nome })
+      .from(estadoAgenda)
+      .where(
+        and(eq(estadoAgenda.escritorioId, e), isNull(estadoAgenda.excluidoEm)),
+      )
+      .orderBy(estadoAgenda.nome),
+    db
+      .select({ id: especialidade.id, nome: especialidade.descricao })
+      .from(especialidade)
+      .where(
+        and(
+          eq(especialidade.escritorioId, e),
+          isNull(especialidade.excluidoEm),
+        ),
+      )
+      .orderBy(especialidade.descricao),
+    db
+      .select({ pessoaId: usuario.pessoaId })
+      .from(usuario)
+      .where(eq(usuario.id, BigInt(ctx.usuario.id))),
+  ]);
+  return {
+    agendas: agendas.map(({ agenda }) => ({
+      id: agenda.id,
+      nome: agenda.nome,
+    })),
+    clientes,
+    profissionais,
+    procedimentos,
+    estados,
+    especialidades,
+    profissionalPadraoId:
+      profissionais.find((p) => p.id === operador[0]?.pessoaId)?.id ?? null,
+  };
+}
+
+export async function listarHistoricoCliente(
+  ctx: Contexto,
+  clienteId: bigint,
+  { page, pageSize }: { page: number; pageSize: number } = {
+    page: 1,
+    pageSize: 10,
+  },
+) {
   exigirPermissaoAtendimento(ctx, "ver");
   const { db } = ctx;
   const escritorioId = BigInt(ctx.escritorioId);
@@ -103,7 +209,11 @@ export async function listarHistoricoCliente(ctx: Contexto, clienteId: bigint) {
       and ${atendimentoHistorico.atendimentoId} = ${atendimento.id}
     order by ${atendimentoHistorico.data}, ${atendimentoHistorico.id} limit 1
   ) end`;
-  return db
+  const filtro = and(
+    eq(atendimento.escritorioId, escritorioId),
+    eq(atendimento.clienteId, clienteId),
+  );
+  const itens = await db
     .select({
       id: atendimento.id,
       tipo: tipoAtendimento.codigo,
@@ -158,14 +268,9 @@ export async function listarHistoricoCliente(ctx: Contexto, clienteId: bigint) {
         eq(estadoAgenda.id, agendamento.estadoAgendaId),
       ),
     )
-    .where(
-      and(
-        eq(atendimento.escritorioId, escritorioId),
-        eq(atendimento.clienteId, clienteId),
-      ),
-    )
-    .orderBy(
-      sql`${atendimento.dtInicio} desc nulls last`,
-      desc(atendimento.id),
-    );
+    .where(filtro)
+    .orderBy(sql`${atendimento.dtInicio} desc nulls last`, desc(atendimento.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { itens, total: await db.$count(atendimento, filtro), page, pageSize };
 }

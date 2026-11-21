@@ -437,8 +437,8 @@ export async function alterarEstadoAgendamento(
     if (acao === "iniciar") await exigirCadastroCompleto(tx, escritorioId, anterior.clienteId);
     if (acao === "cancelar_confirmacao" || acao === "nao_compareceu")
       await desfazerConfirmacaoAtendimento(tx, ctx, anterior);
-    if (acao === "iniciar" || acao === "finalizar" || acao === "reabrir")
-      await mudarCicloDoAgendamento(tx, ctx, anterior, acao);
+    const ficha = acao === "iniciar" || acao === "finalizar" || acao === "reabrir"
+      ? await mudarCicloDoAgendamento(tx, ctx, anterior, acao) : undefined;
     const destino = await lerEstado(tx, escritorioId, transicao.para);
     const [registro] = await tx.update(agendamento).set({
       estadoAgendaId: destino.id, atualizadoEm: ctx.agora, atualizadoPor: usuarioId,
@@ -449,7 +449,7 @@ export async function alterarEstadoAgendamento(
       await criarDoAgendamento(tx, ctx, registro);
       await enfileirarConfirmacao(tx, registro);
     }
-    return { ...registro, estado: destino.codigo };
+    return { ...registro, estado: destino.codigo, atendimentoId: ficha?.id };
   });
 }
 

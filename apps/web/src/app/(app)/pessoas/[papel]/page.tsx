@@ -28,6 +28,7 @@ export default async function PessoasPagina({
       key={papel}
       secao={papel}
       idInicial={idPessoa.safeParse((await searchParams).id).data}
+      podeVerAtendimentos={temPermissao(sessao, "atendimento:ver")}
       podeCriarRepresentante={
         temPermissao(sessao, "pessoas.representantes:ver") &&
         temPermissao(sessao, "pessoas.representantes:criar")

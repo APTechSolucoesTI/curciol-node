@@ -10,7 +10,7 @@ import { rota } from "./rota";
 
 const limiteMultipart = MAX_ARQUIVO + 64 * 1024;
 
-async function lerFormulario(request: Request): Promise<FormData> {
+export async function lerFormulario(request: Request): Promise<FormData> {
   const tipo = request.headers.get("content-type");
   if (
     !tipo?.toLowerCase().startsWith("multipart/form-data;") ||

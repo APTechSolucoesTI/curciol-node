@@ -41,7 +41,8 @@
 
 **Testes:** autorização; E2E "agendamento → abrir atendimento → registrar histórico → finalizar → edição bloqueada".
 
-- [ ] Commit.
+- [x] RN-SEG-001, RN-SEG-003 e RN-SEG-006 → `apps/web/test/atendimento.test.ts`.
+- [x] Commit.
 
 ## Revisão da fase
 - [ ] Tabela RN-ATD → teste ou "descartada".

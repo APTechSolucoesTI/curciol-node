@@ -219,6 +219,37 @@ export async function invalidarDocumentoAtendimento(
   });
 }
 
+export async function podeBaixarDocumentoEditavel(ctx: Contexto) {
+  if (ctx.usuario.isAdmin) return true;
+  const escritorioId = BigInt(ctx.escritorioId);
+  const [profissional] = await ctx.db
+    .select({ id: pessoa.id })
+    .from(pessoa)
+    .innerJoin(
+      usuario,
+      and(
+        eq(usuario.id, BigInt(ctx.usuario.id)),
+        eq(usuario.ativo, true),
+        eq(usuario.pessoaId, pessoa.id),
+      ),
+    )
+    .innerJoin(
+      usuarioEscritorio,
+      and(
+        eq(usuarioEscritorio.escritorioId, escritorioId),
+        eq(usuarioEscritorio.usuarioId, usuario.id),
+      ),
+    )
+    .where(
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        isNull(pessoa.excluidoEm),
+        filtroPapelPessoa(ctx.db, escritorioId, "profissional"),
+      ),
+    );
+  return Boolean(profissional);
+}
+
 export async function obterArquivoDocumentoAtendimento(
   ctx: Contexto,
   id: bigint,
@@ -227,40 +258,12 @@ export async function obterArquivoDocumentoAtendimento(
   porta: DocumentosAtendimento,
 ) {
   const registro = await lerFichaAutorizada(ctx, id);
-  const { escritorioId } = registro;
-  if (formato === "docx" && !ctx.usuario.isAdmin) {
-    const [profissional] = await ctx.db
-      .select({ id: pessoa.id })
-      .from(pessoa)
-      .innerJoin(
-        usuario,
-        and(
-          eq(usuario.id, BigInt(ctx.usuario.id)),
-          eq(usuario.ativo, true),
-          eq(usuario.pessoaId, pessoa.id),
-        ),
-      )
-      .innerJoin(
-        usuarioEscritorio,
-        and(
-          eq(usuarioEscritorio.escritorioId, escritorioId),
-          eq(usuarioEscritorio.usuarioId, usuario.id),
-        ),
-      )
-      .where(
-        and(
-          eq(pessoa.escritorioId, escritorioId),
-          isNull(pessoa.excluidoEm),
-          filtroPapelPessoa(ctx.db, escritorioId, "profissional"),
-        ),
-      );
-    if (!profissional)
-      throw new ErroNegocio(
-        "sem_permissao",
-        "Somente profissionais podem baixar o documento editável.",
-        403,
-      );
-  }
+  if (formato === "docx" && !(await podeBaixarDocumentoEditavel(ctx)))
+    throw new ErroNegocio(
+      "sem_permissao",
+      "Somente profissionais podem baixar o documento editável.",
+      403,
+    );
   const documento = await lerDocumento(ctx.db, registro, documentoId, porta);
   const arquivoId = formato === "pdf" ? documento.pdfId : documento.docxId;
   if (!arquivoId)

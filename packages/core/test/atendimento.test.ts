@@ -631,15 +631,25 @@ it("03/RN-ATD-010 03/RN-ATD-040: lista agendas acessíveis e oculta a ação de 
       )
     ).total,
   ).toBe(1);
-  expect(await listarHistoricoCliente(f.ctx, f.cliente.id)).toMatchObject([
+  expect(
+    (await listarHistoricoCliente(f.ctx, f.cliente.id)).itens,
+  ).toMatchObject([
     { id: avulso.id, podeAbrir: true },
     { id: agendado.id, podeAbrir: true },
   ]);
   const semAgenda = { ...f.ctx, usuario: outro.ctx.usuario };
-  expect(await listarHistoricoCliente(semAgenda, f.cliente.id)).toMatchObject([
+  expect(
+    (await listarHistoricoCliente(semAgenda, f.cliente.id)).itens,
+  ).toMatchObject([
     { id: avulso.id, podeAbrir: true },
     { id: agendado.id, podeAbrir: false, primeiroHistorico: null },
   ]);
+  expect(
+    await listarHistoricoCliente(f.ctx, f.cliente.id, { page: 2, pageSize: 1 }),
+  ).toMatchObject({
+    total: 2,
+    itens: [{ id: agendado.id }],
+  });
   await expect(
     listarHistoricoCliente(outro.ctx, f.cliente.id),
   ).rejects.toMatchObject({ status: 404 });

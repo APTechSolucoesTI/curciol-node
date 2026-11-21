@@ -1,11 +1,14 @@
 import {
+  agenda,
   agendamento,
   anexo,
   arquivo,
   atendimento,
+  atendimentoContrato,
   atendimentoHistorico,
   atendimentoProcedimento,
   pessoa,
+  padraoAtendimentoDocumento,
   procedimento,
   tipoAtendimento,
   usuario,
@@ -13,6 +16,7 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, inArray, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { alterarEstadoAgendamento } from "../agenda/agendamento.service.ts";
 import { agendasAcessiveis } from "../agenda/leitura.service.ts";
 import {
@@ -47,6 +51,7 @@ export type Anotacao = {
   clienteId: bigint;
   profissionalId?: bigint;
   inicio?: Date;
+  historico?: string;
   procedimentos?: readonly ItemAtendimento[];
 };
 export type Historico = { id?: bigint; data?: Date; historico: string };
@@ -131,60 +136,131 @@ export async function lerFichaAutorizada(ctx: Contexto, id: bigint) {
 export async function lerAtendimento(ctx: Contexto, id: bigint) {
   const registro = await lerFichaAutorizada(ctx, id);
   const { escritorioId } = registro;
-  const [tipo, historicos, procedimentos, anexos] = await Promise.all([
-    ctx.db
-      .select({ codigo: tipoAtendimento.codigo })
-      .from(tipoAtendimento)
-      .where(eq(tipoAtendimento.id, registro.tipoAtendimentoId)),
-    ctx.db
-      .select()
-      .from(atendimentoHistorico)
-      .where(
-        and(
-          eq(atendimentoHistorico.escritorioId, escritorioId),
-          eq(atendimentoHistorico.atendimentoId, id),
-        ),
-      )
-      .orderBy(atendimentoHistorico.data, atendimentoHistorico.id),
-    ctx.db
-      .select({ item: atendimentoProcedimento, nome: procedimento.nome })
-      .from(atendimentoProcedimento)
-      .innerJoin(
-        procedimento,
-        and(
-          eq(procedimento.escritorioId, escritorioId),
-          eq(procedimento.id, atendimentoProcedimento.procedimentoId),
-        ),
-      )
-      .where(
-        and(
-          eq(atendimentoProcedimento.escritorioId, escritorioId),
-          eq(atendimentoProcedimento.atendimentoId, id),
-        ),
-      )
-      .orderBy(atendimentoProcedimento.id),
-    ctx.db
-      .select({ item: anexo, nome: arquivo.nomeOriginal })
-      .from(anexo)
-      .innerJoin(
-        arquivo,
-        and(
-          eq(arquivo.escritorioId, escritorioId),
-          eq(arquivo.id, anexo.arquivoId),
-        ),
-      )
-      .where(
-        and(eq(anexo.escritorioId, escritorioId), eq(anexo.atendimentoId, id)),
-      )
-      .orderBy(anexo.id),
-  ]);
+  const profissional = alias(pessoa, "profissional_atendimento");
+  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos] =
+    await Promise.all([
+      ctx.db
+        .select({
+          tipo: tipoAtendimento.codigo,
+          cliente: pessoa.nome,
+          profissional: profissional.nome,
+          agenda: agenda.nome,
+          observacao: agendamento.observacao,
+        })
+        .from(atendimento)
+        .innerJoin(
+          tipoAtendimento,
+          eq(tipoAtendimento.id, atendimento.tipoAtendimentoId),
+        )
+        .innerJoin(
+          pessoa,
+          and(
+            eq(pessoa.escritorioId, escritorioId),
+            eq(pessoa.id, atendimento.clienteId),
+          ),
+        )
+        .innerJoin(
+          profissional,
+          and(
+            eq(profissional.escritorioId, escritorioId),
+            eq(profissional.id, atendimento.profissionalId),
+          ),
+        )
+        .leftJoin(
+          agendamento,
+          and(
+            eq(agendamento.escritorioId, escritorioId),
+            eq(agendamento.id, atendimento.agendamentoId),
+          ),
+        )
+        .leftJoin(
+          agenda,
+          and(
+            eq(agenda.escritorioId, escritorioId),
+            eq(agenda.id, agendamento.agendaId),
+          ),
+        )
+        .where(filtroAtendimento(escritorioId, id)),
+      ctx.db
+        .select()
+        .from(atendimentoHistorico)
+        .where(
+          and(
+            eq(atendimentoHistorico.escritorioId, escritorioId),
+            eq(atendimentoHistorico.atendimentoId, id),
+          ),
+        )
+        .orderBy(atendimentoHistorico.data, atendimentoHistorico.id),
+      ctx.db
+        .select({ item: atendimentoProcedimento, nome: procedimento.nome })
+        .from(atendimentoProcedimento)
+        .innerJoin(
+          procedimento,
+          and(
+            eq(procedimento.escritorioId, escritorioId),
+            eq(procedimento.id, atendimentoProcedimento.procedimentoId),
+          ),
+        )
+        .where(
+          and(
+            eq(atendimentoProcedimento.escritorioId, escritorioId),
+            eq(atendimentoProcedimento.atendimentoId, id),
+          ),
+        )
+        .orderBy(atendimentoProcedimento.id),
+      ctx.db
+        .select({ item: anexo, nome: arquivo.nomeOriginal })
+        .from(anexo)
+        .innerJoin(
+          arquivo,
+          and(
+            eq(arquivo.escritorioId, escritorioId),
+            eq(arquivo.id, anexo.arquivoId),
+          ),
+        )
+        .where(
+          and(
+            eq(anexo.escritorioId, escritorioId),
+            eq(anexo.atendimentoId, id),
+          ),
+        )
+        .orderBy(anexo.id),
+      ctx.db
+        .select({
+          id: padraoAtendimentoDocumento.id,
+          nome: padraoAtendimentoDocumento.nome,
+        })
+        .from(padraoAtendimentoDocumento)
+        .where(
+          and(
+            eq(padraoAtendimentoDocumento.escritorioId, escritorioId),
+            isNull(padraoAtendimentoDocumento.excluidoEm),
+          ),
+        )
+        .orderBy(padraoAtendimentoDocumento.nome),
+      ctx.db
+        .select({
+          id: atendimentoContrato.id,
+          contratoId: atendimentoContrato.contratoId,
+        })
+        .from(atendimentoContrato)
+        .where(
+          and(
+            eq(atendimentoContrato.escritorioId, escritorioId),
+            eq(atendimentoContrato.atendimentoId, id),
+          ),
+        )
+        .orderBy(atendimentoContrato.id),
+    ]);
   return {
     registro,
-    tipo: tipo[0].codigo,
+    ...cabecalho[0],
     situacao: situacaoAtendimento(registro),
     historicos,
     procedimentos,
     anexos,
+    padroes,
+    contratos,
   };
 }
 
@@ -204,6 +280,11 @@ export async function finalizarAtendimento(ctx: Contexto, id: bigint) {
       "finalizar",
     ),
   );
+}
+
+export async function iniciarAtendimentoAgendado(ctx: Contexto, id: bigint) {
+  exigirPermissaoAtendimento(ctx, "editar");
+  return alterarEstadoAgendamento(ctx, id, "iniciar");
 }
 
 export async function reabrirAtendimento(ctx: Contexto, id: bigint) {
@@ -360,6 +441,21 @@ export async function salvarAnotacao(ctx: Contexto, dados: Anotacao) {
       await gravarProcedimentos(tx, registro, linhas, ctx);
     }
     await sincronizarContaAvulsa(tx, ctx, registro);
+    if (dados.historico !== undefined) {
+      const entrada = await inserirHistorico(
+        tx,
+        ctx,
+        registro.id,
+        ctx.agora,
+        textoDoHistorico(dados.historico),
+      );
+      await registrarAuditoria(tx, ctx, {
+        entidade: "atendimento_historico",
+        entidadeId: entrada.id,
+        acao: "criar",
+        depois: { atendimentoId: registro.id, data: entrada.data },
+      });
+    }
     await registrarAuditoria(tx, ctx, {
       entidade: "atendimento",
       entidadeId: registro.id,
@@ -371,19 +467,45 @@ export async function salvarAnotacao(ctx: Contexto, dados: Anotacao) {
   });
 }
 
-export async function salvarHistorico(
-  ctx: Contexto,
-  atendimentoId: bigint,
-  dados: Historico,
-) {
+function textoDoHistorico(valor: string) {
   // PENDENCIA PEND-039: a ficha apresenta o conteúdo armazenado como texto.
-  const texto = dados.historico.trim();
+  const texto = valor.trim();
   if (!texto || texto.length > 50_000 || texto.includes("\0"))
     throw new ErroNegocio(
       "historico_invalido",
       "Informe o texto do histórico com até 50.000 caracteres.",
       422,
     );
+  return texto;
+}
+
+async function inserirHistorico(
+  tx: TxAtendimento,
+  ctx: Contexto,
+  atendimentoId: bigint,
+  data: Date,
+  historico: string,
+) {
+  const [registro] = await tx
+    .insert(atendimentoHistorico)
+    .values({
+      data,
+      historico,
+      atendimentoId,
+      escritorioId: BigInt(ctx.escritorioId),
+      criadoEm: ctx.agora,
+      criadoPor: BigInt(ctx.usuario.id),
+    })
+    .returning();
+  return registro;
+}
+
+export async function salvarHistorico(
+  ctx: Contexto,
+  atendimentoId: bigint,
+  dados: Historico,
+) {
+  const texto = textoDoHistorico(dados.historico);
   if (dados.data && !Number.isFinite(dados.data.getTime()))
     throw new ErroNegocio(
       "data_invalida",
@@ -405,28 +527,20 @@ export async function salvarHistorico(
         : await tx.select().from(atendimentoHistorico).where(filtro);
     if (dados.id !== undefined && !anterior) faltaAtendimento();
     const data = dados.data ?? anterior?.data ?? ctx.agora;
-    const [registro] = anterior
-      ? await tx
-          .update(atendimentoHistorico)
-          .set({
-            data,
-            historico: texto,
-            atualizadoEm: ctx.agora,
-            atualizadoPor: usuarioId,
-          })
-          .where(filtro)
-          .returning()
-      : await tx
-          .insert(atendimentoHistorico)
-          .values({
-            data,
-            historico: texto,
-            escritorioId,
-            atendimentoId,
-            criadoEm: ctx.agora,
-            criadoPor: usuarioId,
-          })
-          .returning();
+    const registro = anterior
+      ? (
+          await tx
+            .update(atendimentoHistorico)
+            .set({
+              data,
+              historico: texto,
+              atualizadoEm: ctx.agora,
+              atualizadoPor: usuarioId,
+            })
+            .where(filtro)
+            .returning()
+        )[0]
+      : await inserirHistorico(tx, ctx, atendimentoId, data, texto);
     await tx
       .update(atendimento)
       .set({ atualizadoEm: ctx.agora, atualizadoPor: usuarioId })
