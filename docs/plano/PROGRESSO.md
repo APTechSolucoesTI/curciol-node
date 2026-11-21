@@ -124,3 +124,5 @@ A validação na main repetiu lint, typecheck, 179 testes, build e 15 E2E. O tes
 - A revisão dos casos de borda e riscos conferiu cálculos por centavos, preservação dos recebimentos parciais, cancelamentos, concorrência, trilha de auditoria, ações sensíveis, escopo de escritório, numeração e regras de vencimento. Os relatórios leem o extrato em blocos e geram os dois formatos em stream.
 - Lint, typecheck, 219 testes, build e 16 E2E passaram na branch da fase.
 - PEND-025 a PEND-032 registram vínculos e filtros dependentes de esquemas posteriores, o encaminhamento de repasses e requisições, a importação dos dados históricos e a regra de abertura do fluxo. A conferência diária de saldos e os cadastros financeiros básicos estão implementados.
+
+A validação na main repetiu lint, typecheck, 219 testes, build e 16 E2E. No navegador, os testes aguardam as consultas da listagem financeira e a navegação após escolher o escritório.

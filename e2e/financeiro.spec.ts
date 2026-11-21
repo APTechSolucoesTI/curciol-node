@@ -24,6 +24,7 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
     await resposta.finished();
   }
 
+  const caminhoLista = /^\/api\/financeiro\/contas-a-receber$/;
   const caminhoDetalhe = /^\/api\/financeiro\/contas-a-receber\/\d+$/;
   const { unidade } = await prepararConta(page);
   const escritorioId = unidade.id;
@@ -52,8 +53,12 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   } finally {
     await db.$client.end({ timeout: 2 });
   }
+  const listaInicial = aguardarConsulta(caminhoLista);
   await page.goto("/financeiro/contas-a-receber");
+  await listaInicial;
+  const opcoes = aguardarConsulta(/^\/api\/financeiro\/contas-a-receber\/opcoes$/);
   await page.getByRole("button", { name: "Nova conta" }).click();
+  await opcoes;
   const painel = page.getByRole("dialog", { name: "Nova conta", exact: true });
   await painel
     .getByLabel("Descrição", { exact: true })
@@ -81,7 +86,9 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   await painel
     .getByLabel("Valor do profissional 1", { exact: true })
     .fill("300,00");
+  const listaAposCriacao = aguardarConsulta(caminhoLista);
   await painel.getByRole("button", { name: "Salvar conta" }).click();
+  await listaAposCriacao;
   await expect(
     page.getByRole("button", { name: "Serviço em três parcelas" }),
   ).toBeVisible();
@@ -105,7 +112,7 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   await baixa.getByLabel("Valor pago", { exact: true }).fill("30,00");
   await baixa.getByLabel("Compensado", { exact: true }).check();
   const atualizacao = aguardarConsulta(caminhoDetalhe);
-  const atualizacaoLista = aguardarConsulta(/^\/api\/financeiro\/contas-a-receber$/);
+  const atualizacaoLista = aguardarConsulta(caminhoLista);
   await baixa.getByRole("button", { name: "Confirmar baixa" }).click();
   await atualizacao;
   await expect(detalhe.getByText("R$ 70,00", { exact: true })).toBeVisible();

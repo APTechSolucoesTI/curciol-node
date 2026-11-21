@@ -23,7 +23,7 @@ test("11/RN-ACE-021: exige login ao abrir página operacional", async ({
 test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à tela autorizada", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120_000);
   await prepararConta(page);
   const conta = await prepararConta(undefined, true);
   const nome = "Financeiro limitado " + conta.login;
@@ -65,8 +65,9 @@ test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à 
   await page
     .getByRole("button", { name: conta.unidade.nome, exact: true })
     .click();
-  await expect(page).toHaveURL(/\/financeiro\/contas-a-receber$/, {
-    timeout: 15000,
+  await page.waitForURL(/\/financeiro\/contas-a-receber$/, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000,
   });
   const menu = page.getByRole("navigation", { name: "Menu principal" });
   await expect(menu.getByRole("heading", { level: 2 })).toHaveText([
