@@ -15,6 +15,7 @@ import {
   tipoPagamento,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { Money } from "@curciol/shared/money";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
@@ -429,7 +430,9 @@ export async function distribuirParcelas(
   const novas = ativas
     .filter((p) => !comDivisao.has(p.id))
     .flatMap((p) => {
-      const valores = ratearParcela(p.valorTotal, percentuais);
+      const valores = atual.agendamentoId !== null && atual.totalParcelas === 1
+        ? divisoes.map(({ valor }) => Money.of(valor))
+        : ratearParcela(p.valorTotal, percentuais);
       return divisoes.map(({ pessoaId, percentual }, i) => ({
         escritorioId: atual.escritorioId,
         lancamentoId: p.id,

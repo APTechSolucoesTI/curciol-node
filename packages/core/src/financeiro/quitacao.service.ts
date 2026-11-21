@@ -548,6 +548,7 @@ async function aplicarBaixa(
   contaId: bigint,
   parcelaId: bigint,
   dados: DadosQuitacao | DadosQuitacaoParcial,
+  transacao?: TransacaoFinanceira,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   const parcial = "valor" in dados;
@@ -557,7 +558,7 @@ async function aplicarBaixa(
   const dataBaixa = normalizarVencimento(dados.dataBaixa);
   if (dataBaixa > hojeFinanceiro(ctx.agora))
     invalido("A data da baixa não pode ser superior à data de hoje.");
-  const resultado = await ctx.db.transaction(async (tx) => {
+  const baixar = async (tx: TransacaoFinanceira) => {
     const atual = await travarConta(tx, escritorioId, contaId);
     const parcela = await localizarParcela(tx, atual, parcelaId);
     validarParcelaParaBaixa(atual, parcela);
@@ -647,7 +648,10 @@ async function aplicarBaixa(
         conta: await auditarContaBaixa(tx, ctx, atual),
       },
     };
-  });
+  };
+  const resultado = await (transacao
+    ? baixar(transacao)
+    : ctx.db.transaction(baixar));
   if (resultado.estado === "confirmacao")
     throw new ConfirmacaoDeAjuste(resultado.token);
   return resultado.resultado;
@@ -658,8 +662,9 @@ export function quitarParcela(
   contaId: bigint,
   parcelaId: bigint,
   dados: DadosQuitacao,
+  transacao?: TransacaoFinanceira,
 ) {
-  return aplicarBaixa(ctx, contaId, parcelaId, dados);
+  return aplicarBaixa(ctx, contaId, parcelaId, dados, transacao);
 }
 
 export function quitarParcelaParcial(
@@ -749,57 +754,96 @@ export async function excluirConta(
     ) {
       conflito("Corrija esta conta pelo módulo que a gerou.");
     }
-    const parcelas = await obterParcelas(tx, atual);
-    const [movimento] = parcelas.length
-      ? await tx
-          .select({ id: extrato.id })
-          .from(extrato)
-          .where(
-            and(
-              eq(extrato.escritorioId, escritorioId),
-              inArray(
-                extrato.lancamentoId,
-                parcelas.map((p) => p.id),
-              ),
-              isNull(extrato.canceladoEm),
-              isNull(extrato.estornoDeId),
-            ),
-          )
-          .limit(1)
-      : [];
-    if (movimento || parcelas.some((p) => p.dtPagamento)) {
-      conflito(
-        "Esta conta tem parcela paga. Desquite as parcelas pagas antes de excluir a conta.",
-      );
-    }
-    const alteracoes = {
-      canceladoEm: ctx.agora,
-      canceladoPor: BigInt(ctx.usuario.id),
-      motivoCancelamento: motivo,
-    };
-    await tx
-      .update(lancamento)
-      .set(alteracoes)
-      .where(
-        and(
-          eq(lancamento.escritorioId, escritorioId),
-          eq(lancamento.contaId, atual.id),
-          isNull(lancamento.canceladoEm),
-        ),
-      );
-    const [cancelada] = await tx
-      .update(conta)
-      .set(alteracoes)
-      .where(filtroConta(escritorioId, contaId))
-      .returning();
-    const depois = await recalcularConta(tx, ctx, cancelada);
-    await registrarAuditoria(tx, ctx, {
-      entidade: "conta",
-      entidadeId: atual.id,
-      acao: "excluir",
-      antes: atual,
-      depois,
-    });
-    return depois;
+    return cancelarContaSemBaixa(tx, ctx, atual, motivo, false);
   });
+}
+
+export async function cancelarContaDoAgendamento(
+  tx: TransacaoFinanceira,
+  ctx: Contexto,
+  contaId: bigint,
+  agendamentoId: bigint,
+) {
+  const atual = await travarConta(tx, BigInt(ctx.escritorioId), contaId);
+  if (atual.agendamentoId !== agendamentoId)
+    conflito("A conta não pertence a este agendamento.");
+  if (atual.canceladoEm) return atual;
+  return cancelarContaSemBaixa(
+    tx,
+    ctx,
+    atual,
+    "Financeiro do agendamento desfeito.",
+    true,
+  );
+}
+
+async function cancelarContaSemBaixa(
+  tx: TransacaoFinanceira,
+  ctx: Contexto,
+  atual: Conta,
+  motivo: string,
+  doAgendamento: boolean,
+) {
+  const { escritorioId, id: contaId } = atual;
+  const parcelas = await obterParcelas(tx, atual);
+  const [movimento] = parcelas.length
+    ? await tx
+        .select({ id: extrato.id })
+        .from(extrato)
+        .where(
+          and(
+            eq(extrato.escritorioId, escritorioId),
+            inArray(
+              extrato.lancamentoId,
+              parcelas.map((p) => p.id),
+            ),
+            isNull(extrato.canceladoEm),
+            isNull(extrato.estornoDeId),
+          ),
+        )
+        .limit(1)
+    : [];
+  if (
+    movimento ||
+    parcelas.some(
+      (p) =>
+        p.dtPagamento ||
+        (doAgendamento &&
+          (p.extratoId !== null ||
+            (p.saldo !== null && !Money.of(p.saldo).equals(p.valor)))),
+    )
+  ) {
+    conflito(
+      "Esta conta tem parcela paga. Desquite as parcelas pagas antes de excluir a conta.",
+    );
+  }
+  const alteracoes = {
+    canceladoEm: ctx.agora,
+    canceladoPor: BigInt(ctx.usuario.id),
+    motivoCancelamento: motivo,
+  };
+  await tx
+    .update(lancamento)
+    .set(alteracoes)
+    .where(
+      and(
+        eq(lancamento.escritorioId, escritorioId),
+        eq(lancamento.contaId, atual.id),
+        isNull(lancamento.canceladoEm),
+      ),
+    );
+  const [cancelada] = await tx
+    .update(conta)
+    .set(alteracoes)
+    .where(filtroConta(escritorioId, contaId))
+    .returning();
+  const depois = await recalcularConta(tx, ctx, cancelada);
+  await registrarAuditoria(tx, ctx, {
+    entidade: "conta",
+    entidadeId: atual.id,
+    acao: "excluir",
+    antes: atual,
+    depois,
+  });
+  return depois;
 }

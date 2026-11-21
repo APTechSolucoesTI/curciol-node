@@ -38,6 +38,11 @@
 | 2026-11-20 | 04.4 | Quitação, compensação, desfazimento e visão de lotes no extrato, com controle por escritório. | `6cce4d4` |
 | 2026-11-20 | 04.5 | Fluxo por saldo devido, indicadores agregados e conferência noturna com alerta por escritório. | `01145bf` |
 | 2026-11-20 | 04.6 | API e telas de contas, extrato, caixas, lotes, cadastros e dashboards, com PDF/XLSX em stream. | `3e36abe` |
+| 2026-11-20 | 05.1 | Schema da agenda com 15 tabelas, estados e procedimentos locais, isolamento e mapeamento legado. | `7bdeb80` |
+| 2026-11-20 | 05.2 | Horários livres em São Paulo, expediente, exceções, bloqueios e conflitos de agendas principais e convidadas. | `2f16d41` |
+| 2026-11-21 | 05.3 | Criação transacional, repetição, edição, máquina de estados, procedimentos, auditoria e link de reunião. | `e7afd0f` |
+| 2026-11-21 | 05.4 | Geração e desfazimento da ficha financeira, parceria fixa, rateio e proteção da conta originada. | `329003b` |
+| 2026-11-21 | 05.5 | Agenda visual, listagem, cadastros, ficha financeira, PDF e confirmação pública. | `520c81d` |
 
 ## Autorrevisão PRE.1
 
@@ -126,3 +131,12 @@ A validação na main repetiu lint, typecheck, 179 testes, build e 15 E2E. O tes
 - PEND-025 a PEND-032 registram vínculos e filtros dependentes de esquemas posteriores, o encaminhamento de repasses e requisições, a importação dos dados históricos e a regra de abertura do fluxo. A conferência diária de saldos e os cadastros financeiros básicos estão implementados.
 
 A validação na main repetiu lint, typecheck, 219 testes, build e 16 E2E. No navegador, os testes aguardam as consultas da listagem financeira e a navegação após escolher o escritório.
+
+## Resumo da fase 05 — Agenda e agendamentos
+
+- As cinco tarefas entregaram esquema, expediente e conflitos no fuso São Paulo, agendamento transacional com repetição e histórico, ficha financeira com parceria, calendário, listagem, cadastros e resposta pública.
+- A cobertura teve 43 regras com teste e uma retirada expressa no relatório 02. O relatório 13 teve 2/2. A criação do atendimento e as três regras de mensageria seguem nas fases 06 e 10 em PEND-034.
+- A revisão dos casos de borda conferiu intervalos semiabertos, encaixe na emenda, passagem da meia-noite, bloqueios e exceções, colaboradores convidados, mudança de estado e bloqueio da ficha com recebimento.
+- A revisão de segurança conferiu escritórios, programas, trava das agendas, transação financeira, saída textual escapada, token de uso único por ação com vencimento, limite por origem e omissão da observação interna.
+- Lint, typecheck, 258 testes, build e 17 E2E passaram na branch. A Agenda e a listagem foram inspecionadas em desktop claro, tablet escuro e celular, com navegação por teclado.
+- PEND-033 a PEND-036 registram o mapeamento histórico, os efeitos em Atendimento e Mensageria, os repasses na fase 09 e a retenção da proteção pública na fase 15.

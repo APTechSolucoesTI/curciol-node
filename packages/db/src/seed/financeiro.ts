@@ -50,7 +50,10 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
     .onConflictDoNothing();
   await tx
     .insert(tipoDocFinanceiroPadrao)
-    .values({ escritorioId, codigo: "manual", nome: "Manual" })
+    .values([
+      { escritorioId, codigo: "manual", nome: "Manual" },
+      { escritorioId, codigo: "atendimento", nome: "Atendimento" },
+    ])
     .onConflictDoNothing();
   const tipos = await tx
     .select()
@@ -61,25 +64,45 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
     .from(tipoDocFinanceiroPadrao)
     .where(eq(tipoDocFinanceiroPadrao.escritorioId, escritorioId));
   const manual = padroes.find((p) => p.codigo === "manual")!;
+  const atendimento = padroes.find((p) => p.codigo === "atendimento")!;
   const ambos = tipos.find((p) => p.codigo === "ambos")!;
+  const receber = tipos.find((p) => p.codigo === "receber")!;
   await tx
     .insert(tipoDocumentoFinanceiro)
-    .values({
-      escritorioId,
-      padraoId: manual.id,
-      tipoContaId: ambos.id,
-      codigo: "MAN",
-      nome: "Manual",
-      geraCodigo: true,
-    })
+    .values([
+      {
+        escritorioId,
+        padraoId: manual.id,
+        tipoContaId: ambos.id,
+        codigo: "MAN",
+        nome: "Manual",
+        geraCodigo: true,
+      },
+      {
+        escritorioId,
+        padraoId: atendimento.id,
+        tipoContaId: receber.id,
+        codigo: "ATD",
+        nome: "Atendimento",
+        geraCodigo: true,
+      },
+    ])
     .onConflictDoNothing();
   await tx
     .insert(categoriaConta)
-    .values({
-      escritorioId,
-      tipoContaId: ambos.id,
-      codigo: "geral",
-      nome: "Geral",
-    })
+    .values([
+      {
+        escritorioId,
+        tipoContaId: ambos.id,
+        codigo: "geral",
+        nome: "Geral",
+      },
+      {
+        escritorioId,
+        tipoContaId: receber.id,
+        codigo: "recebimentos-agendamentos",
+        nome: "Recebimentos de agendamentos",
+      },
+    ])
     .onConflictDoNothing();
 }

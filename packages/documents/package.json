@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agenda": "./src/agenda.ts",
     "./extrato": "./src/extrato.ts"
   },
   "scripts": {

@@ -14,6 +14,8 @@ import {
   PaginaConfiguracaoFinanceira,
   VisaoFinanceira,
 } from "../../../features/financeiro/visoes";
+import { PaginaAgenda } from "../../../features/agenda/pagina";
+import { ConfiguracaoAgenda } from "../../../features/agenda/configuracao";
 
 export default async function Placeholder({
   params,
@@ -26,6 +28,26 @@ export default async function Placeholder({
   const item = menuPorHref.get("/" + rota.join("/"));
   if (!item) notFound();
   const ctx = await exigirSessaoPagina();
+  const pode = (acao: string) => temPermissao(ctx, item.programa + ":" + acao);
+  if (rota[0] === "agendamentos" && pode("ver")) {
+    return <PaginaAgenda listagem={rota[1] === "listagem"} acoes={{
+      criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir"),
+      verFinanceiro: temPermissao(ctx, "agendamentos-financeiro:ver"),
+      gerarFinanceiro: temPermissao(ctx, "agendamentos-financeiro:criar"),
+      desfazerFinanceiro: temPermissao(ctx, "agendamentos-financeiro:excluir"),
+      verContas: temPermissao(ctx, "financeiro.contas_receber:ver"),
+      exportar: temPermissao(ctx, "agendamentos:exportar"),
+      verClientes: temPermissao(ctx, "pessoas.clientes:ver"),
+      criarCliente: temPermissao(ctx, "pessoas.clientes:criar"),
+      editarCliente: temPermissao(ctx, "pessoas.clientes:editar"),
+    }} />;
+  }
+  if (rota[0] === "configuracoes" && rota[1] === "geral" && pode("ver")) {
+    const recurso = rota[2] === "agendas" ? "agendas" : rota[2] === "estados-de-agendamento" ? "estados"
+      : rota[2] === "tipos-de-compromisso" ? "tipos" : undefined;
+    if (recurso) return <ConfiguracaoAgenda recurso={recurso} titulo={item.rotulo}
+      acoes={{ criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") }} />;
+  }
   const secao =
     rota[0] === "dashboard"
       ? "dashboard-" + rota[1]
@@ -40,11 +62,12 @@ export default async function Placeholder({
     if (secao === "fluxo-de-caixa" || secao.startsWith("dashboard-")) {
       return <VisaoFinanceira recurso={secao} titulo={item.rotulo} />;
     }
-    const caixaId = (await searchParams)?.caixaId;
+    const { caixaId, contaId } = (await searchParams) ?? {};
     return (
       <ListaFinanceira
         recurso={secao}
         titulo={item.rotulo}
+        contaInicial={secao === "contas-a-receber" && typeof contaId === "string" && /^\d{1,19}$/.test(contaId) ? contaId : undefined}
         caixaInicial={
           secao === "extrato" && typeof caixaId === "string"
             ? caixaId

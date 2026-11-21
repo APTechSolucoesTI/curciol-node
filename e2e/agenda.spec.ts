@@ -1,0 +1,170 @@
+import { expect, test } from "@playwright/test";
+import { and, eq } from "drizzle-orm";
+import { criarDb } from "../packages/db/src/client.ts";
+import {
+  agenda,
+  agendamento,
+  usuario,
+} from "../packages/db/src/schema/index.ts";
+import { semearAgenda } from "../packages/db/src/seed/agenda.ts";
+import { semearFinanceiro } from "../packages/db/src/seed/financeiro.ts";
+import {
+  criarCliente,
+  criarProfissional,
+} from "../packages/db/test/fixtures.ts";
+import { emitirLinkAgendamento } from "../packages/core/src/agenda/link-agendamento.service.ts";
+import { dataISOEmSP } from "../packages/shared/src/datas.ts";
+import { urlBancoE2e } from "./ambiente.ts";
+import { prepararConta } from "./fixtures-acesso.ts";
+
+test.use({ locale: "pt-BR" });
+
+test("02/RN-AG-010 02/RN-AG-071: busca horário, agenda e confirma pela página pública", async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(45_000);
+  const { unidade, conta } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    const escritorioId = unidade.id;
+    const profissional = await criarProfissional(db, escritorioId, {
+      nome: "Profissional da Agenda",
+    });
+    const cliente = await criarCliente(db, escritorioId, {
+      nome: "Cliente de Agenda E2E",
+    });
+    await db.transaction(async (tx) => {
+      await semearAgenda(tx, escritorioId);
+      await semearFinanceiro(tx, escritorioId);
+      await tx
+        .update(usuario)
+        .set({ pessoaId: profissional.id })
+        .where(eq(usuario.id, conta.id));
+      await tx.insert(agenda).values({
+        escritorioId,
+        nome: "Agenda de Teste",
+        profissionalId: profissional.id,
+      });
+    });
+    await page.goto("/agendamentos/agenda");
+    await page.getByRole("button", { name: "Novo agendamento" }).click();
+    const painel = page.getByRole("dialog", { name: "Novo agendamento" });
+    await painel
+      .getByRole("combobox", { name: "Agenda", exact: true })
+      .selectOption({ label: "Agenda de Teste" });
+    await painel.getByLabel("Buscar cliente").fill("Cliente de Agenda");
+    await painel
+      .getByRole("combobox", { name: "Cliente", exact: true })
+      .selectOption({ label: "Cliente de Agenda E2E" });
+    await painel.getByRole("button", { name: "Horários disponíveis" }).click();
+    const horarios = page.getByRole("dialog", { name: "Horários disponíveis" });
+    await horarios
+      .getByRole("button", { name: /^\w.+ - \d{2}\/\d{2}\/\d{4}$/ })
+      .nth(1)
+      .click();
+    await horarios
+      .getByRole("checkbox", { name: "09:00", exact: true })
+      .check();
+    await horarios.getByRole("button", { name: "Avançar" }).click();
+    const salvo = page.waitForResponse(
+      (r) =>
+        r.request().method() === "POST" &&
+        new URL(r.url()).pathname === "/api/agenda/agendamentos",
+    );
+    await painel.getByRole("button", { name: "Salvar agendamento" }).click();
+    expect((await salvo).ok()).toBe(true);
+    const [registro] = await db
+      .select()
+      .from(agendamento)
+      .where(
+        and(
+          eq(agendamento.escritorioId, escritorioId),
+          eq(agendamento.clienteId, cliente.id),
+        ),
+      );
+    const token = await emitirLinkAgendamento(
+      db,
+      escritorioId,
+      registro.id,
+      "confirmar",
+      new Date(),
+    );
+    const visitante = await browser.newPage();
+    try {
+      const linkPublico = await visitante.goto(
+        "/agendamento/confirmar/" + token,
+      );
+      expect(linkPublico?.status()).toBe(200);
+      await expect(
+        visitante.getByRole("heading", { name: "Confirmar agendamento" }),
+      ).toBeVisible();
+      const respostaPublica = visitante.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" &&
+          new URL(r.url()).pathname === "/api/agendamento/resposta",
+        { timeout: 45_000 },
+      );
+      await visitante
+        .getByRole("button", { name: "Confirmar agendamento" })
+        .press("Enter");
+      expect((await respostaPublica).status()).toBe(200);
+      await expect(
+        visitante.getByText("Agendamento confirmado.", { exact: true }),
+      ).toBeVisible();
+    } finally {
+      await visitante.close();
+    }
+    const carregouLista = page.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        new URL(r.url()).pathname === "/api/agenda/agendamentos",
+    );
+    await page.goto("/agendamentos/listagem");
+    expect((await carregouLista).ok()).toBe(true);
+    await expect(
+      page.getByRole("cell", { name: "Cliente de Agenda E2E", exact: true }),
+    ).toBeVisible();
+    const pdf = await page.request.get("/api/agenda/agendamentos/relatorio");
+    expect(pdf.ok()).toBe(true);
+    expect((await pdf.body()).subarray(0, 4).toString("ascii")).toBe("%PDF");
+    const busca = await page
+      .getByRole("searchbox", { name: "Cliente" })
+      .boundingBox();
+    const dataInicial = await page
+      .getByLabel("Data inicial", { exact: true })
+      .boundingBox();
+    expect(busca).not.toBeNull();
+    expect(dataInicial).not.toBeNull();
+    expect(busca!.x + busca!.width).toBeLessThan(dataInicial!.x);
+    if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
+      await page.screenshot({ path: info.outputPath("agenda-desktop.png") });
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+      await page.goto("/agendamentos/agenda");
+      const dia = dataISOEmSP(registro.dtInicial);
+      await page.getByLabel("Data inicial", { exact: true }).fill(dia);
+      await page.getByLabel("Data final", { exact: true }).fill(dia);
+      const cartao = page.getByRole("button", {
+        name: /Cliente de Agenda E2E/,
+      });
+      await cartao.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath("agenda-tablet.png") });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme: "light" });
+      await cartao.press("Enter");
+      const detalhe = page.getByRole("dialog", {
+        name: "Detalhes do agendamento",
+      });
+      await expect(
+        detalhe.getByRole("heading", { name: "Cliente de Agenda E2E" }),
+      ).toBeVisible();
+      await page.screenshot({ path: info.outputPath("agenda-celular.png") });
+      await page.keyboard.press("Escape");
+      await expect(cartao).toBeFocused();
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});

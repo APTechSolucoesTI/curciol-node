@@ -92,6 +92,34 @@
       "when": 1795197488661,
       "tag": "0012_baixa_financeira",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795228579708,
+      "tag": "0013_agenda",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795230043071,
+      "tag": "0014_link_reuniao_agendamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795261753045,
+      "tag": "0015_parceria_agendamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795264328348,
+      "tag": "0016_limite_link_agendamento",
+      "breakpoints": true
     }
   ]
 }

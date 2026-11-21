@@ -266,10 +266,12 @@ export function ListaFinanceira({
   recurso,
   titulo,
   caixaInicial,
+  contaInicial,
 }: {
   recurso: RecursoFinanceiro;
   titulo: string;
   caixaInicial?: string;
+  contaInicial?: string;
 }) {
   const url = "/api/financeiro/" + recurso;
   const tipo =
@@ -286,7 +288,7 @@ export function ListaFinanceira({
     caixaInicial ? { caixaId: caixaInicial } : {},
   );
   const [filtroAberto, setFiltroAberto] = useState(false);
-  const [acao, setAcao] = useState<AcaoLista>();
+  const [acao, setAcao] = useState<AcaoLista | undefined>(contaInicial ? { nome: "detalhe", id: contaInicial } : undefined);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [versao, setVersao] = useState(0);
   const [mensagem, setMensagem] = useState("");

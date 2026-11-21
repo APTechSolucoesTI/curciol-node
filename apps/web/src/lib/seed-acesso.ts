@@ -2,6 +2,7 @@ import { isNull } from "drizzle-orm";
 import type { Banco } from "@curciol/db";
 import { escritorio } from "@curciol/db/schema";
 import { semearAcesso } from "@curciol/db/seed/acesso";
+import { semearAgenda } from "@curciol/db/seed/agenda";
 import { semearFinanceiro } from "@curciol/db/seed/financeiro";
 import { menuPorHref } from "../components/layout/menu.ts";
 
@@ -31,7 +32,9 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
       const prefixo = href.split("/")[1];
       const basicas = ["ver", "criar", "editar", "excluir"];
       const acoes =
-        programa === "financeiro.extrato"
+        programa === "agendamentos"
+          ? [...basicas, "exportar"]
+          : programa === "financeiro.extrato"
           ? [...basicas, "compensar", "exportar"]
           : programa === "financeiro.contas_receber" ||
               programa === "financeiro.contas_pagar"
@@ -53,11 +56,21 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
     codigoAnterior: undefined,
     acoes: ["desquitar", "descompensar", "excluir"],
   });
+  programas.push({
+    codigo: "agendamentos-financeiro",
+    nome: "Financeiro do agendamento",
+    modulo: "agendamentos",
+    codigoAnterior: undefined,
+    acoes: ["ver", "criar", "excluir"],
+  });
   await semearAcesso(db, programas);
   const oficinas = await db
     .select({ id: escritorio.id })
     .from(escritorio)
     .where(isNull(escritorio.excluidoEm));
   for (const { id } of oficinas)
-    await db.transaction((tx) => semearFinanceiro(tx, id));
+    await db.transaction(async (tx) => {
+      await semearFinanceiro(tx, id);
+      await semearAgenda(tx, id);
+    });
 }

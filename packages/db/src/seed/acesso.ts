@@ -31,7 +31,10 @@ export async function semearAcesso(
   if (!programas.length)
     throw new Error("Informe os programas do menu para o seed de acesso.");
   const codigosComAcoes = programas.filter(({ acoes }) => acoes).map(({ codigo }) => codigo);
-  const acoesFinanceiras = programas.find(({ codigo }) => codigo === "financeiro")?.acoes;
+  const gruposPorPrograma: Record<string, string[]> = {
+    financeiro: ["financeiro"],
+    "agendamentos-financeiro": ["financeiro", "financeiro-agendamento"],
+  };
   await db.transaction(async (tx) => {
     await tx
       .insert(grupo)
@@ -75,22 +78,16 @@ export async function semearAcesso(
             ) else ${programa.acoes} end`,
         },
       });
-    const [sensivel] = await tx
-      .select()
-      .from(programa)
-      .where(eq(programa.codigo, "financeiro"));
-    if (sensivel && acoesFinanceiras) {
-      const [financeiro] = await tx
-        .select()
-        .from(grupo)
-        .where(eq(grupo.codigo, "financeiro"));
+    for (const { codigo, acoes } of programas) {
+      const nomes = gruposPorPrograma[codigo];
+      if (!nomes || !acoes?.length) continue;
+      const [cadastro] = await tx.select({ id: programa.id }).from(programa)
+        .where(eq(programa.codigo, codigo));
+      const habilitados = await tx.select({ id: grupo.id }).from(grupo)
+        .where(inArray(grupo.codigo, nomes));
       await tx
         .insert(grupoPrograma)
-        .values({
-          grupoId: financeiro.id,
-          programaId: sensivel.id,
-          acoes: acoesFinanceiras,
-        })
+        .values(habilitados.map(({ id }) => ({ grupoId: id, programaId: cadastro.id, acoes })))
         .onConflictDoNothing();
     }
   });

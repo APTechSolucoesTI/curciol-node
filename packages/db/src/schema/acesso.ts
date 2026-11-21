@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   inet,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -167,6 +168,12 @@ export const loginTentativa = pgTable(
     index("login_tentativa_ip_idx").on(t.ip, t.criadoEm),
   ],
 );
+
+export const limiteLinkAgendamento = pgTable("limite_link_agendamento", {
+  chave: varchar("chave", { length: 64 }).primaryKey(),
+  janela: timestamp("janela", { withTimezone: true }).notNull(),
+  tentativas: integer("tentativas").notNull(),
+}, (t) => [index("limite_link_agendamento_janela_idx").on(t.janela)]);
 
 export const tokenUsoUnico = pgTable(
   "token_uso_unico",

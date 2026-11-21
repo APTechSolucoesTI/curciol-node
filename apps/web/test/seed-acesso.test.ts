@@ -1,4 +1,4 @@
-import { grupo, programa } from "@curciol/db/schema";
+import { grupo, grupoPrograma, programa } from "@curciol/db/schema";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { dbTeste } from "../../../packages/db/test/setup";
@@ -9,11 +9,13 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
   await semearAcessoDoMenu(dbTeste);
   const originais = await dbTeste.select().from(programa);
   expect(originais.map(({ codigo }) => codigo).sort()).toEqual(
-    ["financeiro", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
+    ["financeiro", "agendamentos-financeiro", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
   );
   const basicas = ["ver", "criar", "editar", "excluir"];
   const acoesFinanceiras: Record<string, string[]> = {
     financeiro: ["desquitar", "descompensar", "excluir"],
+    "agendamentos-financeiro": ["ver", "criar", "excluir"],
+    agendamentos: [...basicas, "exportar"],
     "financeiro.extrato": [...basicas, "compensar", "exportar"],
     "financeiro.contas_receber": [...basicas, "quitar", "compensar"],
     "financeiro.contas_pagar": [...basicas, "quitar", "compensar"],
@@ -21,6 +23,15 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
   for (const { codigo, acoes } of originais) {
     expect(acoes, codigo).toEqual(acoesFinanceiras[codigo] ?? basicas);
   }
+  const financeiroDaAgenda = await dbTeste
+    .select({ codigo: grupo.codigo, acoes: grupoPrograma.acoes }).from(grupoPrograma)
+    .innerJoin(grupo, eq(grupo.id, grupoPrograma.grupoId))
+    .innerJoin(programa, eq(programa.id, grupoPrograma.programaId))
+    .where(eq(programa.codigo, "agendamentos-financeiro")).orderBy(grupo.codigo);
+  expect(financeiroDaAgenda).toEqual([
+    { codigo: "financeiro", acoes: acoesFinanceiras["agendamentos-financeiro"] },
+    { codigo: "financeiro-agendamento", acoes: acoesFinanceiras["agendamentos-financeiro"] },
+  ]);
   await dbTeste
     .update(programa)
     .set({ acoes: ["ver", "acao_especial"] })

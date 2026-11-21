@@ -134,9 +134,9 @@ export class Money {
     );
   }
 
-  toString(): string {
-    const arredondado = this.#valor.toDecimalPlaces(2);
-    return arredondado.isZero() ? "0.00" : arredondado.toFixed(2);
+  toString(casas = 2): string {
+    const arredondado = this.#valor.toDecimalPlaces(casas);
+    return (arredondado.isZero() ? new Decimal(0) : arredondado).toFixed(casas);
   }
 
   toFormatoBR(): string {

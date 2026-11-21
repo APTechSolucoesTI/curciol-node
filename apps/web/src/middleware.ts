@@ -33,7 +33,8 @@ export function middleware(request: NextRequest) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set(
     "Referrer-Policy",
-    request.nextUrl.pathname.startsWith("/redefinir-senha/")
+    request.nextUrl.pathname.startsWith("/redefinir-senha/") ||
+    request.nextUrl.pathname.startsWith("/agendamento/")
       ? "no-referrer"
       : "strict-origin-when-cross-origin",
   );

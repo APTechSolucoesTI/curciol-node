@@ -195,6 +195,7 @@ export function desdobrarAteFimDoAno(parcela: ParcelaEditavel) {
 export function validarDivisao(
   profissionais: ProfissionalConta[],
   total: Money,
+  permitirZero = false,
 ) {
   if (profissionais.length === 0)
     invalido("Informe pelo menos um profissional.");
@@ -208,15 +209,17 @@ export function validarDivisao(
     if (!/^\d{1,3}(?:\.\d{1,8})?$/.test(texto))
       invalido("Informe um percentual válido.");
     const proporcao = Money.of(texto);
-    if (proporcao.compare(zero) <= 0)
+    if (!permitirZero && proporcao.compare(zero) <= 0)
       invalido("Informe o percentual do profissional.");
     if (proporcao.compare("100") > 0)
       invalido("O percentual de um profissional não pode passar de 100%.");
     if (!valor?.trim()) invalido("Informe o valor do profissional.");
+    const montante = permitirZero ? moedaFinanceira(valor) : valorPositivo(valor);
+    if (montante.compare(zero) < 0) invalido("O valor do profissional não pode ser negativo.");
     return {
       pessoaId,
       percentual: texto,
-      valor: valorMonetario(valorPositivo(valor)),
+      valor: valorMonetario(montante),
     };
   });
   const somaPct = somarValores(divisoes.map((p) => p.percentual));

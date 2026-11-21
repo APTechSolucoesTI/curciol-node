@@ -133,13 +133,14 @@ async function calcularDivisoes(
   escritorioId: bigint,
   profissionais: ProfissionalConta[],
   valores: string[],
+  permitirZero = false,
 ) {
   if (tipo === "pagar") {
     if (profissionais.length)
       invalido("Só contas a receber têm divisão de profissionais.");
     return [];
   }
-  const divisoes = validarDivisao(profissionais, somarValores(valores));
+  const divisoes = validarDivisao(profissionais, somarValores(valores), permitirZero);
   await validarProfissionais(tx, escritorioId, divisoes);
   return divisoes;
 }
@@ -160,11 +161,12 @@ function erroDuplicidadeDocumento(erro: unknown): boolean {
 export async function criarConta(
   ctx: Contexto,
   dados: NovaConta,
+  origem?: { tx: TransacaoFinanceira; agendamentoId: bigint; profissionalId: bigint },
 ): Promise<Conta[]> {
   const escritorioId = BigInt(ctx.escritorioId);
   const descricao = descricaoObrigatoria(dados.descricao);
   try {
-    return await ctx.db.transaction(async (tx) => {
+    const criar = async (tx: TransacaoFinanceira) => {
       const documento = await obterDocumento(
         tx,
         escritorioId,
@@ -201,6 +203,7 @@ export async function criarConta(
         escritorioId,
         dados.profissionais ?? [],
         linhas.map((p) => p.valor),
+        Boolean(origem),
       );
       const grupos =
         dados.plano.forma === "simples" && dados.plano.repetirAteFimDoAno
@@ -226,6 +229,8 @@ export async function criarConta(
             tipoDocumentoFinanceiroId: documento.id,
             numeroDocumento: numeros[i],
             descricao,
+            agendamentoId: origem?.agendamentoId,
+            profissionalId: origem?.profissionalId,
             dataEmissao: hojeFinanceiro(ctx.agora),
             tipoLancamento: dados.plano.forma,
             totalConta: valorMonetario(somarValores(grupo.map((p) => p.valor))),
@@ -249,7 +254,8 @@ export async function criarConta(
         contas.push(nova);
       }
       return contas;
-    });
+    };
+    return await (origem ? criar(origem.tx) : ctx.db.transaction(criar));
   } catch (erro) {
     if (erroDuplicidadeDocumento(erro))
       conflito("O número do documento já existe para este tipo.");

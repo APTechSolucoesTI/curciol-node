@@ -13,7 +13,7 @@ export default defineConfig({
     command: "pnpm dev --port 3102",
     url,
     timeout: 120_000,
-    env: { DATABASE_URL: urlBancoE2e(), APP_URL: url },
+    env: { DATABASE_URL: urlBancoE2e(), APP_URL: url, CURCIOL_E2E: "1" },
     reuseExistingServer: false,
   },
 });
