@@ -89,7 +89,7 @@ Os gatilhos de mensagem (confirmação e lembrete) só **chamam** `enfileirarCon
 - [x] Commit `feat(web): publicar agenda e confirmação pública`.
 
 ## Revisão da fase
-- [ ] Tabela RN-AG → teste completa.
-- [ ] Merge.
+- [x] Tabela RN-AG → teste completa.
+- [x] Merge.
 
 Os efeitos sobre Atendimento e Mensageria são concluídos nas fases 06 e 10, conforme PEND-034. A cobertura usa `--regras-da-fase` para as regras aplicáveis agora.
