@@ -3,10 +3,12 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import type { ContratosProcessuais } from "../processos/dados-processo.ts";
+import { criarPreProcessoNaTransacao } from "../processos/pre-processo.service.ts";
 import { editarFicha } from "./atendimento.service.ts";
 import type { TxAtendimento } from "./ciclo.service.ts";
 
-// PENDENCIA PEND-038: usar o serviço da fase 07 e o catálogo de contratos da fase 08.
+// PENDENCIA PEND-038: a fase 08 fornece o catálogo de contratos.
 export type ContratosAtendimento = {
   existe(
     tx: TxAtendimento,
@@ -18,6 +20,17 @@ export type ContratosAtendimento = {
     contratoId: bigint,
   ): Promise<{ id: bigint }>;
 };
+
+export function contratosParaAtendimento(
+  existe: ContratosAtendimento["existe"],
+  contratos: ContratosProcessuais,
+): ContratosAtendimento {
+  return {
+    existe,
+    criarPreProcesso: (tx, ctx, contratoId) =>
+      criarPreProcessoNaTransacao(tx, ctx, contratoId, contratos),
+  };
+}
 
 function filtroVinculo(
   escritorioId: bigint,

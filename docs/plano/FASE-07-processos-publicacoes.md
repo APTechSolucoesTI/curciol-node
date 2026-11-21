@@ -38,7 +38,8 @@
 
 **Testes:** cada RN, mais "dois principais → 409".
 
-- [ ] Commit.
+- [x] RN-PRC-001 a RN-PRC-011, RN-VIN-001 a RN-VIN-010, RN-PRE-001 a RN-PRE-008 e RN-CAD-001 a RN-CAD-003 em `packages/core/test/processos.test.ts`, com segundo principal → 409.
+- [x] Commit.
 
 ## Tarefa 07.3 — Publicações (integração e classificação)
 - `packages/integrations/publicacoes/`: o cliente HTTP da API de publicações (endpoint, autenticação e formato do relatório §6), mais o fake com fixtures fictícias.
