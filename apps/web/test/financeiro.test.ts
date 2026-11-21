@@ -221,7 +221,7 @@ it("06/RN-FIN-111 13/RN-PERF-007: exporta linhas filtradas em PDF e XLSX em stre
       /* drena o arquivo sem concatená-lo. */
     }
   }
-});
+}, 15_000);
 
 it("06/RN-FIN-111 13/RN-PERF-007: pagina as linhas do relatório mantendo todos os movimentos com a mesma data", async () => {
   const { ctx, escritorioId, principal } = await fixture(

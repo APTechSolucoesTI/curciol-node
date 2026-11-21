@@ -103,6 +103,12 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
         codigo: "recebimentos-agendamentos",
         nome: "Recebimentos de agendamentos",
       },
+      {
+        escritorioId,
+        tipoContaId: receber.id,
+        codigo: "receita-servicos",
+        nome: "Receita de serviços",
+      },
     ])
     .onConflictDoNothing();
 }

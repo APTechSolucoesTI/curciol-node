@@ -22,6 +22,7 @@ import {
 } from "../acesso/token.service.ts";
 import type { ContextoPublico } from "../contexto.ts";
 import { redigirDados } from "../log.ts";
+import { criarDoAgendamento } from "../atendimento/ciclo.service.ts";
 import { fichaAtiva } from "./agendamento-financeiro.service.ts";
 
 type Acao = "confirmar" | "cancelar";
@@ -321,7 +322,7 @@ export async function responderLinkAgendamento(
       .update(tokenUsoUnico)
       .set({ usadoEm: ctx.agora })
       .where(filtroToken(token, ctx.agora));
-    // PENDENCIA PEND-034: a fase 06 liga a criação de atendimento à confirmação pública.
+    if (acao === "confirmar") await criarDoAgendamento(tx, { ...ctx, usuario: null }, atual);
     return { estado };
   });
 }

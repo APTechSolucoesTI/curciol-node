@@ -16,6 +16,7 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     financeiro: ["desquitar", "descompensar", "excluir"],
     "agendamentos-financeiro": ["ver", "criar", "excluir"],
     agendamentos: [...basicas, "exportar"],
+    atendimento: [...basicas, "reabrir", "exportar"],
     "financeiro.extrato": [...basicas, "compensar", "exportar"],
     "financeiro.contas_receber": [...basicas, "quitar", "compensar"],
     "financeiro.contas_pagar": [...basicas, "quitar", "compensar"],

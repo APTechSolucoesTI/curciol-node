@@ -3,6 +3,7 @@ import {
   agendaProfissional,
   agendamento,
   agendamentoProcedimento,
+  atendimento as atendimentoVinculado,
   convidado,
   especialidade,
   estadoAgenda,
@@ -27,6 +28,9 @@ import { Money } from "@curciol/shared/money";
 import { and, eq, exists, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import {
+  criarDoAgendamento, desfazerConfirmacaoAtendimento, exigirReabertura, mudarCicloDoAgendamento,
+} from "../atendimento/ciclo.service.ts";
 import {
   agendasDoPeriodo,
   exigirLivre,
@@ -310,6 +314,15 @@ function temFinanceiro(tx: Tx, registro: Agendamento) {
   return fichaAtiva(tx, registro.escritorioId, registro.id);
 }
 
+async function exigirSemAtendimento(tx: Tx, registro: Agendamento) {
+  const [ficha] = await tx.select({ id: atendimentoVinculado.id }).from(atendimentoVinculado).where(and(
+    eq(atendimentoVinculado.escritorioId, registro.escritorioId),
+    eq(atendimentoVinculado.agendamentoId, registro.id),
+  ));
+  if (ficha)
+    throw new ErroNegocio("agendamento_com_atendimento", "Este agendamento possui uma ficha de atendimento vinculada.", 409);
+}
+
 export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao) {
   const { escritorioId, usuarioId } = identificadores(ctx);
   return ctx.db.transaction(async (tx) => {
@@ -343,6 +356,8 @@ export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao
       });
     }
     const clienteId = dados.clienteId ?? anterior.clienteId;
+    if (mudouAgenda || clienteId !== anterior.clienteId)
+      await exigirSemAtendimento(tx, anterior);
     if (clienteId !== anterior.clienteId) await exigirCliente(tx, escritorioId, clienteId);
     if (dados.especialidadeId !== anterior.especialidadeId)
       await exigirEspecialidade(tx, escritorioId, dados.especialidadeId);
@@ -394,6 +409,7 @@ const transicoes = {
   nao_compareceu: { de: "confirmado", para: "nao_compareceu" },
   iniciar: { de: "confirmado", para: "em_atendimento" },
   finalizar: { de: "em_atendimento", para: "atendido" },
+  reabrir: { de: "atendido", para: "em_atendimento" },
 } as const;
 
 export async function alterarEstadoAgendamento(
@@ -405,7 +421,8 @@ export async function alterarEstadoAgendamento(
   const { escritorioId, usuarioId } = identificadores(ctx);
   return ctx.db.transaction(async (tx) => {
     const anterior = await lerParaEditar(tx, escritorioId, id);
-    await bloquearAgendas(tx, ctx, [anterior.agendaId]);
+    if (acao === "reabrir") exigirReabertura(ctx);
+    else await bloquearAgendas(tx, ctx, [anterior.agendaId]);
     const [estado] = await tx.select().from(estadoAgenda).where(and(
       eq(estadoAgenda.escritorioId, escritorioId), eq(estadoAgenda.id, anterior.estadoAgendaId),
     ));
@@ -418,13 +435,20 @@ export async function alterarEstadoAgendamento(
     if (acao === "cancelar" && await temFinanceiro(tx, anterior))
       throw new ErroNegocio("agendamento_com_financeiro", "Desfaça o financeiro antes de cancelar este agendamento.", 409);
     if (acao === "iniciar") await exigirCadastroCompleto(tx, escritorioId, anterior.clienteId);
+    if (acao === "cancelar_confirmacao" || acao === "nao_compareceu")
+      await desfazerConfirmacaoAtendimento(tx, ctx, anterior);
+    if (acao === "iniciar" || acao === "finalizar" || acao === "reabrir")
+      await mudarCicloDoAgendamento(tx, ctx, anterior, acao);
     const destino = await lerEstado(tx, escritorioId, transicao.para);
     const [registro] = await tx.update(agendamento).set({
       estadoAgendaId: destino.id, atualizadoEm: ctx.agora, atualizadoPor: usuarioId,
     }).where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, id))).returning();
     await gravarHistorico(tx, ctx, registro, acao === "cancelar_confirmacao" ? "CONFIRMACAO_CANCELADA" : undefined, observacao);
     await registrarAuditoria(tx, ctx, { entidade: "agendamento", entidadeId: id, acao: "alterar", antes: anterior, depois: registro });
-    if (acao === "confirmar") await enfileirarConfirmacao(tx, registro);
+    if (acao === "confirmar") {
+      await criarDoAgendamento(tx, ctx, registro);
+      await enfileirarConfirmacao(tx, registro);
+    }
     return { ...registro, estado: destino.codigo };
   });
 }
@@ -434,6 +458,7 @@ export async function excluirAgendamento(ctx: Contexto, id: bigint) {
   return ctx.db.transaction(async (tx) => {
     const anterior = await lerParaEditar(tx, escritorioId, id);
     await bloquearAgendas(tx, ctx, [anterior.agendaId]);
+    await exigirSemAtendimento(tx, anterior);
     if (await temFinanceiro(tx, anterior))
       throw new ErroNegocio("agendamento_com_financeiro", "Desfaça o financeiro antes de excluir este agendamento.", 409);
     const [registro] = await tx.update(agendamento).set({
