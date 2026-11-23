@@ -33,6 +33,7 @@
     "./atendimento/contratos": "./src/atendimento/contrato.service.ts",
     "./contratos/conversao-documentos": "./src/contratos/conversao-documentos.service.ts",
     "./contratos": "./src/contratos/contrato.service.ts",
+    "./contratos/financeiro": "./src/contratos/contrato-financeiro.service.ts",
     "./contratos/vinculos-processuais": "./src/contratos/vinculos-processuais.ts",
     "./contratos/variaveis": "./src/contratos/variaveis.ts",
     "./processos": "./src/processos/processo.service.ts",

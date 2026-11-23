@@ -41,6 +41,11 @@ export function conflito(mensagem: string): never {
   throw new ErroNegocio("conflito_financeiro", mensagem, 409);
 }
 
+export function exigirContaContratoEditavel(contratoId: bigint | null, parcelas: Pick<Parcela, "contratoParcelaId">[]) {
+  if (contratoId !== null && parcelas.some(({ contratoParcelaId }) => contratoParcelaId !== null))
+    conflito("Use Desfazer financeiro na aba Pagamentos do contrato para alterar esta conta.");
+}
+
 export function moedaFinanceira(entrada: string): Money {
   const valor = normalizarMoedaTexto(entrada);
   return valor === null

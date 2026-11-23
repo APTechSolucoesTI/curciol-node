@@ -33,6 +33,7 @@ import {
 } from "./conta.persistencia.ts";
 import {
   conflito,
+  exigirContaContratoEditavel,
   hojeFinanceiro,
   invalido,
   moedaFinanceira,
@@ -749,8 +750,7 @@ export async function excluirConta(
     if (
       atual.requisicaoPagamentoId !== null ||
       atual.contaOrigemId !== null ||
-      atual.agendamentoId !== null ||
-      atual.contratoId !== null
+      atual.agendamentoId !== null
     ) {
       conflito("Corrija esta conta pelo módulo que a gerou.");
     }
@@ -786,6 +786,7 @@ async function cancelarContaSemBaixa(
 ) {
   const { escritorioId, id: contaId } = atual;
   const parcelas = await obterParcelas(tx, atual);
+  exigirContaContratoEditavel(atual.contratoId, parcelas);
   const [movimento] = parcelas.length
     ? await tx
         .select({ id: extrato.id })

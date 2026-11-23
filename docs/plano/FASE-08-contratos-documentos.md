@@ -76,7 +76,8 @@
 
 **Testes:** cada RN-FIN(05), mais as regras de status da mudança.
 
-- [ ] Commit.
+- As regras financeiras estão em `packages/core/test/contrato-financeiro.test.ts`, `contratos-pagamentos.test.ts` e `contratos.test.ts`. A integração com o cadastro de repasses da fase 09 está em PEND-053.
+- [x] Commit.
 
 ## Tarefa 08.6 — Geração de documentos
 `documento.service.ts`:
