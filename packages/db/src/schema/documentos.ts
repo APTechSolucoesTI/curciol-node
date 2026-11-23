@@ -14,6 +14,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import {
+  bytea,
   colunasAuditoria,
   escritorioId,
   exclusaoLogica,
@@ -25,11 +26,47 @@ import { atendimento } from "./atendimento.ts";
 import { contrato } from "./contratos.ts";
 import { arquivo, escritorio } from "./plataforma.ts";
 import { area } from "./processos.ts";
+import { usuario } from "./usuario.ts";
 
 const id = (nome: string) => bigint(nome, { mode: "bigint" });
 const instante = (nome: string) => timestamp(nome, { withTimezone: true });
 const escritorioLocal = () => escritorioId().references(() => escritorio.id);
 const obrigatorio = (nome: string) => boolean(nome).notNull().default(false);
+
+export const conversaoDocumento = pgTable(
+  "conversao_documento",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    solicitanteId: id("solicitante_id")
+      .notNull()
+      .references(() => usuario.id),
+    estado: text("estado", { enum: ["pendente", "pronto", "falhou"] })
+      .notNull()
+      .default("pendente"),
+    entrada: bytea("entrada"),
+    pdf: bytea("pdf"),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    index("conversao_documento_fila_idx").on(
+      t.escritorioId,
+      t.estado,
+      t.criadoEm,
+      t.id,
+    ),
+    index("conversao_documento_solicitante_idx").on(t.solicitanteId),
+    index("conversao_documento_expirar_idx").on(t.escritorioId, t.criadoEm),
+    check(
+      "conversao_documento_estado_ck",
+      sql`
+    (${t.estado} = 'pendente' and ${t.entrada} is not null and ${t.pdf} is null)
+    or (${t.estado} = 'pronto' and ${t.entrada} is null and ${t.pdf} is not null)
+    or (${t.estado} = 'falhou' and ${t.entrada} is null and ${t.pdf} is null)
+  `,
+    ),
+  ],
+);
 
 export const tipoModeloDocumento = pgTable(
   "tipo_modelo_documento",

@@ -10,6 +10,8 @@ import { fileTypeFromBuffer } from "file-type";
 import type { Contexto } from "../contexto";
 import { tipoOfficeLegado } from "./tipo-legado";
 
+export { MAX_ARQUIVO, MAX_ENVIO } from "./limites.ts";
+
 export const TIPOS_DOCUMENTO = [
   "pdf",
   "docx",
@@ -22,8 +24,6 @@ export const TIPOS_DOCUMENTO = [
   "txt",
   "odt",
 ] as const;
-export const MAX_ARQUIVO = 10 * 1024 * 1024;
-export const MAX_ENVIO = 20 * 1024 * 1024;
 
 type Entrada = {
   nome: string;

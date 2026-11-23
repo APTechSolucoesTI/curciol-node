@@ -40,8 +40,9 @@
 - Um bloco CLONE com 3 clientes gera 3 cópias.
 - `valorPorExtenso('1234.56')` dá o texto acima.
 - Uma variável com `<` e `&` sai escapada.
+- RN-DOC-021 e RN-DOC-022 em `apps/worker/test/modelos-docx.test.ts`; conversão, isolamento e expurgo em `apps/worker/test/conversao-documentos.test.ts`.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.3 — Variáveis dos modelos
 `packages/core/src/contratos/variaveis.ts`: o mapa **completo** de variáveis e placeholders do relatório (a lista "todas as variáveis"), com a origem de cada valor, por tipo de modelo (PF, PJ, PF com representante e misto).

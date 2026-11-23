@@ -53,6 +53,7 @@
 | 2026-11-23 | 07.5 | Cadastro de requisições, expedição DEPRE, pagamentos e MLE, exclusão protegida e máquina de quitação ligada ao recálculo financeiro. | feat(processos): implementar requisições de pagamento |
 | 2026-11-23 | 07.6 | API e telas de processos, vínculos, andamentos, publicações com keyset, prazos, requisições e cadastros processuais. | feat(processos): entregar API e telas processuais |
 | 2026-11-23 | 08.1 | Migrações 0021 e 0022 com 25 tabelas, FKs de atendimento e financeiro, arquivos por escritório e preservação do histórico de clientes e documentos. | feat(contratos): criar esquema de contratos e documentos |
+| 2026-11-23 | 08.2 | DOCX PhpWord, clones, moedas por extenso, conversão no LibreOffice e fila PostgreSQL com histórico e expurgo por escritório. | feat(documentos): preencher DOCX e converter PDF no worker |
 
 ## Autorrevisão PRE.1
 
