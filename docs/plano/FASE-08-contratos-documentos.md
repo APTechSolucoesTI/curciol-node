@@ -27,7 +27,7 @@
 
 `descritivo_editado boolean` em `contrato_pagamento_parcela` ou no pagamento, conforme o relatório.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.2 — packages/documents
 **Arquivos:** `docx.ts`, `pdf.ts`, `extenso.ts`.

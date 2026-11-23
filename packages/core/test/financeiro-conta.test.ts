@@ -2,6 +2,8 @@ import {
   auditoria,
   conta,
   contaProfissional,
+  contratoPagamentoOpcao,
+  contratoPagamentoParcela,
   lancamento,
   lancamentoProfissional,
   processo,
@@ -11,7 +13,10 @@ import {
 } from "@curciol/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { criarProfissional } from "../../db/test/fixtures.ts";
+import {
+  criarContratoTeste,
+  criarProfissional,
+} from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
 import { inativarPessoa } from "../src/pessoas/inativacao.service.ts";
 import {
@@ -213,6 +218,22 @@ it("06/RN-FIN-005 06/RN-FIN-007 06/RN-FIN-008 06/RN-FIN-012: preserva pagas e ca
         eq(lancamento.id, paga.id),
       ),
     );
+  const contrato = await criarContratoTeste(dbTeste, escritorioId);
+  const [opcao] = await dbTeste
+    .insert(contratoPagamentoOpcao)
+    .values({
+      escritorioId,
+      nome: "Pagamento de teste",
+      descricao1: "Parcela única",
+      descricaon: "Pagamento parcelado",
+    })
+    .returning();
+  await dbTeste.insert(contratoPagamentoParcela).values({
+    id: 321n,
+    escritorioId,
+    contratoId: contrato.id,
+    contratoOpcaoPagamentoId: opcao.id,
+  });
   await dbTeste.insert(lancamento).values({
     escritorioId,
     contaId: a.id,

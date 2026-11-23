@@ -18,6 +18,7 @@ import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import {
   criarCliente,
+  criarContratoTeste,
   criarEscritorio,
   criarProfissional,
 } from "../../../packages/db/test/fixtures.ts";
@@ -312,6 +313,7 @@ it("03/RN-ATD-010 13/RN-SEG-003: aplica os mesmos filtros nas três exportaçõe
 
 it("03/RN-ATD-033 03/RN-ATD-035 03/RN-ATD-037: liga os formulários à geração e ao vínculo com adaptadores simulados", async () => {
   const a = await preparar("atd-api-integracoes");
+  await criarContratoTeste(dbTeste, a.escritorioId, { id: 21n });
   vi.stubEnv("APP_URL", origem);
   try {
     const listarDocumentos = vi.fn().mockResolvedValue([]);

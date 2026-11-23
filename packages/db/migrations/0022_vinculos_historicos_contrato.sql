@@ -1,0 +1,2 @@
+ALTER TABLE "contrato_pessoa" DROP CONSTRAINT "contrato_pessoa_vinculo_uk";--> statement-breakpoint
+CREATE INDEX "contrato_pessoa_contrato_idx" ON "contrato_pessoa" USING btree ("escritorio_id","contrato_id","cliente_id");

@@ -25,6 +25,7 @@ import {
 } from "./_comum.ts";
 import { agendamento } from "./agenda.ts";
 import { atendimento } from "./atendimento.ts";
+import { contrato, contratoPagamentoParcela } from "./contratos.ts";
 import { escritorio } from "./plataforma.ts";
 import { pessoa } from "./pessoas.ts";
 import { processo } from "./processos.ts";
@@ -268,7 +269,6 @@ export const conta = pgTable(
     tipoContaId: id("tipo_conta_id").notNull(),
     tipoDocumentoFinanceiroId: id("tipo_documento_financeiro_id").notNull(),
     atendimentoId: id("atendimento_id"),
-    // PENDENCIA PEND-025: vincular as origens quando as tabelas existirem.
     contratoId: id("contrato_id"),
     profissionalId: id("profissional_id"),
     processoId: id("processo_id"),
@@ -311,6 +311,7 @@ export const conta = pgTable(
     referenciaLocal("conta_origem_fk", t, t.contaOrigemId, t),
     referenciaLocal("conta_agendamento_fk", t, t.agendamentoId, agendamento),
     referenciaLocal("conta_atendimento_fk", t, t.atendimentoId, atendimento),
+    referenciaLocal("conta_contrato_fk", t, t.contratoId, contrato),
     referenciaLocal("conta_processo_fk", t, t.processoId, processo),
     referenciaLocal(
       "conta_requisicao_fk",
@@ -335,6 +336,7 @@ export const conta = pgTable(
     index("conta_requisicao_idx").on(t.escritorioId, t.requisicaoPagamentoId),
     index("conta_agendamento_idx").on(t.escritorioId, t.agendamentoId),
     index("conta_atendimento_idx").on(t.escritorioId, t.atendimentoId),
+    index("conta_contrato_idx").on(t.escritorioId, t.contratoId),
     index("conta_processo_idx").on(t.escritorioId, t.processoId),
     index("conta_vencimento_idx").on(
       t.escritorioId,
@@ -417,7 +419,6 @@ export const lancamento = pgTable(
     chequeNumero: varchar("cheque_numero", { length: 100 }),
     chequeBancoId: id("cheque_banco_id").references(() => banco.id),
     extratoId: id("extrato_id"),
-    // PENDENCIA PEND-025: vincular a parcela quando o esquema de contratos existir.
     contratoParcelaId: id("contrato_parcela_id"),
     saldo: dinheiro("saldo"),
     acrescimo: dinheiro("acrescimo"),
@@ -443,6 +444,12 @@ export const lancamento = pgTable(
       tipoPagamento,
     ),
     referenciaLocal("lancamento_extrato_fk", t, t.extratoId, extrato),
+    referenciaLocal(
+      "lancamento_contrato_parcela_fk",
+      t,
+      t.contratoParcelaId,
+      contratoPagamentoParcela,
+    ),
     index("lancamento_tipo_pgto_idx").on(t.escritorioId, t.tipoPagamentoId),
     index("lancamento_cheque_banco_idx").on(t.chequeBancoId),
     index("lancamento_extrato_idx").on(t.escritorioId, t.extratoId),

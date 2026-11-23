@@ -1,6 +1,7 @@
 import type { Banco } from "../src/client.ts";
 import { sql } from "drizzle-orm";
 import { cidade, estado } from "../src/schema/geografia.ts";
+import { contrato } from "../src/schema/contratos.ts";
 import {
   pessoa,
   pessoaGrupo,
@@ -12,6 +13,23 @@ import { escritorio } from "../src/schema/plataforma.ts";
 import { usuario } from "../src/schema/usuario.ts";
 
 type Entrada = typeof escritorio.$inferInsert;
+
+export async function criarContratoTeste(
+  db: Banco,
+  escritorioId: bigint,
+  dados: Partial<typeof contrato.$inferInsert> = {},
+) {
+  const [registro] = await db
+    .insert(contrato)
+    .values({
+      numero: "0000001/2026",
+      objeto: "Contrato de teste",
+      ...dados,
+      escritorioId,
+    })
+    .returning();
+  return registro;
+}
 
 export async function garantirUsuarioTeste(
   db: Banco,

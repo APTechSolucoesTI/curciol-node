@@ -52,6 +52,7 @@
 | 2026-11-23 | 07.4 | Sugestão, cálculo e confirmação de prazos, destaque textual, datas manuais e propagação confirmada para tarefas. | `0e8273a` |
 | 2026-11-23 | 07.5 | Cadastro de requisições, expedição DEPRE, pagamentos e MLE, exclusão protegida e máquina de quitação ligada ao recálculo financeiro. | feat(processos): implementar requisições de pagamento |
 | 2026-11-23 | 07.6 | API e telas de processos, vínculos, andamentos, publicações com keyset, prazos, requisições e cadastros processuais. | feat(processos): entregar API e telas processuais |
+| 2026-11-23 | 08.1 | Migrações 0021 e 0022 com 25 tabelas, FKs de atendimento e financeiro, arquivos por escritório e preservação do histórico de clientes e documentos. | feat(contratos): criar esquema de contratos e documentos |
 
 ## Autorrevisão PRE.1
 
@@ -171,3 +172,4 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - Lint, typecheck, 320 testes e build passaram. Os três cenários de navegador repetidos em série passaram, incluindo publicação simulada, confirmação do prazo, rascunho de tarefa, criação de incidente e abertura da ficha após o cadastro de processo. A inspeção visual cobriu desktop claro, tablet escuro e celular escuro, com teste de navegação por teclado nas abas.
 - A rodada completa de navegador passou na branch com 20 testes em série. O merge foi feito localmente na `main`.
 - PEND-041 a PEND-047 registram decisões de migração e as ligações com os módulos de contratos, levantamentos, mensageria e tarefas. O assistente de requisições usa clientes dos contratos, e a publicação informa os dados do rascunho da tarefa.
+- A validação do merge `764a8a7` na `main` passou em lint, typecheck, 320 testes, build e 20 testes de navegador em série.

@@ -13,6 +13,7 @@ import {
   estadoAgenda,
   estadoCivil,
   lancamento,
+  modeloDocumento,
   nacionalidade,
   padraoAtendModeloDoc,
   padraoAtendimentoDocumento,
@@ -21,6 +22,7 @@ import {
   pessoaEndereco,
   procedimento,
   sexo,
+  tipoModeloDocumento,
   usuario,
   usuarioEscritorio,
 } from "../../db/src/schema/index.ts";
@@ -28,6 +30,7 @@ import { semearAgenda } from "../../db/src/seed/agenda.ts";
 import { semearFinanceiro } from "../../db/src/seed/financeiro.ts";
 import {
   criarCliente,
+  criarContratoTeste,
   criarEscritorio,
   criarProfissional,
 } from "../../db/test/fixtures.ts";
@@ -517,6 +520,27 @@ it("03/RN-ATD-031 03/RN-ATD-032 03/RN-ATD-033 03/RN-ATD-034 03/RN-ATD-035 03/RN-
   const ag = await f.agendar();
   await alterarEstadoAgendamento(f.ctx, ag.id, "confirmar");
   const [a] = await f.atendimentos();
+  const [tipo] = await dbTeste
+    .insert(tipoModeloDocumento)
+    .values({
+      escritorioId: f.escritorioId,
+      nome: "Modelos de teste",
+    })
+    .returning();
+  await dbTeste.insert(modeloDocumento).values([
+    {
+      id: 11n,
+      escritorioId: f.escritorioId,
+      nome: "Declaração",
+      tipoModeloDocumentoId: tipo.id,
+    },
+    {
+      id: 12n,
+      escritorioId: f.escritorioId,
+      nome: "Procuração",
+      tipoModeloDocumentoId: tipo.id,
+    },
+  ]);
   const [pacote] = await dbTeste
     .insert(padraoAtendimentoDocumento)
     .values({
@@ -588,6 +612,7 @@ it("03/RN-ATD-037 03/RN-ATD-038 03/RN-ATD-039: vincula contrato do mesmo cliente
   const ag = await f.agendar();
   await alterarEstadoAgendamento(f.ctx, ag.id, "confirmar");
   const [a] = await f.atendimentos();
+  await criarContratoTeste(dbTeste, f.escritorioId, { id: 21n });
   const existe = vi.fn(
     async (_tx, dados: { clienteId: bigint; contratoId: bigint }) =>
       dados.clienteId === f.cliente.id && dados.contratoId === 21n,
