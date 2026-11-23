@@ -65,6 +65,7 @@ type ConfigurableTableProps<T> = {
   onRetry?: () => void;
   getRowId?: (row: T) => string;
   ariaLabel?: string;
+  temProxima?: boolean;
 };
 
 function Pagination({
@@ -72,7 +73,13 @@ function Pagination({
   pageSize,
   total,
   onPage,
-}: Omit<TableData<unknown>, "itens"> & { onPage: (page: number) => void }) {
+  quantidade,
+  temProxima,
+}: Omit<TableData<unknown>, "itens"> & {
+  onPage: (page: number) => void;
+  quantidade: number;
+  temProxima?: boolean;
+}) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const first = total && Math.min(total, (page - 1) * pageSize + 1);
   const last = Math.min(total, page * pageSize);
@@ -83,7 +90,11 @@ function Pagination({
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs tabular-nums"
     >
       <span className="text-muted-foreground">
-        {first}–{last} de {total}
+        {temProxima === undefined
+          ? `${first}–${last} de ${total}`
+          : quantidade
+            ? `${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + quantidade}`
+            : "0 registros"}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -103,13 +114,13 @@ function Pagination({
           >
             {page}
           </span>{" "}
-          de {totalPages}
+          {temProxima === undefined && `de ${totalPages}`}
         </span>
         <Button
           variant="outline"
           size="icon"
           aria-label="Próxima"
-          disabled={page >= totalPages}
+          disabled={temProxima === undefined ? page >= totalPages : !temProxima}
           onClick={() => onPage(page + 1)}
         >
           <ChevronRight aria-hidden="true" />
@@ -135,6 +146,7 @@ function TableContent<T>({
   onRetry,
   getRowId,
   ariaLabel = "Resultados",
+  temProxima,
 }: ConfigurableTableProps<T>) {
   const [settings, setSettings] = useState<
     Pick<ColumnSettings, "order" | "visibility">
@@ -223,6 +235,8 @@ function TableContent<T>({
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
+      quantidade={data.itens.length}
+      temProxima={temProxima}
       onPage={(page) => goTo(page, data.pageSize, sorting)}
     />
   );

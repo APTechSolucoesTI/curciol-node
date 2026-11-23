@@ -1,4 +1,5 @@
 import type { Banco as Db } from "@curciol/db";
+import type { DependenciasRequisicao } from "./processos/requisicao-dados.ts";
 
 export type Contexto = {
   db: Db;
@@ -14,6 +15,7 @@ export type Contexto = {
   agora: Date;
   requestId: string;
   sessaoReferencia?: string;
+  financeiroRequisicao?: Pick<DependenciasRequisicao, "conferirFinanceiro">;
 };
 
 export type ContextoPublico = Pick<Contexto, "agora" | "requestId">;

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./brasilapi": "./brasilapi/index.ts"
+    "./brasilapi": "./brasilapi/index.ts",
+    "./publicacoes": "./publicacoes/index.ts",
+    "./publicacoes/fake": "./publicacoes/fake.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

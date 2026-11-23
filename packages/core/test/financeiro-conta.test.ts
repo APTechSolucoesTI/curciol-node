@@ -4,6 +4,10 @@ import {
   contaProfissional,
   lancamento,
   lancamentoProfissional,
+  processo,
+  requisicaoPagamento,
+  tipoProcesso,
+  tiposRequisicaoPagamento,
 } from "@curciol/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -444,6 +448,26 @@ it("06/RN-FIN-023: valida o vencimento, protege a data da baixa e o escritório"
   const outro = await preparar("fin-conta-outro");
   const [origem] = await criarConta(ctx, dados);
   const [recebida] = await parcelas(escritorioId, origem.id);
+  const [judicial] = await dbTeste
+    .insert(tipoProcesso)
+    .values({ escritorioId, codigo: "JUDICIAL", nome: "Judicial" })
+    .returning();
+  const [processoOrigem] = await dbTeste
+    .insert(processo)
+    .values({ escritorioId, tipoProcessoId: judicial.id })
+    .returning();
+  const [tipoRequisicao] = await dbTeste
+    .insert(tiposRequisicaoPagamento)
+    .values({ escritorioId, codigo: "RPV", nome: "RPV" })
+    .returning();
+  const [requisicao] = await dbTeste
+    .insert(requisicaoPagamento)
+    .values({
+      escritorioId,
+      processoId: processoOrigem.id,
+      tiposRequisicaoPagamentoId: tipoRequisicao.id,
+    })
+    .returning();
   const [destino] = await criarConta(ctx, {
     ...dados,
     tipo: "pagar",
@@ -458,7 +482,7 @@ it("06/RN-FIN-023: valida o vencimento, protege a data da baixa e o escritório"
     .set({
       contaOrigemId: origem.id,
       dataBaixaOrigem: "2026-11-18",
-      requisicaoPagamentoId: 35n,
+      requisicaoPagamentoId: requisicao.id,
     })
     .where(and(eq(conta.escritorioId, escritorioId), eq(conta.id, destino.id)));
   const [p] = await parcelas(escritorioId, destino.id);

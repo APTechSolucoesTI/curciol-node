@@ -127,6 +127,27 @@
       "when": 1795267561892,
       "tag": "0017_atendimento",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795289265555,
+      "tag": "0018_processos_publicacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795306823171,
+      "tag": "0019_credenciais_publicacoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795433747458,
+      "tag": "0020_gatilho_sugestao_prazo",
+      "breakpoints": true
     }
   ]
 }

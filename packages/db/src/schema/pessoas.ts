@@ -25,6 +25,7 @@ import {
 import { conta } from "./financeiro.ts";
 import { cidade } from "./geografia.ts";
 import { arquivo, escritorio } from "./plataforma.ts";
+import { processo } from "./processos.ts";
 
 const id = (nome: string) => bigint(nome, { mode: "bigint" });
 
@@ -433,6 +434,7 @@ export const contraparte = pgTable(
   },
   (t) => [
     referenciaLocal("contraparte_pessoa_fk", t, t.pessoaId, pessoa),
+    referenciaLocal("contraparte_processo_fk", t, t.processoId, processo),
     unique().on(t.escritorioId, t.id),
     unique().on(t.escritorioId, t.processoId, t.pessoaId),
     index("contraparte_pessoa_idx").on(t.escritorioId, t.pessoaId),

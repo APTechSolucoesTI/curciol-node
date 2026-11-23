@@ -15,6 +15,31 @@ import {
 } from "../../../packages/db/test/fixtures";
 import { dbTeste } from "../../../packages/db/test/setup";
 import { criarAgendador } from "../src/agendador";
+import { registrarJobs } from "../src/jobs/registro";
+
+it("registra as buscas diária e semanal com o calendário previsto", async () => {
+  const agendador = criarAgendador({ db: dbTeste });
+  const registrar = vi.spyOn(agendador, "registrarJob");
+  try {
+    registrarJobs(agendador);
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nome: "publicacoes.hoje",
+        cron: "0 8,12 * * *",
+        executarComRegistro: expect.any(Function),
+      }),
+    );
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nome: "publicacoes.sete_dias",
+        cron: "0 7 * * 1",
+        executarComRegistro: expect.any(Function),
+      }),
+    );
+  } finally {
+    await agendador.parar();
+  }
+});
 
 it("13/RN-PERF-006: pula um job que já tem o lock", async () => {
   const job = {

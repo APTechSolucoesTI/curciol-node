@@ -65,6 +65,7 @@ export function rota<
           escritorioId,
           permissoes,
           sessaoReferencia: sessao.sessaoReferencia,
+          financeiroRequisicao: sessao.financeiroRequisicao,
           ...contextoPublico,
         };
         if (opcoes.permissao) exigir(contexto, opcoes.permissao);

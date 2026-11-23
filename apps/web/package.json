@@ -8,7 +8,7 @@
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "e2e": "playwright test",
-    "test": "vitest run test",
+    "test": "vitest run test --no-file-parallelism",
     "db:seed": "node scripts/seed.ts"
   },
   "dependencies": {

@@ -130,7 +130,7 @@ async function estadoIntegracoes(ctx: Contexto) {
     .from(escritorioIntegracao)
     .where(eq(escritorioIntegracao.escritorioId, BigInt(ctx.escritorioId)));
   const integracoes = { apchat: false, apmail: false, smtp: false };
-  for (const { tipo } of linhas) integracoes[tipo] = true;
+  for (const { tipo } of linhas) if (tipo !== "publicacoes") integracoes[tipo] = true;
   return integracoes;
 }
 

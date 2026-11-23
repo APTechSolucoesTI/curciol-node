@@ -12,17 +12,18 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     ["financeiro", "agendamentos-financeiro", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
   );
   const basicas = ["ver", "criar", "editar", "excluir"];
-  const acoesFinanceiras: Record<string, string[]> = {
+  const acoesEspeciais: Record<string, string[]> = {
     financeiro: ["desquitar", "descompensar", "excluir"],
     "agendamentos-financeiro": ["ver", "criar", "excluir"],
     agendamentos: [...basicas, "exportar"],
     atendimento: [...basicas, "reabrir", "exportar"],
+    publicacoes: [...basicas, "sincronizar"],
     "financeiro.extrato": [...basicas, "compensar", "exportar"],
     "financeiro.contas_receber": [...basicas, "quitar", "compensar"],
     "financeiro.contas_pagar": [...basicas, "quitar", "compensar"],
   };
   for (const { codigo, acoes } of originais) {
-    expect(acoes, codigo).toEqual(acoesFinanceiras[codigo] ?? basicas);
+    expect(acoes, codigo).toEqual(acoesEspeciais[codigo] ?? basicas);
   }
   const financeiroDaAgenda = await dbTeste
     .select({ codigo: grupo.codigo, acoes: grupoPrograma.acoes }).from(grupoPrograma)
@@ -30,8 +31,8 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     .innerJoin(programa, eq(programa.id, grupoPrograma.programaId))
     .where(eq(programa.codigo, "agendamentos-financeiro")).orderBy(grupo.codigo);
   expect(financeiroDaAgenda).toEqual([
-    { codigo: "financeiro", acoes: acoesFinanceiras["agendamentos-financeiro"] },
-    { codigo: "financeiro-agendamento", acoes: acoesFinanceiras["agendamentos-financeiro"] },
+    { codigo: "financeiro", acoes: acoesEspeciais["agendamentos-financeiro"] },
+    { codigo: "financeiro-agendamento", acoes: acoesEspeciais["agendamentos-financeiro"] },
   ]);
   await dbTeste
     .update(programa)

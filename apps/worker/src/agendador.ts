@@ -11,8 +11,14 @@ export type ContextoJob = { db: Banco; agora: Date; requestId: string };
 type Job = {
   nome: string;
   cron: string;
-  executar: (ctx: ContextoJob) => Promise<string | void>;
-};
+} & (
+  | { executar: (ctx: ContextoJob) => Promise<string | void> }
+  | {
+      executarComRegistro: (
+        ctx: ContextoJob,
+      ) => Promise<"ok" | "erro" | "ocupado">;
+    }
+);
 type Destinatario = { escritorioId: number; usuarioIds: number[] };
 type Opcoes = { db: Banco; buscarAdmins?: () => Promise<Destinatario[]> };
 
@@ -20,6 +26,8 @@ export function criarAgendador({ db, buscarAdmins }: Opcoes) {
   const tarefas = new Map<string, ScheduledTask>();
 
   async function executarJob(job: Job): Promise<"ok" | "erro" | "ocupado"> {
+    const ctx = { db, agora: new Date(), requestId: randomUUID() };
+    if ("executarComRegistro" in job) return job.executarComRegistro(ctx);
     const conexao = await db.$client.reserve();
     let bloqueado = false;
     try {
@@ -29,7 +37,6 @@ export function criarAgendador({ db, buscarAdmins }: Opcoes) {
       bloqueado = lock.obtido;
       if (!bloqueado) return "ocupado";
 
-      const ctx = { db, agora: new Date(), requestId: randomUUID() };
       const [execucao] = await db
         .insert(jobExecucao)
         .values({ job: job.nome, inicio: ctx.agora })
