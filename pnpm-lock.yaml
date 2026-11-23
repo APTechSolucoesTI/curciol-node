@@ -135,6 +135,9 @@ importers:
       '@curciol/db':
         specifier: workspace:*
         version: link:../db
+      '@curciol/documents':
+        specifier: workspace:*
+        version: link:../documents
       '@curciol/integrations':
         specifier: workspace:*
         version: link:../integrations

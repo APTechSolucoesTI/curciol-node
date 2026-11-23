@@ -55,6 +55,7 @@
 | 2026-11-23 | 08.1 | Migrações 0021 e 0022 com 25 tabelas, FKs de atendimento e financeiro, arquivos por escritório e preservação do histórico de clientes e documentos. | feat(contratos): criar esquema de contratos e documentos |
 | 2026-11-23 | 08.2 | DOCX PhpWord, clones, moedas por extenso, conversão no LibreOffice e fila PostgreSQL com histórico e expurgo por escritório. | feat(documentos): preencher DOCX e converter PDF no worker |
 | 2026-11-23 | 08.3 | Mapa dos marcadores por tipo de modelo, com 45 testes fictícios e renderização de DOCX para conferir a raiz e os dois clientes de um modelo misto. | feat(documentos): mapear variáveis por modelo |
+| 2026-11-23 | 08.4 | Cadastro e assistente transacionais, condições de pagamento, descritivo manual, parcelas com centavos exatos, visibilidade e auditoria de vínculos. | feat(contratos): implementar cadastro e condições de pagamento |
 
 ## Autorrevisão PRE.1
 

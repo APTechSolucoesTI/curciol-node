@@ -74,10 +74,16 @@ export type AdaptadoresAtendimento = {
       }[]
     >;
   };
-  contratos?: Pick<ContratosAtendimento, "existe"> & {
+  contratos?: {
+    existe(
+      tx: Parameters<ContratosAtendimento["existe"]>[0],
+      escopo: Parameters<ContratosAtendimento["existe"]>[1],
+      ctx: Contexto,
+    ): Promise<boolean>;
     listar(
       db: Contexto["db"],
       escopo: EscopoFicha,
+      ctx: Contexto,
     ): Promise<readonly { id: bigint; numero: string; objeto: string }[]>;
   };
 };
@@ -269,12 +275,13 @@ async function gravar(
     exigir(ctx, "atendimento:editar");
     const id = identificador(valor);
     const { contratoId } = validar(entradaContratoAtendimento, corpo);
-    return adaptadores.contratos
+    const contratos = adaptadores.contratos;
+    return contratos
       ? vincularContratoAtendimento(
           ctx,
           id,
           BigInt(contratoId),
-          adaptadores.contratos,
+          { existe: (tx, escopo) => contratos.existe(tx, escopo, ctx) },
         )
       : indisponivel(ctx, id);
   }
@@ -310,7 +317,7 @@ async function lerModulo(
     const porta = adaptadores.contratos;
     return {
       disponivel: Boolean(porta),
-      itens: porta ? await porta.listar(ctx.db, escopo) : [],
+      itens: porta ? await porta.listar(ctx.db, escopo, ctx) : [],
     };
   }
   const porta = adaptadores.documentos;

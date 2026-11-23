@@ -1,4 +1,10 @@
 import { exigir, temPermissao } from "@curciol/core/autorizacao";
+import {
+  clientesDoProcesso,
+  contratosDoProcesso,
+  contratosParaProcessos,
+  contratosProcessuais,
+} from "@curciol/core/contratos/vinculos-processuais";
 import { salvarAndamento } from "@curciol/core/processos/andamento";
 import {
   listarEtapasDaTrilha,
@@ -169,17 +175,7 @@ export type AdaptadoresProcessos = {
   ) => Promise<{ id: string }>;
 };
 
-// PENDENCIA PEND-042, PEND-044 e PEND-046: catálogos reais entram nas fases 08, 09 e 12.
-const semContratos: ContratosProcessuais = {
-  buscar: async () => null,
-  listarIds: async () => [],
-  substituir: async (_tx, _esc, _id, ids) => {
-    if (ids.length) desconhecido();
-  },
-  propagar: async () => {},
-  processosDoCliente: async () => [],
-  processoDoContrato: async () => null,
-};
+// PENDENCIA PEND-044 e PEND-046: tarefas e financeiro de requisições entram nas fases 12 e 09.
 const semTarefas: TarefasDaPublicacao = {
   listar: async () => [],
   atualizarPrazo: async () => {},
@@ -191,7 +187,7 @@ function dependenciasRequisicao(
 ): DependenciasRequisicao {
   return (
     portas.requisicoes ?? {
-      clientesDoProcesso: async () => [],
+      clientesDoProcesso,
       conferirFinanceiro:
         ctx.financeiroRequisicao?.conferirFinanceiro ?? (async () => []),
     }
@@ -235,12 +231,25 @@ async function ler(
       const { registro } = await detalharProcesso(ctx, identificar(a));
       return listarEtapasDaTrilha(ctx, registro.tipoProcessoId);
     }
-    if (!b)
-      return detalharProcesso(
+    if (!b) {
+      const id = identificar(a);
+      const ficha = await detalharProcesso(
         ctx,
-        identificar(a),
+        id,
         temPermissao(ctx, "publicacoes:ver"),
       );
+      const [contratos, ids] = await Promise.all([
+        contratosDoProcesso(ctx, id),
+        ctx.db.transaction((tx) =>
+          dependenciasRequisicao(ctx, portas).clientesDoProcesso(
+            tx,
+            BigInt(ctx.escritorioId),
+            id,
+          ),
+        ),
+      ]);
+      return { ...ficha, contratos, clientes: await nomesDePessoas(ctx, ids) };
+    }
   }
   if (recurso === "publicacoes") {
     exigir(ctx, "publicacoes:ver");
@@ -418,8 +427,9 @@ async function operarPublicacoes(
       return criarProcessoDaPublicacao(
         ctx,
         id,
-        portas.contratos ?? semContratos,
+        portas.contratos ?? contratosParaProcessos(ctx),
         Object.keys(dados).length ? camposProcesso(dados) : undefined,
+        portas.contratos ?? contratosProcessuais,
       );
     case "tarefa": {
       exigir(ctx, "tarefas:criar");
@@ -524,7 +534,7 @@ async function operar(
       ctx,
       caminho,
       dados,
-      portas.contratos ?? semContratos,
+      portas.contratos ?? contratosParaProcessos(ctx),
     );
   if (recurso === "publicacoes")
     return operarPublicacoes(ctx, caminho, dados, portas);

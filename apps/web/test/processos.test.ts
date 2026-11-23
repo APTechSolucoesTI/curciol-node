@@ -1,6 +1,8 @@
 import type { SessaoApi } from "@curciol/core/contexto";
 import {
   area,
+  contratoPessoa,
+  contratoProcesso,
   pessoaGrupo,
   pessoaPapelTipo,
   processo,
@@ -10,9 +12,11 @@ import {
   tipoProcesso,
   tiposRequisicaoPagamento,
 } from "@curciol/db/schema";
+import { and, eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import {
   criarCliente,
+  criarContratoTeste,
   criarEscritorio,
   criarPessoa,
   garantirUsuarioTeste,
@@ -91,6 +95,82 @@ function requisitar(
     { params: Promise.resolve({ recurso, caminho }) },
   );
 }
+
+it("04/RN-PRE-002 04/RN-REQ-002 05/RN-CTR-040: liga a ficha e os candidatos de requisição aos contratos do escritório", async () => {
+  const local = await preparar("processos-contratos-local");
+  const exterior = await preparar("processos-contratos-externo");
+  const cliente = await criarCliente(dbTeste, local.escritorioId, {
+    nome: "Cliente local",
+  });
+  const contrato = await criarContratoTeste(dbTeste, local.escritorioId);
+  await dbTeste
+    .insert(contratoPessoa)
+    .values({
+      escritorioId: local.escritorioId,
+      contratoId: contrato.id,
+      clienteId: cliente.id,
+      percentual: "100",
+    });
+  await dbTeste
+    .insert(contratoProcesso)
+    .values({
+      escritorioId: local.escritorioId,
+      contratoId: contrato.id,
+      processoId: local.registro.id,
+    });
+  const api = criarApiProcessos(async () => local.sessao);
+  local.sessao.permissoes.add("processos:ver");
+  local.sessao.permissoes.add("requisicoes-pagamento:ver");
+  const ficha = () =>
+    requisitar(api, "GET", "registro", [String(local.registro.id)]);
+  expect(await (await ficha()).json()).toMatchObject({
+    contratos: [],
+    clientes: [{ id: String(cliente.id), nome: cliente.nome }],
+  });
+  local.sessao.permissoes.add("contratos:ver");
+  local.sessao.permissoes.add("contratos:ver-todos");
+  expect(await (await ficha()).json()).toMatchObject({
+    contratos: [{ id: String(contrato.id), numero: contrato.numero }],
+  });
+  const candidatos = await requisitar(api, "GET", "requisicoes", [
+    String(local.registro.id),
+    "candidatos",
+  ]);
+  expect(await candidatos.json()).toMatchObject([{ id: String(cliente.id) }]);
+  expect(
+    (
+      await requisitar(api, "GET", "requisicoes", [
+        String(exterior.registro.id),
+        "candidatos",
+      ])
+    ).status,
+  ).toBe(404);
+});
+
+it("04/RN-VIN-010: herda vínculos do processo principal ao criar pela publicação sem revelar contratos ocultos", async () => {
+  const { escritorioId, registro, sessao } = await preparar("processos-herdar-contratos");
+  const contrato = await criarContratoTeste(dbTeste, escritorioId);
+  await dbTeste.insert(contratoProcesso).values({ escritorioId, contratoId: contrato.id, processoId: registro.id });
+  const [publicada] = await dbTeste.insert(publicacao).values({
+    escritorioId, numeroProcesso: "2026.01/08", numeroProcessoPrincipal: registro.numeroCnjNumero,
+    titulo: "Publicação de incidente",
+  }).returning();
+  const api = criarApiProcessos(async () => ({ ...sessao, permissoes: new Set([
+    "publicacoes:editar", "processos:criar", "processos:ver",
+  ]) }));
+  vi.stubEnv("APP_URL", origem);
+  try {
+    const criada = await requisitar(api, "POST", "publicacoes", [String(publicada.id), "criar-processo"], {});
+    const novo = await criada.json();
+    expect(criada.status, JSON.stringify(novo)).toBe(200);
+    expect(await dbTeste.select().from(contratoProcesso).where(and(eq(contratoProcesso.escritorioId, escritorioId),
+      eq(contratoProcesso.processoId, BigInt(novo.id))))).toMatchObject([{ contratoId: contrato.id }]);
+    const ficha = await requisitar(api, "GET", "registro", [novo.id]);
+    expect(await ficha.json()).toMatchObject({ contratos: [] });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 it("13/RN-SEG-001 13/RN-SEG-003 13/RN-SEG-006: protege os recursos e aplica filtros no escritório ativo", async () => {
   const a = await preparar("processos-api-a");

@@ -66,8 +66,10 @@
 - Propriedade: a soma das parcelas é igual ao total.
 - 31/01 com mensal → 28/02 e 31/03.
 - Contrato Cancelado tentando gerar financeiro → 409.
+- RN-CTR-015 → descartada (MUDANCAS §3 [05-9], retirar a sugestão de objeto pelo assunto).
+- Os contratos persistidos alimentam a ficha de processo, os candidatos da requisição e os vínculos da ficha de atendimento. A configuração e as telas de contrato entram na 08.7.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.5 — Financeiro do contrato
 `contrato-financeiro.service.ts`: gerar o financeiro a partir de cada pagamento (conta e parcelas, pela fase 04), gerar já quitado (só com status Assinado) e desfazer (RN-FIN do relatório 05).
