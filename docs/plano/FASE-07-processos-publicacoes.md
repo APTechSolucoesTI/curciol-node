@@ -80,7 +80,9 @@
 
 **Testes:** cada RN-REQ e a máquina de estados.
 
-- [ ] Commit.
+- [x] RN-REQ-001 a RN-REQ-009 em `packages/core/test/requisicao.test.ts`.
+- [x] RN-FIN-090 e RN-FIN-091 no mesmo arquivo, incluindo o recálculo financeiro transacional e a proteção do pagamento com financeiro gerado.
+- [x] Commit.
 
 ## Tarefa 07.6 — API e telas
 **Telas** (relatório §3.1–3.13):

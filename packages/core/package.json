@@ -37,6 +37,7 @@
     "./processos/publicacoes": "./src/processos/publicacao-vinculo.service.ts",
     "./publicacoes": "./src/processos/publicacao.service.ts",
     "./publicacoes/prazos": "./src/processos/prazo.service.ts",
+    "./processos/requisicoes": "./src/processos/requisicao.service.ts",
     "./processos/cadastros": "./src/processos/cadastros.service.ts",
     "./processos/andamento": "./src/processos/andamento.service.ts",
     "./financeiro/contas": "./src/financeiro/conta.service.ts",

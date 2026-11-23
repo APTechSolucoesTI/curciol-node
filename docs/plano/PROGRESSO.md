@@ -49,7 +49,8 @@
 | 2026-11-21 | 07.1 | Migração 0018 com 32 tabelas processuais, DEPRE em número e data, vínculos por escritório e índices de publicações. | `ba39f47` |
 | 2026-11-21 | 07.2 | Processos e cadastros, família filtrada pelo cliente, pré-processo e adoção de publicações órfãs. | `75eab86` |
 | 2026-11-23 | 07.3 | Importação, classificação, trava compartilhada, execução por escritório e painel de sincronização. | `d543d40` |
-| 2026-11-23 | 07.4 | Sugestão, cálculo e confirmação de prazos, destaque textual, datas manuais e propagação confirmada para tarefas. | feat(processos): calcular e confirmar prazos |
+| 2026-11-23 | 07.4 | Sugestão, cálculo e confirmação de prazos, destaque textual, datas manuais e propagação confirmada para tarefas. | `0e8273a` |
+| 2026-11-23 | 07.5 | Cadastro de requisições, expedição DEPRE, pagamentos e MLE, exclusão protegida e máquina de quitação ligada ao recálculo financeiro. | feat(processos): implementar requisições de pagamento |
 
 ## Autorrevisão PRE.1
 
