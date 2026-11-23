@@ -3,6 +3,7 @@ import PizZip from "pizzip";
 import { expect, it } from "vitest";
 import { preencherDocx } from "@curciol/documents/docx";
 import { valorPorExtenso } from "@curciol/documents/extenso";
+import { montarVariaveisDocumento } from "@curciol/core/contratos/variaveis";
 
 const variaveis = [
   "nome_cliente",
@@ -128,6 +129,43 @@ it("mantém a variável ausente do modo único e ignora propriedades herdadas", 
   );
   expect(resultado).toContain("${rua}");
   expect(resultado).toContain("${constructor}");
+});
+
+it("05/RN-DOC-022: preenche a raiz e cada clone misto no seu escopo", () => {
+  const dados = {
+    variante: "misto" as const,
+    nomeEscritorio: "Escritório Fictício",
+    objeto: "Objeto comum",
+    informacoesPagamento: "Pagamento comum",
+  };
+  const pf = montarVariaveisDocumento({
+    ...dados,
+    cliente: { tipo: "PF", nome: "Ana" },
+  });
+  const pj = montarVariaveisDocumento({
+    ...dados,
+    indice: 2,
+    cliente: { tipo: "PJ", nome: "Empresa Fictícia" },
+  });
+  const resultado = xml(
+    preencherDocx(
+      template([
+        "Raiz: ${objeto} ${informacoes_pagamento} ${nome_cliente}",
+        "${CLONE1}",
+        "Cliente: ${nome_cliente}${objeto}${informacoes_pagamento}",
+        "${/CLONE1}",
+      ]),
+      pf.raiz,
+      { CLONE1: [pf.clone, pj.clone] },
+    ),
+  );
+  expect(resultado).toContain(
+    "Raiz: Objeto comum Pagamento comum ${nome_cliente}</w:t>",
+  );
+  expect(resultado).toContain("Cliente: Ana</w:t>");
+  expect(resultado).toContain("Cliente: Empresa Fictícia</w:t>");
+  expect(resultado.match(/Objeto comum/gu)).toHaveLength(1);
+  expect(resultado.match(/Pagamento comum/gu)).toHaveLength(1);
 });
 
 it("escreve valores e centavos por extenso a partir de Money", () => {

@@ -32,6 +32,7 @@
     "./atendimento/documentos": "./src/atendimento/documento.service.ts",
     "./atendimento/contratos": "./src/atendimento/contrato.service.ts",
     "./contratos/conversao-documentos": "./src/contratos/conversao-documentos.service.ts",
+    "./contratos/variaveis": "./src/contratos/variaveis.ts",
     "./processos": "./src/processos/processo.service.ts",
     "./processos/familia": "./src/processos/familia.service.ts",
     "./processos/pre-processo": "./src/processos/pre-processo.service.ts",

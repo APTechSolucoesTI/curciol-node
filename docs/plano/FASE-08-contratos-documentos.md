@@ -49,7 +49,8 @@
 
 **Testes:** um caso por variável, com fixture fictícia.
 
-- [ ] Commit.
+- RN-DOC-022 em `packages/core/test/contratos-variaveis.test.ts`, com os marcadores simples e indexados e exemplos dos quatro tipos de modelo. `apps/worker/test/modelos-docx.test.ts` verifica a raiz e os clones no DOCX misto.
+- [x] Commit.
 
 ## Tarefa 08.4 — Contrato, pagamentos e parcelas
 `contrato.service.ts`:
