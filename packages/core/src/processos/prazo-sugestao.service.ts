@@ -53,11 +53,12 @@ export async function recalcularSugestoes(
     );
   if (sugestoes.length)
     await tx.insert(publicacaoSugestaoPrazo).values(
-      sugestoes.map(({ id }) => ({
+      sugestoes.map(({ id, gatilho }) => ({
         escritorioId,
         publicacaoId: item.id,
         configBuscaPrazoId: id,
         resultadoBusca: texto,
+        gatilho,
         criadoEm: ctx.agora,
         criadoPor: autorProcessual(ctx),
       })),

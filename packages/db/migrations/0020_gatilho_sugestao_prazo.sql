@@ -1,0 +1,1 @@
+ALTER TABLE "publicacao_sugestao_prazo" ADD COLUMN "gatilho" text;

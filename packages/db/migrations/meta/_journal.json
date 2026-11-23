@@ -141,6 +141,13 @@
       "when": 1795306823171,
       "tag": "0019_credenciais_publicacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795433747458,
+      "tag": "0020_gatilho_sugestao_prazo",
+      "breakpoints": true
     }
   ]
 }

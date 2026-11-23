@@ -364,6 +364,7 @@ export const publicacaoSugestaoPrazo = pgTable(
     publicacaoId: id("publicacao_id").notNull(),
     configBuscaPrazoId: id("config_busca_prazo_id").notNull(),
     resultadoBusca: text("resultado_busca").notNull(),
+    gatilho: text("gatilho"),
     ...colunasAuditoria(),
   },
   (t) => [

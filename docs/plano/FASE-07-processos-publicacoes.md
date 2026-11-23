@@ -72,7 +72,8 @@
 
 **Testes:** cada RN-PRZ, com os exemplos de data do relatório.
 
-- [ ] Commit.
+- [x] RN-PRZ-001 a RN-PRZ-006, RN-PRZ-010 e RN-PRZ-011 em `packages/core/test/prazo.test.ts`. As datas esperadas incluem 04/12/2026 em prazo útil e 28/11/2026 em prazo corrido.
+- [x] Commit.
 
 ## Tarefa 07.5 — Requisições de pagamento
 `requisicao.service.ts`: as etapas 1, 2 e 3, os status e o tipo MLE (data base = data do depósito, 04-12.7). A quitação usa a fase 04.
