@@ -2,6 +2,7 @@ import {
   despacharMensagens,
   type AdaptadoresSaida,
 } from "@curciol/core/outbox";
+import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
 
@@ -10,6 +11,23 @@ export function registrarJobs(
   adaptadores: AdaptadoresSaida = {},
 ) {
   agendador.registrarJob(jobConferirSaldos);
+  for (const [nome, cron] of [
+    ["publicacoes.hoje", "0 8,12 * * *"],
+    ["publicacoes.sete_dias", "0 7 * * 1"],
+  ] as const) {
+    agendador.registrarJob({
+      nome,
+      cron,
+      async executarComRegistro(ctx) {
+        const resultado = await sincronizarEscritoriosAgendados(ctx, nome);
+        return resultado.falhas
+          ? "erro"
+          : resultado.ocupadas
+            ? "ocupado"
+            : "ok";
+      },
+    });
+  }
   agendador.registrarJob({
     nome: "mensagens-saida",
     cron: "* * * * *",

@@ -47,7 +47,8 @@
 | 2026-11-21 | 06.2 | Ciclo da ficha, histórico, anexos, cobrança avulsa e interfaces com contratos e documentos. | `16d2cf1` |
 | 2026-11-21 | 06.3 | Listas e ficha, anotação, histórico do cliente, anexos, exportações e formulários de documentos e contratos. | `3add4e9` |
 | 2026-11-21 | 07.1 | Migração 0018 com 32 tabelas processuais, DEPRE em número e data, vínculos por escritório e índices de publicações. | `ba39f47` |
-| 2026-11-21 | 07.2 | Processos e cadastros, família filtrada pelo cliente, pré-processo e adoção de publicações órfãs. | feat(processos): implementar vínculos e pré-processo |
+| 2026-11-21 | 07.2 | Processos e cadastros, família filtrada pelo cliente, pré-processo e adoção de publicações órfãs. | `75eab86` |
+| 2026-11-23 | 07.3 | Importação, classificação, trava compartilhada, execução por escritório e painel de sincronização. | feat(publicacoes): sincronizar e classificar publicações |
 
 ## Autorrevisão PRE.1
 

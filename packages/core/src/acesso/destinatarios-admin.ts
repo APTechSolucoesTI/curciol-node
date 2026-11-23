@@ -8,7 +8,7 @@ import {
 } from "@curciol/db/schema";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
-export async function buscarDestinatariosAdmin(db: Banco) {
+export async function buscarDestinatariosAdmin(db: Banco, escritorioId?: bigint) {
   const linhas = await db
     .select({ escritorioId: escritorio.id, usuarioId: usuario.id })
     .from(usuarioGrupo)
@@ -21,6 +21,7 @@ export async function buscarDestinatariosAdmin(db: Banco) {
         eq(grupo.codigo, "admin"),
         eq(usuario.ativo, true),
         isNull(escritorio.excluidoEm),
+        escritorioId === undefined ? undefined : eq(escritorio.id, escritorioId),
       ),
     )
     .orderBy(asc(escritorio.id), asc(usuario.id));

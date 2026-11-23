@@ -7,12 +7,14 @@ import {
 } from "@curciol/db/schema";
 import { combinarDataHoraSP } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Contexto } from "../contexto.ts";
 import {
+  autorProcessual,
   lerProcesso,
   transacaoProcessual,
   type ContratosProcessuais,
+  type ContextoRegistroProcessual,
   type Processo,
   type TxProcessual,
 } from "./dados-processo.ts";
@@ -62,9 +64,9 @@ export async function lerPublicacao(
 
 export async function registrarMovimentacaoPublicacao(
   tx: TxProcessual,
-  ctx: Contexto,
+  ctx: ContextoRegistroProcessual,
   publicacaoId: bigint,
-  processoId: bigint,
+  processoId: bigint | null,
   descricao: string,
 ) {
   await tx.insert(publicacaoMovimentacao).values({
@@ -73,17 +75,18 @@ export async function registrarMovimentacaoPublicacao(
     processoId,
     descricao,
     criadoEm: ctx.agora,
-    criadoPor: BigInt(ctx.usuario.id),
+    criadoPor: autorProcessual(ctx),
   });
 }
 
 export async function atualizarEventosDasPublicacoes(
   tx: TxProcessual,
-  ctx: Contexto,
+  ctx: ContextoRegistroProcessual,
   itens: EventoPublicacao[],
+  classificar = false,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const autor = BigInt(ctx.usuario.id);
+  const autor = autorProcessual(ctx);
   const eventos = itens.flatMap((item) => {
     const { processoId, publicacaoEtapaId } = item;
     if (
@@ -97,9 +100,11 @@ export async function atualizarEventosDasPublicacoes(
         escritorioId,
         processoId,
         publicacaoEtapaId,
-        dateLog: item.dataDisponibilizacao
-          ? combinarDataHoraSP(item.dataDisponibilizacao, "00:00")
-          : null,
+        dateLog: classificar
+          ? ctx.agora
+          : item.dataDisponibilizacao
+            ? combinarDataHoraSP(item.dataDisponibilizacao, "00:00")
+            : null,
         publicacaoId: item.id,
         criadoEm: ctx.agora,
         criadoPor: autor,
@@ -107,10 +112,16 @@ export async function atualizarEventosDasPublicacoes(
     ];
   });
   if (!eventos.length) return;
-  await tx
-    .insert(processoPublicacoes)
-    .values(eventos)
-    .onConflictDoUpdate({
+  const inserir = tx.insert(processoPublicacoes).values(eventos);
+  if (classificar) {
+    await inserir.onConflictDoNothing({
+      target: [
+        processoPublicacoes.escritorioId,
+        processoPublicacoes.publicacaoId,
+      ],
+    });
+  } else {
+    await inserir.onConflictDoUpdate({
       target: [
         processoPublicacoes.escritorioId,
         processoPublicacoes.publicacaoId,
@@ -121,12 +132,14 @@ export async function atualizarEventosDasPublicacoes(
         dateLog: sql`excluded.date_log`,
       },
     });
+  }
 }
 
 export async function adotarPublicacoesOrfas(
   tx: TxProcessual,
-  ctx: Contexto,
+  ctx: ContextoRegistroProcessual,
   registro: Processo,
+  orfaSemNumeroId?: bigint,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   if (!registro.numeroCnjNumero || registro.escritorioId !== escritorioId)
@@ -136,12 +149,20 @@ export async function adotarPublicacoesOrfas(
     .set({
       processoId: registro.id,
       atualizadoEm: ctx.agora,
-      atualizadoPor: BigInt(ctx.usuario.id),
+      atualizadoPor: autorProcessual(ctx),
     })
     .where(
       and(
         eq(publicacao.escritorioId, escritorioId),
-        eq(publicacao.numeroProcesso, registro.numeroCnjNumero),
+        or(
+          eq(publicacao.numeroProcesso, registro.numeroCnjNumero),
+          orfaSemNumeroId === undefined
+            ? undefined
+            : and(
+                eq(publicacao.id, orfaSemNumeroId),
+                isNull(publicacao.numeroProcesso),
+              ),
+        ),
         isNull(publicacao.processoId),
       ),
     )
@@ -161,7 +182,7 @@ export async function adotarPublicacoesOrfas(
         processoId: registro.id,
         descricao: "Processo vinculado.",
         criadoEm: ctx.agora,
-        criadoPor: BigInt(ctx.usuario.id),
+        criadoPor: autorProcessual(ctx),
       })),
     );
     await atualizarEventosDasPublicacoes(tx, ctx, lote);
@@ -264,30 +285,53 @@ export function vincularPublicacao(
         "Vincule primeiro o processo da publicação.",
         422,
       );
-    const vinculo = await garantirVinculoPrincipal(
+    return vincularPublicacaoAoPrincipal(
       tx,
       ctx,
-      { principalId: destino.id, incidenteId: item.processoId },
+      item.processoId,
+      destino,
       "explicito",
     );
-    if (destino.numeroCnjNumero)
-      await tx
-        .update(publicacao)
-        .set({
-          numeroProcessoPrincipal: destino.numeroCnjNumero,
-          atualizadoEm: ctx.agora,
-          atualizadoPor: BigInt(ctx.usuario.id),
-        })
-        .where(
-          and(
-            eq(publicacao.escritorioId, escritorioId),
-            eq(publicacao.processoId, item.processoId),
-            sql`nullif(btrim(${publicacao.numeroProcessoPrincipal}), '') is null`,
-            sql`${publicacao.numeroProcesso} is distinct from ${destino.numeroCnjNumero}`,
-          ),
-        );
-    return vinculo;
   });
+}
+
+export async function vincularPublicacaoAoPrincipal(
+  tx: TxProcessual,
+  ctx: ContextoRegistroProcessual,
+  incidenteId: bigint,
+  destino: Processo,
+  modo: "explicito" | "automatico",
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  if (destino.escritorioId !== escritorioId)
+    throw new ErroNegocio(
+      "processo_nao_encontrado",
+      "Processo não encontrado.",
+      404,
+    );
+  const vinculo = await garantirVinculoPrincipal(
+    tx,
+    ctx,
+    { principalId: destino.id, incidenteId },
+    modo,
+  );
+  if (vinculo && destino.numeroCnjNumero)
+    await tx
+      .update(publicacao)
+      .set({
+        numeroProcessoPrincipal: destino.numeroCnjNumero,
+        atualizadoEm: ctx.agora,
+        atualizadoPor: autorProcessual(ctx),
+      })
+      .where(
+        and(
+          eq(publicacao.escritorioId, escritorioId),
+          eq(publicacao.processoId, incidenteId),
+          sql`nullif(btrim(${publicacao.numeroProcessoPrincipal}), '') is null`,
+          sql`${publicacao.numeroProcesso} is distinct from ${destino.numeroCnjNumero}`,
+        ),
+      );
+  return vinculo;
 }
 
 export function criarProcessoDaPublicacao(

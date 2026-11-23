@@ -63,7 +63,9 @@
 
 **Testes:** cada RN-PUB(04) e RN-ETP; uma sincronização repetida não duplica; a classificação por palavras-chave usa os casos do relatório.
 
-- [ ] Commit.
+- [x] RN-PUB-001 a RN-PUB-010, RN-PUB-020 a RN-PUB-025, RN-ETP-001 a RN-ETP-004 e RN-ETP-010 em `packages/core/test/publicacoes.test.ts`.
+- [x] Trava cron/manual, dois envios manuais, recuperação após erro, 401/403/404 e escopo do estado em `packages/core/test/publicacoes.test.ts` e `apps/web/test/publicacoes.test.ts`. Horários em `apps/worker/test/agendador.test.ts` e bloqueio do botão em `e2e/publicacoes-sincronizacao.spec.ts`.
+- [x] Commit.
 
 ## Tarefa 07.4 — Prazos
 `prazo.service.ts`: a sugestão automática de prazo (o algoritmo do relatório, RN-PRZ) com `adicionarDiasUteis` (seg–sex) e os dias corridos, **exatamente** como hoje (04-12.1 = opção "manter").

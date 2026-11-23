@@ -4,9 +4,11 @@ import { and, eq, sql } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
 import {
+  autorProcessual,
   lerProcesso,
   transacaoProcessual,
   type ConsultaProcessual,
+  type ContextoRegistroProcessual,
   type ContratosProcessuais,
   type TxProcessual,
 } from "./dados-processo.ts";
@@ -147,7 +149,7 @@ export type VinculoProcessual = { principalId: bigint; incidenteId: bigint };
 
 export async function garantirVinculoPrincipal(
   tx: TxProcessual,
-  ctx: Contexto,
+  ctx: ContextoRegistroProcessual,
   ids: VinculoProcessual,
   modo: "explicito" | "automatico",
 ) {
@@ -200,7 +202,7 @@ export async function garantirVinculoPrincipal(
       processoPrincipalId: principalId,
       processoIncidenteId: incidenteId,
       criadoEm: ctx.agora,
-      criadoPor: BigInt(ctx.usuario.id),
+      criadoPor: autorProcessual(ctx),
     })
     .onConflictDoNothing({
       target: [

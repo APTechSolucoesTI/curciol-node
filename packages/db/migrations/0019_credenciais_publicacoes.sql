@@ -1,0 +1,2 @@
+ALTER TABLE "escritorio_integracao" DROP CONSTRAINT "escritorio_integracao_tipo_ck";--> statement-breakpoint
+ALTER TABLE "escritorio_integracao" ADD CONSTRAINT "escritorio_integracao_tipo_ck" CHECK ("escritorio_integracao"."tipo" in ('apchat', 'apmail', 'smtp', 'publicacoes'));

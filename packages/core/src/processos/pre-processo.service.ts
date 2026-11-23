@@ -1,8 +1,6 @@
 import {
   andamento,
   processo,
-  processoPublicacoes,
-  publicacaoEtapa,
   tipoAndamento,
   tipoProcesso,
 } from "@curciol/db/schema";
@@ -10,12 +8,13 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { atualizarEventoDoAndamento } from "./andamento.service.ts";
 import {
   bloquearEscritorioProcessual,
+  etapasDaTrilha,
   filtroProcesso,
   lerProcesso,
   transacaoProcessual,
-  type ConsultaProcessual,
   type ContratosProcessuais,
   type Processo,
   type TxProcessual,
@@ -57,47 +56,6 @@ export function rotuloNumeroProcesso(
 
 export function identificacaoProcesso(dados: Identificacao) {
   return `#${dados.id} - ${dados.numeroCnjNumero || dados.descricaoPreProcesso || "sem número e sem descrição"}`;
-}
-
-async function etapasDaTrilha(
-  db: ConsultaProcessual,
-  escritorioId: bigint,
-  tipoId: bigint,
-  soPadrao: boolean,
-) {
-  const [tipo] = await db
-    .select({ codigo: tipoProcesso.codigo })
-    .from(tipoProcesso)
-    .where(
-      and(
-        eq(tipoProcesso.escritorioId, escritorioId),
-        eq(tipoProcesso.id, tipoId),
-        isNull(tipoProcesso.excluidoEm),
-      ),
-    );
-  if (!tipo)
-    throw new ErroNegocio(
-      "tipo_processo_nao_encontrado",
-      "Tipo de processo não encontrado.",
-      404,
-    );
-  return db
-    .select()
-    .from(publicacaoEtapa)
-    .where(
-      and(
-        eq(publicacaoEtapa.escritorioId, escritorioId),
-        isNull(publicacaoEtapa.excluidoEm),
-        eq(
-          tipo.codigo === "JUDICIAL"
-            ? publicacaoEtapa.judicial
-            : publicacaoEtapa.extrajudicial,
-          true,
-        ),
-        soPadrao ? eq(publicacaoEtapa.padraoPreProcesso, true) : undefined,
-      ),
-    )
-    .orderBy(asc(publicacaoEtapa.ordemPrioridade), asc(publicacaoEtapa.id));
 }
 
 export function listarEtapasDaTrilha(ctx: Contexto, tipoId: bigint) {
@@ -160,28 +118,7 @@ export async function criarAndamentoInicial(
       })
       .returning();
   }
-  await tx
-    .insert(processoPublicacoes)
-    .values({
-      escritorioId,
-      processoId: id,
-      andamentoId: inicial.id,
-      publicacaoEtapaId: etapa.id,
-      dateLog: inicial.dataAndamento,
-      criadoEm: ctx.agora,
-      criadoPor: BigInt(ctx.usuario.id),
-    })
-    .onConflictDoUpdate({
-      target: [
-        processoPublicacoes.escritorioId,
-        processoPublicacoes.andamentoId,
-      ],
-      set: {
-        processoId: id,
-        publicacaoEtapaId: etapa.id,
-        dateLog: inicial.dataAndamento,
-      },
-    });
+  await atualizarEventoDoAndamento(tx, ctx, inicial);
   return inicial;
 }
 

@@ -68,7 +68,7 @@ export const escritorioIntegracao = pgTable(
   {
     id: identidade(),
     escritorioId: escritorioId().references(() => escritorio.id),
-    tipo: text("tipo", { enum: ["apchat", "apmail", "smtp"] }).notNull(),
+    tipo: text("tipo", { enum: ["apchat", "apmail", "smtp", "publicacoes"] }).notNull(),
     config: jsonb("config")
       .$type<Record<string, unknown>>()
       .default({})
@@ -80,7 +80,7 @@ export const escritorioIntegracao = pgTable(
     unique("escritorio_integracao_tipo_unique").on(t.escritorioId, t.tipo),
     check(
       "escritorio_integracao_tipo_ck",
-      sql`${t.tipo} in ('apchat', 'apmail', 'smtp')`,
+      sql`${t.tipo} in ('apchat', 'apmail', 'smtp', 'publicacoes')`,
     ),
   ],
 );

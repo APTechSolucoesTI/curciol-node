@@ -31,6 +31,7 @@
     "./cadastros-gerais": "./src/cadastros-gerais.ts",
     "./financeiro": "./src/financeiro.ts",
     "./agenda": "./src/agenda.ts",
-    "./atendimento": "./src/atendimento.ts"
+    "./atendimento": "./src/atendimento.ts",
+    "./publicacoes": "./src/publicacoes.ts"
   }
 }

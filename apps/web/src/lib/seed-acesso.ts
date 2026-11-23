@@ -34,6 +34,8 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
       const acoes =
         programa === "atendimento"
           ? [...basicas, "reabrir", "exportar"]
+          : programa === "publicacoes"
+          ? [...basicas, "sincronizar"]
           : programa === "agendamentos"
           ? [...basicas, "exportar"]
           : programa === "financeiro.extrato"
