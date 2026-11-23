@@ -1,0 +1,854 @@
+"use client";
+
+import type {
+  detalharProcesso,
+  listarProcessos,
+} from "@curciol/core/processos/leitura";
+import type { listarEtapasDaTrilha } from "@curciol/core/processos/pre-processo";
+import type { salvarProcesso } from "@curciol/core/processos";
+import { dataISOEmSP } from "@curciol/shared/datas";
+import { Money } from "@curciol/shared/money";
+import {
+  andamentoSchema,
+  processoSchema,
+  vinculoSchema,
+} from "@curciol/shared/processos";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  PageContainer,
+  PageHeader,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  type ColunaDef,
+} from "@curciol/ui";
+import { Eye, Pencil, Plus, Unlink } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useFormContext, useWatch } from "react-hook-form";
+import {
+  api,
+  Campo,
+  Dados,
+  dataVisivel,
+  enviar,
+  EstadoConsulta,
+  Filtro,
+  Formulario,
+  Painel,
+  TabelaProcessual,
+  usarConsulta,
+  usarDados,
+  usarVersao,
+  type Acoes,
+  type Json,
+  type Opcao,
+} from "./comum";
+
+type Lista = Json<Awaited<ReturnType<typeof listarProcessos>>>;
+type Ficha = Json<Awaited<ReturnType<typeof detalharProcesso>>>;
+type ProcessoSalvo = Json<Awaited<ReturnType<typeof salvarProcesso>>>;
+type Etapas = Json<Awaited<ReturnType<typeof listarEtapasDaTrilha>>>;
+type PainelAtivo = { tipo: "ficha"; id: string } | { tipo: "novo" };
+type AcoesProcesso = Acoes & { publicacoes: boolean; requisicoes: boolean };
+const opcoesProcesso = api + "opcoes/processo/";
+const situacoes = [
+  { id: "pre", nome: "Pré-processo" },
+  { id: "definitivo", nome: "Processo" },
+];
+const papeis = [
+  { id: "principal", nome: "Principal deste processo" },
+  { id: "incidente", nome: "Incidente deste processo" },
+];
+const filtrosProcessuais = [
+  ["tipo", "Tipo", "tipos-de-processo"],
+  ["area", "Área", "areas-de-processo"],
+  ["assunto", "Assunto", "assuntos-do-processo"],
+  ["status", "Status", "status-processuais"],
+  ["responsavel", "Responsável", "profissionais"],
+  ["contraparte", "Contraparte", "contrapartes"],
+];
+
+export function RegistroProcessual({
+  acoes,
+  inicial,
+}: {
+  acoes: AcoesProcesso;
+  inicial?: string;
+}) {
+  const [painel, mudarPainel] = useState<PainelAtivo | undefined>(
+    inicial ? { tipo: "ficha", id: inicial } : undefined,
+  );
+  const [filtros, filtrar] = useState<Record<string, string>>({});
+  const [aviso, mostrarAviso] = useState<string | null>(null);
+  const [versao, atualizar] = usarVersao();
+  const fonte = usarConsulta("registro", filtros);
+  const registros = usarDados<Lista>(fonte.endereco, versao, true);
+  const detalhe = usarDados<Ficha>(
+    painel?.tipo === "ficha" ? api + "registro/" + painel.id : undefined,
+    versao,
+  );
+  const abrir = (id: string) => mudarPainel({ tipo: "ficha", id });
+  const colunas: ColunaDef<Lista["itens"][number]>[] = [
+    {
+      id: "acoes",
+      rotulo: "Ações",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Visualizar processo"
+          onClick={() => abrir(row.original.id)}
+        >
+          <Eye aria-hidden="true" />
+        </Button>
+      ),
+    },
+    {
+      id: "numero",
+      rotulo: "Processo",
+      identificadora: true,
+      accessorKey: "numero",
+      cell: ({ row }) => (
+        <span className="font-mono">
+          {row.original.numero ??
+            row.original.descricaoPreProcesso ??
+            "#" + row.original.id}
+        </span>
+      ),
+    },
+    {
+      id: "situacao",
+      rotulo: "Situação",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap gap-1">
+          <Badge variant={row.original.preProcesso ? "progress" : "default"}>
+            {row.original.situacao}
+          </Badge>
+          {!row.original.principal && <Badge>Incidente</Badge>}
+          {row.original.temIncidentes && <Badge>Possui incidentes</Badge>}
+        </div>
+      ),
+    },
+    { id: "tipo", rotulo: "Tipo", accessorKey: "tipo" },
+    { id: "area", rotulo: "Área", accessorKey: "area" },
+    {
+      id: "assunto",
+      rotulo: "Assunto",
+      accessorKey: "assunto",
+      enableSorting: false,
+    },
+    {
+      id: "responsavel",
+      rotulo: "Responsável",
+      accessorKey: "responsavel",
+      enableSorting: false,
+    },
+    { id: "status", rotulo: "Status", accessorKey: "status" },
+  ];
+  function filtro(chave: string) {
+    return {
+      valor: filtros[chave] ?? "",
+      mudar: (valor: string) =>
+        filtrar((atual) => ({ ...atual, [chave]: valor })),
+    };
+  }
+  return (
+    <PageContainer>
+      <PageHeader
+        title="Processos"
+        actions={
+          acoes.criar && (
+            <Button
+              onClick={() => {
+                mostrarAviso(null);
+                mudarPainel({ tipo: "novo" });
+              }}
+            >
+              <Plus aria-hidden="true" />
+              Novo processo
+            </Button>
+          )
+        }
+      />
+      <TabelaProcessual
+        nome="Processos"
+        colunas={colunas}
+        fonte={fonte}
+        consulta={registros}
+        versao={atualizar}
+        limpar={
+          Object.values(filtros).some(Boolean) ? () => filtrar({}) : undefined
+        }
+        ferramentas={
+          <>
+            <Filtro
+              rotulo="Situação"
+              opcoes={situacoes}
+              {...filtro("situacao")}
+            />
+            <details className="max-w-full rounded-md border border-border px-3 py-2">
+              <summary className="cursor-pointer text-sm font-medium">
+                Mais filtros
+              </summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {filtrosProcessuais.map(([chave, rotulo, grupo]) => (
+                  <Filtro
+                    key={chave}
+                    rotulo={rotulo}
+                    url={opcoesProcesso + grupo}
+                    {...filtro(chave)}
+                  />
+                ))}
+              </div>
+            </details>
+          </>
+        }
+      />
+      <Painel
+        aberto={Boolean(painel)}
+        fechar={() => {
+          mostrarAviso(null);
+          mudarPainel(undefined);
+        }}
+        titulo={painel?.tipo === "novo" ? "Novo processo" : "Ficha do processo"}
+        descricao="Dados processuais e registros do escritório"
+      >
+        {painel?.tipo === "novo" && (
+          <FormularioProcesso
+            salvar={async (dados) => {
+              const salvo = await enviar<ProcessoSalvo>("registro", dados);
+              mostrarAviso(salvo.aviso);
+              abrir(salvo.processo.id);
+              atualizar();
+            }}
+          />
+        )}
+        {painel?.tipo === "ficha" && aviso && (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            {aviso}
+          </p>
+        )}
+        {painel?.tipo === "ficha" && (
+          <EstadoConsulta consulta={detalhe} carregar={atualizar}>
+            {(ficha) => (
+              <Detalhe
+                key={ficha.registro.id}
+                ficha={ficha}
+                acoes={acoes}
+                atualizar={atualizar}
+                abrir={abrir}
+                fechar={() => mudarPainel(undefined)}
+              />
+            )}
+          </EstadoConsulta>
+        )}
+      </Painel>
+    </PageContainer>
+  );
+}
+
+export function FormularioProcesso({
+  ficha,
+  incidente = false,
+  numeroDaPublicacao,
+  salvar,
+}: {
+  ficha?: Ficha;
+  incidente?: boolean;
+  numeroDaPublicacao?: string;
+  salvar: (dados: Record<string, unknown>) => Promise<void>;
+}) {
+  const registro = ficha?.registro;
+  const inicial = registro
+    ? {
+        tipoProcessoId: registro.tipoProcessoId,
+        numeroCnjNumero: incidente ? "" : registro.numeroCnjNumero,
+        numeroOutro: incidente ? "" : registro.numeroOutro,
+        preProcesso: !incidente && registro.preProcesso,
+        descricaoPreProcesso: registro.descricaoPreProcesso,
+        tribunalId: registro.tribunalId,
+        foroId: registro.foroId,
+        comarcaId: registro.comarcaId,
+        varaId: registro.varaId,
+        orgaoId: registro.orgaoId,
+        areaId: registro.areaId,
+        assuntoId: registro.assuntoId,
+        responsavelId: registro.responsavelId,
+        envolvimentoId: registro.envolvimentoId,
+        statusProcessualId: registro.statusProcessualId,
+        valorCausa: registro.valorCausa,
+        dataDistribuicaoProtocolo: registro.dataDistribuicaoProtocolo,
+        observacao: registro.observacao,
+        gratuidadeProcessual: registro.gratuidadeProcessual,
+        exibirCliente: registro.exibirCliente,
+        contrapartesIds: ficha.contrapartes.map(({ id }) => id),
+      }
+    : {
+        numeroCnjNumero: numeroDaPublicacao,
+        preProcesso: false,
+        contrapartesIds: [],
+      };
+  return (
+    <Formulario
+      esquema={processoSchema}
+      inicial={inicial}
+      salvar={(dados) =>
+        salvar(incidente ? { ...dados, principalId: registro?.id } : dados)
+      }
+    >
+      <CamposProcesso
+        ficha={ficha}
+        pre={!incidente && Boolean(registro?.preProcesso)}
+        numeroFixo={Boolean(numeroDaPublicacao)}
+      />
+    </Formulario>
+  );
+}
+
+function CamposProcesso({
+  ficha,
+  pre,
+  numeroFixo,
+}: {
+  ficha?: Ficha;
+  pre: boolean;
+  numeroFixo: boolean;
+}) {
+  const { control } = useFormContext();
+  const tipo = useWatch({ control, name: "tipoProcessoId" });
+  const tipos = usarDados<Opcao[]>(opcoesProcesso + "tipos-de-processo");
+  const codigo =
+    tipos.dados?.find(({ id }) => id === tipo)?.codigo ?? ficha?.tipo?.codigo;
+  return (
+    <>
+      <Campo
+        nome="tipoProcessoId"
+        rotulo="Tipo de processo"
+        url={opcoesProcesso + "tipos-de-processo"}
+        obrigatorio
+      />
+      {pre ? (
+        <Campo
+          nome="descricaoPreProcesso"
+          rotulo="Descrição do pré-processo"
+          obrigatorio
+        />
+      ) : (
+        <>
+          <Campo
+            nome="numeroCnjNumero"
+            rotulo={
+              codigo === "EXTRAJUDICIAL" ? "Número do processo" : "Número CNJ"
+            }
+            obrigatorio
+            bloqueado={numeroFixo}
+          />
+          {codigo !== "EXTRAJUDICIAL" && (
+            <Campo nome="numeroOutro" rotulo="Outro número" />
+          )}
+        </>
+      )}
+      {!ficha && !numeroFixo && (
+        <p className="self-end text-sm text-muted-foreground">
+          O cadastro de pré-processo exige um contrato vinculado.
+        </p>
+      )}
+      {codigo === "JUDICIAL" && (
+        <>
+          <Campo
+            nome="tribunalId"
+            rotulo="Tribunal"
+            url={opcoesProcesso + "tribunais"}
+          />
+          <Campo nome="foroId" rotulo="Foro" url={opcoesProcesso + "foros"} />
+          <Campo
+            nome="comarcaId"
+            rotulo="Comarca"
+            url={opcoesProcesso + "comarcas"}
+          />
+          <Campo nome="varaId" rotulo="Vara" url={opcoesProcesso + "varas"} />
+          <Campo nome="valorCausa" tipo="moeda" rotulo="Valor da causa" />
+          <Campo
+            nome="gratuidadeProcessual"
+            tipo="marcacao"
+            rotulo="Gratuidade processual"
+          />
+        </>
+      )}
+      {codigo === "EXTRAJUDICIAL" && (
+        <Campo nome="orgaoId" rotulo="Órgão" url={opcoesProcesso + "orgaos"} />
+      )}
+      <Campo
+        nome="areaId"
+        rotulo="Área"
+        url={opcoesProcesso + "areas-de-processo"}
+      />
+      <Campo
+        nome="assuntoId"
+        rotulo="Assunto"
+        url={opcoesProcesso + "assuntos-do-processo"}
+        dependeDe="areaId"
+        ocultarSemPai
+      />
+      <Campo
+        nome="envolvimentoId"
+        rotulo="Envolvimento"
+        url={opcoesProcesso + "envolvimentos"}
+        dependeDe="tipoProcessoId"
+        ocultarSemPai
+      />
+      <Campo
+        nome="statusProcessualId"
+        rotulo="Status processual"
+        url={opcoesProcesso + "status-processuais"}
+        dependeDe="tipoProcessoId"
+        ocultarSemPai
+      />
+      <Campo
+        nome="responsavelId"
+        rotulo="Responsável"
+        url={opcoesProcesso + "profissionais"}
+        buscar
+      />
+      <Campo
+        nome="contrapartesIds"
+        rotulo="Contrapartes"
+        url={opcoesProcesso + "contrapartes"}
+        buscar
+        multiplas
+      />
+      <Campo
+        nome="dataDistribuicaoProtocolo"
+        rotulo="Data de distribuição ou protocolo"
+        tipo="data"
+      />
+      <Campo
+        nome="exibirCliente"
+        rotulo="Exibir para o cliente"
+        tipo="marcacao"
+      />
+      <Campo nome="observacao" rotulo="Observação" tipo="multilinha" />
+    </>
+  );
+}
+
+function Detalhe({
+  ficha,
+  acoes,
+  atualizar,
+  abrir,
+  fechar,
+}: {
+  ficha: Ficha;
+  acoes: AcoesProcesso;
+  atualizar: () => void;
+  abrir: (id: string) => void;
+  fechar: () => void;
+}) {
+  const { registro, vinculos, contrapartes } = ficha;
+  const base = "registro/" + registro.id;
+  const [edicao, mudarEdicao] = useState(false);
+  const [vincular, mudarVincular] = useState(false);
+  const [incidente, mudarIncidente] = useState(false);
+  return (
+    <div className="grid gap-4">
+      <h2 className="text-xl font-semibold">
+        {registro.numeroCnjNumero ??
+          registro.descricaoPreProcesso ??
+          "Processo #" + registro.id}
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        {acoes.editar && (
+          <Button variant="outline" onClick={() => mudarEdicao(!edicao)}>
+            <Pencil aria-hidden="true" />
+            {edicao ? "Voltar à ficha" : "Editar processo"}
+          </Button>
+        )}
+        {acoes.requisicoes && (
+          <Button variant="outline" asChild>
+            <Link
+              href={
+                "/processos/requisicoes-de-pagamento?processo=" + registro.id
+              }
+            >
+              Requisições de pagamento
+            </Link>
+          </Button>
+        )}
+        {acoes.excluir && (
+          <ConfirmDialog
+            destructive
+            title="Excluir processo"
+            description="Confirme a exclusão deste processo. Os vínculos existentes serão verificados."
+            confirmLabel="Excluir processo"
+            trigger={<Button variant="outline">Excluir processo</Button>}
+            onConfirm={async () => {
+              await enviar(base + "/excluir");
+              fechar();
+              atualizar();
+            }}
+          />
+        )}
+      </div>
+      {edicao ? (
+        <FormularioProcesso
+          ficha={ficha}
+          salvar={async (dados) => {
+            await enviar(base, dados);
+            mudarEdicao(false);
+            atualizar();
+          }}
+        />
+      ) : (
+        <Tabs defaultValue="dados">
+          <TabsList className="h-auto flex-wrap justify-start">
+            <TabsTrigger value="dados">Dados</TabsTrigger>
+            <TabsTrigger value="vinculos">Vínculos</TabsTrigger>
+            <TabsTrigger value="andamentos">Andamentos</TabsTrigger>
+            {acoes.publicacoes && (
+              <TabsTrigger value="publicacoes">Publicações</TabsTrigger>
+            )}
+          </TabsList>
+          <TabsContent value="dados" className="grid gap-4">
+            <Dados
+              campos={[
+                ["Tipo", ficha.tipo?.nome],
+                ["Outro número", registro.numeroOutro],
+                ["Área", ficha.classificacao.area],
+                ["Assunto", ficha.classificacao.assunto],
+                ["Status processual", ficha.classificacao.status],
+                ["Envolvimento", ficha.classificacao.envolvimento],
+                ["Responsável", ficha.classificacao.responsavel],
+                ...(ficha.tipo?.codigo === "JUDICIAL"
+                  ? ([
+                      ["Tribunal", ficha.local.tribunal],
+                      ["Foro", ficha.local.foro],
+                      ["Comarca", ficha.local.comarca],
+                      ["Vara", ficha.local.vara],
+                    ] satisfies [string, string | null][])
+                  : ([["Órgão", ficha.local.orgao]] satisfies [
+                      string,
+                      string | null,
+                    ][])),
+                [
+                  "Distribuição ou protocolo",
+                  dataVisivel(registro.dataDistribuicaoProtocolo),
+                ],
+                ["Conversão", dataVisivel(registro.dataConversao)],
+                [
+                  "Valor da causa",
+                  registro.valorCausa == null
+                    ? null
+                    : Money.of(registro.valorCausa).toFormatoBR(),
+                ],
+                [
+                  "Gratuidade processual",
+                  registro.gratuidadeProcessual ? "Sim" : "Não",
+                ],
+                [
+                  "Visibilidade para o cliente",
+                  ficha.visibilidade.liberada ? "Visível" : "Oculto",
+                ],
+                [
+                  "Contrapartes",
+                  contrapartes.map(({ nome }) => nome).join(", ") || null,
+                ],
+              ]}
+            />
+            {ficha.visibilidade.primeiroOculto && (
+              <p className="text-sm text-muted-foreground">
+                Visibilidade bloqueada pelo processo principal{" "}
+                {ficha.visibilidade.primeiroOculto.numeroCnjNumero ??
+                  "#" + ficha.visibilidade.primeiroOculto.id}
+                .
+              </p>
+            )}
+            {registro.observacao && (
+              <p className="whitespace-pre-wrap break-words text-sm">
+                {registro.observacao}
+              </p>
+            )}
+          </TabsContent>
+          <TabsContent value="vinculos" className="grid gap-4">
+            <div className="flex flex-wrap gap-2">
+              {acoes.editar && (
+                <Button
+                  onClick={() => {
+                    mudarVincular(!vincular);
+                    mudarIncidente(false);
+                  }}
+                >
+                  {vincular ? "Cancelar vínculo" : "Vincular processo"}
+                </Button>
+              )}
+              {acoes.criar && !registro.preProcesso && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    mudarIncidente(!incidente);
+                    mudarVincular(false);
+                  }}
+                >
+                  {incidente ? "Cancelar incidente" : "Criar incidente"}
+                </Button>
+              )}
+            </div>
+            {incidente && (
+              <FormularioProcesso
+                ficha={ficha}
+                incidente
+                salvar={async (dados) => {
+                  await enviar("registro", dados);
+                  mudarIncidente(false);
+                  atualizar();
+                }}
+              />
+            )}
+            {vincular && (
+              <Formulario
+                esquema={vinculoSchema}
+                inicial={{ papel: "incidente" }}
+                salvar={async (dados) => {
+                  await enviar(base + "/vincular", dados);
+                  mudarVincular(false);
+                  atualizar();
+                }}
+              >
+                <Campo
+                  nome="papel"
+                  rotulo="Papel do outro processo"
+                  opcoes={
+                    vinculos.some(
+                      ({ incidenteId }) => incidenteId === registro.id,
+                    )
+                      ? papeis.slice(1)
+                      : papeis
+                  }
+                  obrigatorio
+                />
+                <Campo
+                  nome="outroId"
+                  rotulo="Processo a vincular"
+                  url={opcoesProcesso + "processos"}
+                  obrigatorio
+                  buscar
+                />
+              </Formulario>
+            )}
+            {vinculos.length ? (
+              <ul className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+                {vinculos.map((item) => {
+                  const principal = item.incidenteId === registro.id;
+                  const id = principal ? item.principalId : item.incidenteId;
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center gap-2 py-2"
+                    >
+                      <Badge>{principal ? "Principal" : "Incidente"}</Badge>
+                      <Button variant="link" onClick={() => abrir(id)}>
+                        {(principal ? item.principal : item.incidente) ??
+                          "#" + id}
+                      </Button>
+                      {acoes.editar && (
+                        <ConfirmDialog
+                          destructive
+                          title="Desvincular processo"
+                          description="Confirme a remoção do vínculo entre os processos."
+                          trigger={
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label="Desvincular processo"
+                            >
+                              <Unlink aria-hidden="true" />
+                            </Button>
+                          }
+                          onConfirm={async () => {
+                            await enviar(base + "/desvincular/" + item.id);
+                            atualizar();
+                          }}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState title="Nenhum processo vinculado" />
+            )}
+          </TabsContent>
+          <TabsContent value="andamentos">
+            <Andamentos
+              ficha={ficha}
+              editar={acoes.editar}
+              atualizar={atualizar}
+            />
+          </TabsContent>
+          {acoes.publicacoes && (
+            <TabsContent value="publicacoes">
+              {ficha.publicacoes.length ? (
+                <ul className="grid gap-2">
+                  {ficha.publicacoes.map((item) => (
+                    <li
+                      key={item.id}
+                      className="rounded-md border border-border bg-card p-3"
+                    >
+                      <Link
+                        className="font-medium underline"
+                        href={"/processos/publicacoes?publicacao=" + item.id}
+                      >
+                        {item.titulo ?? "Publicação #" + item.id}
+                      </Link>
+                      <p className="text-sm text-muted-foreground">
+                        {dataVisivel(item.data)} · Prazo{" "}
+                        {dataVisivel(item.prazo)}
+                      </p>
+                      {item.complemento && (
+                        <p className="whitespace-pre-wrap text-sm">
+                          {item.complemento}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState title="Nenhuma publicação vinculada" />
+              )}
+            </TabsContent>
+          )}
+        </Tabs>
+      )}
+    </div>
+  );
+}
+
+function Andamentos({
+  ficha,
+  editar,
+  atualizar,
+}: {
+  ficha: Ficha;
+  editar: boolean;
+  atualizar: () => void;
+}) {
+  const [selecao, selecionar] = useState<string>();
+  const etapas = usarDados<Etapas>(
+    selecao ? api + "registro/" + ficha.registro.id + "/etapas" : undefined,
+  );
+  const item = ficha.andamentos.find(({ id }) => id === selecao);
+  return (
+    <div className="grid gap-4">
+      {editar && (
+        <div>
+          <Button onClick={() => selecionar(selecao ? undefined : "novo")}>
+            {selecao ? "Cancelar edição" : "Novo andamento"}
+          </Button>
+        </div>
+      )}
+      {selecao && (
+        <Formulario
+          key={selecao}
+          esquema={andamentoSchema}
+          inicial={
+            item
+              ? {
+                  data: item.data
+                    ? dataISOEmSP(new Date(item.data))
+                    : undefined,
+                  titulo: item.titulo,
+                  texto: item.texto,
+                  tipoAndamentoId: item.tipoAndamentoId,
+                  publicacaoEtapaId: item.publicacaoEtapaId,
+                  etapaVerificada: item.etapaVerificada,
+                }
+              : { data: dataISOEmSP(new Date()), etapaVerificada: false }
+          }
+          salvar={async (dados) => {
+            await enviar(
+              "registro/" +
+                ficha.registro.id +
+                "/andamento" +
+                (item ? "/" + item.id : ""),
+              dados,
+            );
+            selecionar(undefined);
+            atualizar();
+          }}
+        >
+          <Campo nome="titulo" rotulo="Título" obrigatorio />
+          <Campo
+            nome="data"
+            rotulo="Data do andamento"
+            tipo="data"
+            obrigatorio
+          />
+          <Campo
+            nome="tipoAndamentoId"
+            rotulo="Tipo de andamento"
+            url={opcoesProcesso + "tipos-de-andamento"}
+            obrigatorio
+          />
+          <Campo
+            nome="publicacaoEtapaId"
+            rotulo="Etapa"
+            opcoes={
+              etapas.dados?.map(({ id, etapaNome }) => ({
+                id,
+                nome: etapaNome,
+              })) ?? []
+            }
+          />
+          <Campo
+            nome="etapaVerificada"
+            rotulo="Etapa verificada"
+            tipo="marcacao"
+          />
+          <Campo nome="texto" rotulo="Texto do andamento" tipo="multilinha" />
+        </Formulario>
+      )}
+      {ficha.andamentos.length ? (
+        <ul className="grid gap-2">
+          {ficha.andamentos.map((andamento) => (
+            <li
+              key={andamento.id}
+              className="rounded-lg border border-border bg-card p-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-semibold">{andamento.titulo}</h3>
+                {editar && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Editar andamento"
+                    onClick={() => selecionar(andamento.id)}
+                  >
+                    <Pencil aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {dataVisivel(andamento.data)} · {andamento.tipo}
+                {andamento.etapaVerificada && " · Etapa verificada"}
+              </p>
+              {andamento.texto && (
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                  {andamento.texto}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="Nenhum andamento registrado" />
+      )}
+    </div>
+  );
+}

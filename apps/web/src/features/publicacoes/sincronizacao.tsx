@@ -25,7 +25,13 @@ function mascararData(data: string) {
     .join("/");
 }
 
-export function SincronizacaoPublicacoes({ valores }: { valores: Periodo }) {
+export function SincronizacaoPublicacoes({
+  valores,
+  aoSincronizar,
+}: {
+  valores: Periodo;
+  aoSincronizar?: () => void;
+}) {
   const {
     register,
     setValue,
@@ -108,6 +114,7 @@ export function SincronizacaoPublicacoes({ valores }: { valores: Periodo }) {
       setRetorno(
         `Novas: ${resultado.novas}. Existentes: ${resultado.existentes}. Classificadas: ${resultado.classificadas}.`,
       );
+      aoSincronizar?.();
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 409)
         setExecucao({ emAndamento: true });

@@ -1,6 +1,6 @@
 import { processoVinculo } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
 import {
@@ -234,7 +234,11 @@ export function vincularProcessos(ctx: Contexto, ids: VinculoProcessual) {
   );
 }
 
-export async function desvincularProcessos(ctx: Contexto, id: bigint) {
+export async function desvincularProcessos(
+  ctx: Contexto,
+  id: bigint,
+  processoId?: bigint,
+) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
     const [anterior] = await tx
       .delete(processoVinculo)
@@ -242,6 +246,12 @@ export async function desvincularProcessos(ctx: Contexto, id: bigint) {
         and(
           eq(processoVinculo.escritorioId, escritorioId),
           eq(processoVinculo.id, id),
+          processoId === undefined
+            ? undefined
+            : or(
+                eq(processoVinculo.processoPrincipalId, processoId),
+                eq(processoVinculo.processoIncidenteId, processoId),
+              ),
         ),
       )
       .returning();

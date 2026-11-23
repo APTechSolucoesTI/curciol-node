@@ -16,6 +16,8 @@ import {
 } from "../../../features/financeiro/visoes";
 import { PaginaAgenda } from "../../../features/agenda/pagina";
 import { ConfiguracaoAgenda } from "../../../features/agenda/configuracao";
+import { CadastroProcessual } from "../../../features/processos/catalogo";
+import { eCatalogoProcessual } from "@curciol/shared/processos";
 
 export default async function Placeholder({
   params,
@@ -29,6 +31,12 @@ export default async function Placeholder({
   if (!item) notFound();
   const ctx = await exigirSessaoPagina();
   const pode = (acao: string) => temPermissao(ctx, item.programa + ":" + acao);
+  const catalogo = rota.at(-1);
+  if (rota[0] === "configuracoes" && rota[1] === "processos" && eCatalogoProcessual(catalogo) && pode("ver")) {
+    return <CadastroProcessual catalogo={catalogo} acoes={{ ver: true, criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") }}
+      classificar={catalogo === "etapas-de-andamentos" && pode("editar") && temPermissao(ctx, "publicacoes:editar")}
+      excluirClassificacao={catalogo === "etapas-de-andamentos" && pode("excluir") && temPermissao(ctx, "publicacoes:excluir")} />;
+  }
   if (rota[0] === "agendamentos" && pode("ver")) {
     return <PaginaAgenda listagem={rota[1] === "listagem"} acoes={{
       criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir"),

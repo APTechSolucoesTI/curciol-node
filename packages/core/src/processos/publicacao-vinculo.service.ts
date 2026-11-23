@@ -19,7 +19,10 @@ import {
   type TxProcessual,
 } from "./dados-processo.ts";
 import { garantirVinculoPrincipal } from "./familia.service.ts";
-import { salvarProcessoNaTransacao } from "./processo.service.ts";
+import {
+  salvarProcessoNaTransacao,
+  type EntradaProcesso,
+} from "./processo.service.ts";
 
 export type NivelPublicacao = "PROCESSO" | "PRINCIPAL";
 type Publicacao = typeof publicacao.$inferSelect;
@@ -338,6 +341,7 @@ export function criarProcessoDaPublicacao(
   ctx: Contexto,
   publicacaoId: bigint,
   contratos: ContratosProcessuais,
+  cadastro?: EntradaProcesso,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
     const item = await lerPublicacao(tx, escritorioId, publicacaoId);
@@ -365,34 +369,37 @@ export function criarProcessoDaPublicacao(
             ),
           )
       : [];
-    if (!principal) return { numeroCnjNumero, requerCadastro: true as const };
-    const contrapartes = await tx
-      .select({ id: contraparte.pessoaId })
-      .from(contraparte)
-      .where(
-        and(
-          eq(contraparte.escritorioId, escritorioId),
-          eq(contraparte.processoId, principal.id),
-        ),
-      );
-    const contratosIds = await contratos.listarIds(
-      tx,
-      escritorioId,
-      principal.id,
-    );
+    if (!principal && !cadastro)
+      return { numeroCnjNumero, requerCadastro: true as const };
+    const contrapartes = principal
+      ? await tx
+          .select({ id: contraparte.pessoaId })
+          .from(contraparte)
+          .where(
+            and(
+              eq(contraparte.escritorioId, escritorioId),
+              eq(contraparte.processoId, principal.id),
+            ),
+          )
+      : [];
+    const contratosIds = principal
+      ? await contratos.listarIds(tx, escritorioId, principal.id)
+      : cadastro?.contratosIds;
     const { processo: novo } = await salvarProcessoNaTransacao(
       tx,
       ctx,
       {
-        ...principal,
+        ...(principal ?? cadastro),
         id: undefined,
         numeroCnjNumero,
-        numeroOutro: null,
+        numeroOutro: principal ? null : cadastro?.numeroOutro,
         preProcesso: false,
         descricaoPreProcesso: null,
-        principalId: principal.id,
+        principalId: principal?.id,
         contratosIds,
-        contrapartesIds: contrapartes.map(({ id }) => id),
+        contrapartesIds: principal
+          ? contrapartes.map(({ id }) => id)
+          : cadastro?.contrapartesIds,
       },
       contratos,
     );

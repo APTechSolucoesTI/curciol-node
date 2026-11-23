@@ -213,6 +213,7 @@ export const menu: MenuGrupo[] = [
           grupo("Prazos", "configuracoes/processos/prazos", List, [
             ["Prazos padrões", "prazos-padroes"],
             ["Contagem de prazo", "contagem-de-prazo"],
+            ["Tipos de prazo", "tipos-de-prazo"],
           ]),
         ],
       },

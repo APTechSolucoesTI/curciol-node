@@ -95,8 +95,11 @@
 
 **Testes:** autorização; E2E "sincronizar (fake) → publicação vinculada ao processo → sugestão de prazo → criar tarefa (stub)".
 
-- [ ] Commit.
+- RN-SEG-001, RN-SEG-003 e RN-SEG-006: autenticação, permissões e escopo por escritório em `apps/web/test/processos.test.ts`.
+- RN-PERF-001: paginação de publicações com desempate por identificador, datas iguais e datas ausentes no mesmo arquivo.
+
+- [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela das RN do relatório 04 → teste.
+- [x] Tabela das RN do relatório 04 → teste.
 - [ ] Merge.

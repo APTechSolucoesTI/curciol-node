@@ -1,0 +1,818 @@
+import {
+  andamento,
+  area,
+  assunto,
+  comarca,
+  contraparte,
+  envolvimento,
+  foro,
+  jornal,
+  orgao,
+  pessoa,
+  processo,
+  processoPublicacoes,
+  processoVinculo,
+  publicacao,
+  publicacaoEtapa,
+  publicacaoMovimentacao,
+  publicacaoProfissional,
+  requisicaoPagamento,
+  requisicaoPagamentoCliente,
+  requisicaoPagamentoEtapa2,
+  statusProcessual,
+  statusRequisicaoPagamento,
+  tipoAndamento,
+  tipoProcesso,
+  tiposRequisicaoPagamento,
+  tribunal,
+  vara,
+} from "@curciol/db/schema";
+import { dataISOEmSP, somarDiasEmSP } from "@curciol/shared/datas";
+import { ErroNegocio } from "@curciol/shared/erros";
+import type {
+  listaProcessosSchema,
+  listaPublicacoesSchema,
+  listaRequisicoesSchema,
+} from "@curciol/shared/processos";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { z } from "zod";
+import type { Contexto } from "../contexto.ts";
+import { registrarAuditoria } from "../auditoria.ts";
+import {
+  autorProcessual,
+  lerProcesso,
+  transacaoProcessual,
+} from "./dados-processo.ts";
+import { visibilidadeDoProcesso } from "./familia.service.ts";
+import { estadoProcesso } from "./pre-processo.service.ts";
+import {
+  contarPublicacoes,
+  statusPublicacao,
+} from "./publicacao-acoes.service.ts";
+import { lerPublicacao } from "./publicacao-vinculo.service.ts";
+import {
+  lerRequisicao,
+  type DependenciasRequisicao,
+} from "./requisicao-dados.ts";
+import { listarPagamentos } from "./requisicao-pagamentos.ts";
+import { motivoDaQuitacao } from "./requisicao-quitacao.ts";
+
+export async function nomesDePessoas(ctx: Contexto, ids: bigint[]) {
+  if (!ids.length) return [];
+  return ctx.db
+    .select({ id: pessoa.id, nome: pessoa.nome })
+    .from(pessoa)
+    .where(
+      and(
+        eq(pessoa.escritorioId, BigInt(ctx.escritorioId)),
+        inArray(pessoa.id, ids),
+        isNull(pessoa.excluidoEm),
+      ),
+    )
+    .orderBy(asc(pessoa.nome), asc(pessoa.id));
+}
+
+function id(valor?: string) {
+  return valor ? BigInt(valor) : undefined;
+}
+
+function coincide(campo: unknown, busca: string) {
+  const limpa = busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const marcas = "[\u0300-\u036f]";
+  return sql`strpos(regexp_replace(lower(normalize(coalesce(${campo}, ''), NFD)), ${marcas}, '', 'g'), ${limpa}) > 0`;
+}
+
+export async function listarProcessos(
+  ctx: Contexto,
+  entrada: z.output<typeof listaProcessosSchema>,
+) {
+  const esc = BigInt(ctx.escritorioId);
+  const { page, pageSize, q, situacao, tipo, status, responsavel } = entrada;
+  const areaId = id(entrada.area);
+  const assuntoId = id(entrada.assunto);
+  const contraparteId = id(entrada.contraparte);
+  const tipoId = id(tipo);
+  const statusId = id(status);
+  const responsavelId = id(responsavel);
+  const polo = alias(processoVinculo, "polo");
+  const incidente = alias(processoVinculo, "incidente");
+  const filtro = and(
+    eq(processo.escritorioId, esc),
+    tipoId ? eq(processo.tipoProcessoId, tipoId) : undefined,
+    areaId ? eq(processo.areaId, areaId) : undefined,
+    assuntoId ? eq(processo.assuntoId, assuntoId) : undefined,
+    statusId ? eq(processo.statusProcessualId, statusId) : undefined,
+    responsavelId ? eq(processo.responsavelId, responsavelId) : undefined,
+    situacao ? eq(processo.preProcesso, situacao === "pre") : undefined,
+    contraparteId
+      ? exists(
+          ctx.db
+            .select({ id: contraparte.id })
+            .from(contraparte)
+            .where(
+              and(
+                eq(contraparte.escritorioId, esc),
+                eq(contraparte.processoId, processo.id),
+                eq(contraparte.pessoaId, contraparteId),
+              ),
+            ),
+        )
+      : undefined,
+    q
+      ? coincide(
+          sql`concat_ws(' ', ${processo.numeroCnjNumero}, ${processo.numeroOutro}, ${processo.descricaoPreProcesso})`,
+          q,
+        )
+      : undefined,
+  );
+  const colunas = {
+    numero: processo.numeroCnjNumero,
+    tipo: tipoProcesso.nome,
+    status: statusProcessual.nome,
+    area: area.nome,
+  } as const;
+  const sort = entrada.dir === "desc" ? desc : asc;
+  const [{ total }] = await ctx.db
+    .select({ total: count() })
+    .from(processo)
+    .where(filtro);
+  const itens = await ctx.db
+    .select({
+      id: processo.id,
+      numero: processo.numeroCnjNumero,
+      numeroOutro: processo.numeroOutro,
+      descricaoPreProcesso: processo.descricaoPreProcesso,
+      preProcesso: processo.preProcesso,
+      dataConversao: processo.dataConversao,
+      tipo: tipoProcesso.nome,
+      area: area.nome,
+      assunto: assunto.nome,
+      responsavel: pessoa.nome,
+      status: statusProcessual.nome,
+      principal: sql<boolean>`not ${exists(
+        ctx.db
+          .select({ id: polo.id })
+          .from(polo)
+          .where(
+            and(
+              eq(polo.escritorioId, esc),
+              eq(polo.processoIncidenteId, processo.id),
+            ),
+          ),
+      )}`.mapWith(Boolean),
+      temIncidentes: sql<boolean>`${exists(
+        ctx.db
+          .select({ id: incidente.id })
+          .from(incidente)
+          .where(
+            and(
+              eq(incidente.escritorioId, esc),
+              eq(incidente.processoPrincipalId, processo.id),
+            ),
+          ),
+      )}`.mapWith(Boolean),
+    })
+    .from(processo)
+    .innerJoin(
+      tipoProcesso,
+      and(
+        eq(tipoProcesso.escritorioId, esc),
+        eq(tipoProcesso.id, processo.tipoProcessoId),
+      ),
+    )
+    .leftJoin(
+      area,
+      and(eq(area.escritorioId, esc), eq(area.id, processo.areaId)),
+    )
+    .leftJoin(
+      assunto,
+      and(eq(assunto.escritorioId, esc), eq(assunto.id, processo.assuntoId)),
+    )
+    .leftJoin(
+      pessoa,
+      and(eq(pessoa.escritorioId, esc), eq(pessoa.id, processo.responsavelId)),
+    )
+    .leftJoin(
+      statusProcessual,
+      and(
+        eq(statusProcessual.escritorioId, esc),
+        eq(statusProcessual.id, processo.statusProcessualId),
+      ),
+    )
+    .where(filtro)
+    .orderBy(
+      entrada.sort ? sort(colunas[entrada.sort]) : desc(processo.preProcesso),
+      asc(processo.numeroCnjNumero),
+      asc(processo.id),
+    )
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return {
+    itens: itens.map((item) => ({ ...item, situacao: estadoProcesso(item) })),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export async function detalharProcesso(
+  ctx: Contexto,
+  idProcesso: bigint,
+  incluirPublicacoes = false,
+) {
+  const esc = BigInt(ctx.escritorioId);
+  const registro = await lerProcesso(ctx.db, esc, idProcesso);
+  const [dados] = await ctx.db
+    .select({
+      tipo: { codigo: tipoProcesso.codigo, nome: tipoProcesso.nome },
+      local: {
+        tribunal: tribunal.nome,
+        foro: foro.nome,
+        comarca: comarca.nome,
+        vara: vara.nome,
+        orgao: orgao.nome,
+      },
+      classificacao: {
+        area: area.nome,
+        assunto: assunto.nome,
+        responsavel: pessoa.nome,
+        envolvimento: envolvimento.nome,
+        status: statusProcessual.nome,
+      },
+    })
+    .from(processo)
+    .innerJoin(
+      tipoProcesso,
+      and(
+        eq(tipoProcesso.escritorioId, esc),
+        eq(tipoProcesso.id, processo.tipoProcessoId),
+      ),
+    )
+    .leftJoin(tribunal, eq(tribunal.id, processo.tribunalId))
+    .leftJoin(foro, eq(foro.id, processo.foroId))
+    .leftJoin(comarca, eq(comarca.id, processo.comarcaId))
+    .leftJoin(vara, eq(vara.id, processo.varaId))
+    .leftJoin(orgao, eq(orgao.id, processo.orgaoId))
+    .leftJoin(
+      area,
+      and(eq(area.escritorioId, esc), eq(area.id, processo.areaId)),
+    )
+    .leftJoin(
+      assunto,
+      and(eq(assunto.escritorioId, esc), eq(assunto.id, processo.assuntoId)),
+    )
+    .leftJoin(
+      pessoa,
+      and(eq(pessoa.escritorioId, esc), eq(pessoa.id, processo.responsavelId)),
+    )
+    .leftJoin(
+      envolvimento,
+      and(
+        eq(envolvimento.escritorioId, esc),
+        eq(envolvimento.id, processo.envolvimentoId),
+      ),
+    )
+    .leftJoin(
+      statusProcessual,
+      and(
+        eq(statusProcessual.escritorioId, esc),
+        eq(statusProcessual.id, processo.statusProcessualId),
+      ),
+    )
+    .where(and(eq(processo.escritorioId, esc), eq(processo.id, idProcesso)));
+  const pais = alias(processo, "pais");
+  const filhos = alias(processo, "filhos");
+  const [vinculos, contrapartes, linha, visibilidade, publicacoes] =
+    await Promise.all([
+      ctx.db
+        .select({
+          id: processoVinculo.id,
+          principalId: pais.id,
+          principal: pais.numeroCnjNumero,
+          incidenteId: filhos.id,
+          incidente: filhos.numeroCnjNumero,
+        })
+        .from(processoVinculo)
+        .innerJoin(
+          pais,
+          and(
+            eq(pais.escritorioId, esc),
+            eq(pais.id, processoVinculo.processoPrincipalId),
+          ),
+        )
+        .innerJoin(
+          filhos,
+          and(
+            eq(filhos.escritorioId, esc),
+            eq(filhos.id, processoVinculo.processoIncidenteId),
+          ),
+        )
+        .where(
+          and(
+            eq(processoVinculo.escritorioId, esc),
+            or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
+          ),
+        ),
+      ctx.db
+        .select({ id: pessoa.id, nome: pessoa.nome })
+        .from(contraparte)
+        .innerJoin(
+          pessoa,
+          and(
+            eq(pessoa.escritorioId, esc),
+            eq(pessoa.id, contraparte.pessoaId),
+          ),
+        )
+        .where(
+          and(
+            eq(contraparte.escritorioId, esc),
+            eq(contraparte.processoId, idProcesso),
+          ),
+        ),
+      ctx.db
+        .select({
+          id: andamento.id,
+          titulo: andamento.titulo,
+          texto: andamento.texto,
+          data: andamento.dataAndamento,
+          tipo: tipoAndamento.nome,
+          tipoAndamentoId: andamento.tipoAndamentoId,
+          publicacaoEtapaId: andamento.publicacaoEtapaId,
+          etapaVerificada: andamento.etapaVerificada,
+        })
+        .from(andamento)
+        .innerJoin(
+          tipoAndamento,
+          and(
+            eq(tipoAndamento.escritorioId, esc),
+            eq(tipoAndamento.id, andamento.tipoAndamentoId),
+          ),
+        )
+        .where(
+          and(
+            eq(andamento.escritorioId, esc),
+            eq(andamento.processoId, idProcesso),
+          ),
+        )
+        .orderBy(desc(andamento.dataAndamento), desc(andamento.id))
+        .limit(100),
+      visibilidadeDoProcesso(ctx, idProcesso),
+      incluirPublicacoes
+        ? ctx.db
+            .select({
+              id: publicacao.id,
+              titulo: publicacao.titulo,
+              data: publicacao.dataDisponibilizacao,
+              prazo: publicacao.prazo,
+              complemento: processoPublicacoes.complemento,
+            })
+            .from(publicacao)
+            .leftJoin(
+              processoPublicacoes,
+              and(
+                eq(processoPublicacoes.escritorioId, esc),
+                eq(processoPublicacoes.processoId, idProcesso),
+                eq(processoPublicacoes.publicacaoId, publicacao.id),
+              ),
+            )
+            .where(
+              and(
+                eq(publicacao.escritorioId, esc),
+                eq(publicacao.processoId, idProcesso),
+              ),
+            )
+            .orderBy(
+              sql`${publicacao.dataDisponibilizacao} desc nulls last`,
+              desc(publicacao.id),
+            )
+            .limit(100)
+        : [],
+    ]);
+  return {
+    registro,
+    ...dados,
+    vinculos,
+    contrapartes,
+    andamentos: linha,
+    visibilidade,
+    publicacoes,
+  };
+}
+
+export async function listarPublicacoes(
+  ctx: Contexto,
+  entrada: z.output<typeof listaPublicacoesSchema>,
+) {
+  const esc = BigInt(ctx.escritorioId);
+  const hoje = dataISOEmSP(ctx.agora);
+  const fim = dataISOEmSP(somarDiasEmSP(hoje, 5));
+  const aberto = isNull(publicacao.dataEntrega);
+  const tratamentos = {
+    "nao-tratado": and(
+      aberto,
+      isNull(publicacao.prazo),
+      eq(publicacao.confirmaPrazo, false),
+    ),
+    adicionar: and(aberto, isNotNull(publicacao.prazo)),
+    andamento: sql`false`, // PENDENCIA PEND-044: a fase 12 liga as tarefas persistidas.
+    expirados: and(aberto, lt(publicacao.prazo, hoje)),
+    "a-expirar": and(
+      aberto,
+      gte(publicacao.prazo, hoje),
+      lte(publicacao.prazo, fim),
+    ),
+  };
+  const { cursor, pageSize, q, tratamento, de, ate } = entrada;
+  const limiteCursor =
+    cursor &&
+    (cursor.data === null
+      ? and(
+          isNull(publicacao.dataDisponibilizacao),
+          lt(publicacao.id, cursor.id),
+        )
+      : or(
+          lt(publicacao.dataDisponibilizacao, cursor.data),
+          and(
+            eq(publicacao.dataDisponibilizacao, cursor.data),
+            lt(publicacao.id, cursor.id),
+          ),
+          isNull(publicacao.dataDisponibilizacao),
+        ));
+  const itens = await ctx.db
+    .select({
+      id: publicacao.id,
+      numero: publicacao.numeroProcesso,
+      processoId: publicacao.processoId,
+      titulo: publicacao.titulo,
+      data: publicacao.dataDisponibilizacao,
+      prazo: publicacao.prazo,
+      dataEntrega: publicacao.dataEntrega,
+      confirmaPrazo: publicacao.confirmaPrazo,
+      etapaVerificada: publicacao.etapaVerificada,
+      numeroArquivo: publicacao.numeroArquivo,
+      numeroPublicacao: publicacao.numeroPublicacao,
+      jornal: jornal.nome,
+      etapa: publicacaoEtapa.etapaNome,
+      responsavel: pessoa.nome,
+    })
+    .from(publicacao)
+    .leftJoin(
+      jornal,
+      and(eq(jornal.escritorioId, esc), eq(jornal.id, publicacao.jornalId)),
+    )
+    .leftJoin(
+      publicacaoEtapa,
+      and(
+        eq(publicacaoEtapa.escritorioId, esc),
+        eq(publicacaoEtapa.id, publicacao.publicacaoEtapaId),
+      ),
+    )
+    .leftJoin(
+      processo,
+      and(
+        eq(processo.escritorioId, esc),
+        eq(processo.id, publicacao.processoId),
+      ),
+    )
+    .leftJoin(
+      pessoa,
+      and(eq(pessoa.escritorioId, esc), eq(pessoa.id, processo.responsavelId)),
+    )
+    .where(
+      and(
+        eq(publicacao.escritorioId, esc),
+        limiteCursor,
+        q
+          ? coincide(
+              sql`concat_ws(' ', ${publicacao.numeroProcesso}, ${publicacao.numeroProcessoPrincipal}, ${publicacao.titulo}, ${pessoa.nome})`,
+              q,
+            )
+          : undefined,
+        tratamento ? tratamentos[tratamento] : undefined,
+        de ? gte(publicacao.dataDisponibilizacao, de) : undefined,
+        ate ? lte(publicacao.dataDisponibilizacao, ate) : undefined,
+        entrada.etapa
+          ? eq(publicacao.publicacaoEtapaId, BigInt(entrada.etapa))
+          : undefined,
+        entrada.jornal
+          ? eq(publicacao.jornalId, BigInt(entrada.jornal))
+          : undefined,
+      ),
+    )
+    .orderBy(
+      sql`${publicacao.dataDisponibilizacao} desc nulls last`,
+      desc(publicacao.id),
+    )
+    .limit(pageSize + 1);
+  const pagina = itens.slice(0, pageSize);
+  const ultimo = pagina.at(-1);
+  return {
+    itens: pagina.map((item) => ({
+      ...item,
+      ...statusPublicacao(item, hoje, 0),
+    })),
+    proximo:
+      itens.length > pageSize && ultimo
+        ? (ultimo.data ?? "n") + ":" + ultimo.id
+        : null,
+    contadores: await contarPublicacoes(ctx),
+  };
+}
+
+export async function detalharPublicacao(ctx: Contexto, idPublicacao: bigint) {
+  const esc = BigInt(ctx.escritorioId);
+  return ctx.db.transaction(async (tx) => {
+    const registro = await lerPublicacao(tx, esc, idPublicacao);
+    const [evento] = await tx
+      .select({
+        id: processoPublicacoes.id,
+        complemento: processoPublicacoes.complemento,
+      })
+      .from(processoPublicacoes)
+      .where(
+        and(
+          eq(processoPublicacoes.escritorioId, esc),
+          eq(processoPublicacoes.publicacaoId, idPublicacao),
+        ),
+      );
+    const [vinculo] = registro.processoId
+      ? await tx
+          .select({ id: processoVinculo.processoPrincipalId })
+          .from(processoVinculo)
+          .where(
+            and(
+              eq(processoVinculo.escritorioId, esc),
+              eq(processoVinculo.processoIncidenteId, registro.processoId),
+            ),
+          )
+      : [];
+    const profissionais = await tx
+      .select({
+        id: pessoa.id,
+        nome: pessoa.nome,
+        codigo: publicacaoProfissional.codigoRelacionamento,
+      })
+      .from(publicacaoProfissional)
+      .innerJoin(
+        pessoa,
+        and(
+          eq(pessoa.escritorioId, esc),
+          eq(pessoa.id, publicacaoProfissional.profissionalId),
+        ),
+      )
+      .where(
+        and(
+          eq(publicacaoProfissional.escritorioId, esc),
+          eq(publicacaoProfissional.publicacaoId, idPublicacao),
+        ),
+      );
+    const movimentacoes = await tx
+      .select()
+      .from(publicacaoMovimentacao)
+      .where(
+        and(
+          eq(publicacaoMovimentacao.escritorioId, esc),
+          eq(publicacaoMovimentacao.publicacaoId, idPublicacao),
+        ),
+      )
+      .orderBy(
+        desc(publicacaoMovimentacao.criadoEm),
+        desc(publicacaoMovimentacao.id),
+      )
+      .limit(100);
+    return {
+      registro,
+      evento,
+      principalId: vinculo?.id ?? null,
+      profissionais,
+      movimentacoes,
+    };
+  });
+}
+
+export function salvarComplemento(
+  ctx: Contexto,
+  idPublicacao: bigint,
+  complemento: string | null,
+) {
+  return transacaoProcessual(ctx, async (tx, esc) => {
+    await lerPublicacao(tx, esc, idPublicacao);
+    const filtro = and(
+      eq(processoPublicacoes.escritorioId, esc),
+      eq(processoPublicacoes.publicacaoId, idPublicacao),
+    );
+    const [antes] = await tx.select().from(processoPublicacoes).where(filtro);
+    if (!antes)
+      throw new ErroNegocio(
+        "evento_nao_encontrado",
+        "Evento da publicação não encontrado.",
+        404,
+      );
+    const [depois] = await tx
+      .update(processoPublicacoes)
+      .set({
+        complemento,
+        atualizadoEm: ctx.agora,
+        atualizadoPor: autorProcessual(ctx),
+      })
+      .where(filtro)
+      .returning();
+    await registrarAuditoria(tx, ctx, {
+      entidade: "processo_publicacoes",
+      entidadeId: depois.id,
+      acao: "alterar",
+      antes,
+      depois,
+    });
+    return depois;
+  });
+}
+
+export async function listarRequisicoes(
+  ctx: Contexto,
+  entrada: z.output<typeof listaRequisicoesSchema>,
+) {
+  const esc = BigInt(ctx.escritorioId);
+  const { page, pageSize, q, processoId, tipoId, statusId } = entrada;
+  const devedor = alias(pessoa, "devedor");
+  const filtro = and(
+    eq(requisicaoPagamentoCliente.escritorioId, esc),
+    processoId
+      ? eq(requisicaoPagamento.processoId, BigInt(processoId))
+      : undefined,
+    tipoId
+      ? eq(requisicaoPagamento.tiposRequisicaoPagamentoId, BigInt(tipoId))
+      : undefined,
+    statusId
+      ? eq(
+          requisicaoPagamentoCliente.statusRequisicaoPagamentoId,
+          BigInt(statusId),
+        )
+      : undefined,
+    q
+      ? coincide(
+          sql`concat_ws(' ', ${processo.numeroCnjNumero}, ${pessoa.nome}, ${devedor.nome})`,
+          q,
+        )
+      : undefined,
+  );
+  const vinculos = ctx.db
+    .select({
+      id: requisicaoPagamentoCliente.id,
+      requisicaoId: sql<bigint>`${requisicaoPagamento.id}`
+        .mapWith(requisicaoPagamento.id)
+        .as("requisicao_id"),
+      numero: processo.numeroCnjNumero,
+      cliente: sql<string>`${pessoa.nome}`.as("cliente"),
+      devedor: sql<string>`${devedor.nome}`.as("devedor"),
+      tipo: sql<string>`${tiposRequisicaoPagamento.nome}`.as("tipo"),
+      status: sql<string>`${statusRequisicaoPagamento.nome}`.as("status"),
+      dataBase: requisicaoPagamentoCliente.dataBase,
+      valor: requisicaoPagamentoCliente.valor,
+    })
+    .from(requisicaoPagamentoCliente)
+    .innerJoin(
+      requisicaoPagamento,
+      and(
+        eq(requisicaoPagamento.escritorioId, esc),
+        eq(
+          requisicaoPagamento.id,
+          requisicaoPagamentoCliente.requisicaoPagamentoId,
+        ),
+      ),
+    )
+    .innerJoin(
+      processo,
+      and(
+        eq(processo.escritorioId, esc),
+        eq(processo.id, requisicaoPagamento.processoId),
+      ),
+    )
+    .innerJoin(
+      pessoa,
+      and(
+        eq(pessoa.escritorioId, esc),
+        eq(pessoa.id, requisicaoPagamentoCliente.pessoaId),
+      ),
+    )
+    .innerJoin(
+      devedor,
+      and(
+        eq(devedor.escritorioId, esc),
+        eq(devedor.id, requisicaoPagamentoCliente.entidadeDevedoraId),
+      ),
+    )
+    .innerJoin(
+      tiposRequisicaoPagamento,
+      and(
+        eq(tiposRequisicaoPagamento.escritorioId, esc),
+        eq(
+          tiposRequisicaoPagamento.id,
+          requisicaoPagamento.tiposRequisicaoPagamentoId,
+        ),
+      ),
+    )
+    .innerJoin(
+      statusRequisicaoPagamento,
+      and(
+        eq(statusRequisicaoPagamento.escritorioId, esc),
+        eq(
+          statusRequisicaoPagamento.id,
+          requisicaoPagamentoCliente.statusRequisicaoPagamentoId,
+        ),
+      ),
+    )
+    .where(filtro)
+    .as("vinculos");
+  const [{ total }] = await ctx.db.select({ total: count() }).from(vinculos);
+  const itens = await ctx.db
+    .select()
+    .from(vinculos)
+    .orderBy(
+      desc(vinculos.requisicaoId),
+      asc(vinculos.cliente),
+      asc(vinculos.id),
+    )
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { itens, total, page, pageSize };
+}
+
+export async function detalharRequisicao(
+  ctx: Contexto,
+  idRequisicao: bigint,
+  deps: DependenciasRequisicao,
+  credorFiltrado?: bigint,
+) {
+  const esc = BigInt(ctx.escritorioId);
+  return ctx.db.transaction(async (tx) => {
+    const { requisicao, tipo } = await lerRequisicao(tx, esc, idRequisicao);
+    const clientes = await tx
+      .select({
+        credor: requisicaoPagamentoCliente,
+        nome: pessoa.nome,
+        nascimentoAbertura: pessoa.dtNascimentoAbertura,
+      })
+      .from(requisicaoPagamentoCliente)
+      .innerJoin(
+        pessoa,
+        and(
+          eq(pessoa.escritorioId, esc),
+          eq(pessoa.id, requisicaoPagamentoCliente.pessoaId),
+        ),
+      )
+      .where(
+        and(
+          eq(requisicaoPagamentoCliente.escritorioId, esc),
+          eq(requisicaoPagamentoCliente.requisicaoPagamentoId, idRequisicao),
+          credorFiltrado
+            ? eq(requisicaoPagamentoCliente.id, credorFiltrado)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(pessoa.nome));
+    if (credorFiltrado && !clientes.length)
+      throw new ErroNegocio(
+        "credor_nao_encontrado",
+        "Cliente da requisição não encontrado.",
+        404,
+      );
+    const selecionado = clientes[0];
+    if (!credorFiltrado || !selecionado) return { requisicao, tipo, clientes };
+    const { credor } = selecionado;
+    const [expedicao] = await tx
+      .select()
+      .from(requisicaoPagamentoEtapa2)
+      .where(
+        and(
+          eq(requisicaoPagamentoEtapa2.escritorioId, esc),
+          eq(requisicaoPagamentoEtapa2.requisicaoPagamentoClienteId, credor.id),
+        ),
+      );
+    const pagamentos = await listarPagamentos(tx, credor);
+    return {
+      requisicao,
+      tipo,
+      clientes,
+      expedicao,
+      pagamentos,
+      motivoQuitacao: await motivoDaQuitacao(tx, credor, deps),
+    };
+  });
+}

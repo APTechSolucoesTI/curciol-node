@@ -51,6 +51,7 @@
 | 2026-11-23 | 07.3 | Importação, classificação, trava compartilhada, execução por escritório e painel de sincronização. | `d543d40` |
 | 2026-11-23 | 07.4 | Sugestão, cálculo e confirmação de prazos, destaque textual, datas manuais e propagação confirmada para tarefas. | `0e8273a` |
 | 2026-11-23 | 07.5 | Cadastro de requisições, expedição DEPRE, pagamentos e MLE, exclusão protegida e máquina de quitação ligada ao recálculo financeiro. | feat(processos): implementar requisições de pagamento |
+| 2026-11-23 | 07.6 | API e telas de processos, vínculos, andamentos, publicações com keyset, prazos, requisições e cadastros processuais. | feat(processos): entregar API e telas processuais |
 
 ## Autorrevisão PRE.1
 
@@ -160,3 +161,12 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - Documentos, contratos e pré-processo possuem operações e formulários testados por adaptadores simulados. Os provedores reais e os itens das integrações na linha do tempo continuam nas fases 07, 08, 10 e 11 em PEND-037 e PEND-038. PEND-039 e PEND-040 registram o tratamento de texto e da cobrança zerada.
 - A primeira verificação na `main` atingiu o limite de conexões do PostgreSQL de testes durante o E2E. O servidor web passou a reutilizar um pool por processo mesmo quando o Next recarrega módulos. A nova verificação passou em lint, typecheck, 277 testes, build e 18 E2E.
 - Lint, typecheck, 275 testes, build e 18 E2E passaram na branch. O navegador confirmou reserva, iniciou atendimento, registrou histórico e verificou o bloqueio após finalizar. A listagem e a ficha foram conferidas em desktop claro, tablet escuro e celular claro.
+
+## Resumo da fase 07 — Processos, publicações e prazos
+
+- As seis tarefas entregaram esquema processual, família e pré-processo, integração de publicações com trava, sugestão de prazos, requisições em etapas, cadastros, API e telas. A API usa os serviços do domínio para gravar dados, com permissões por programa e referências por escritório.
+- A cobertura teve 70/70 regras do relatório 04, 5/5 regras aplicáveis do relatório 13 e 2/2 do relatório 06. Os exemplos mantêm 04/12/2026 para 15 dias úteis e 28/11/2026 para prazo corrido, com o protocolo DEPRE separado em número e data.
+- A revisão conferiu números ausentes de pré-processos, o desempate da paginação de publicações, a proteção contra ciclos e segundos principais, o tratamento de publicações órfãs, a reclassificação que preserva andamentos, a exclusão com dependências e a quitação baseada na conta a receber.
+- A revisão de segurança conferiu 401, 403 e 404 de outro escritório, escopo por escritório, CSRF, parâmetros SQL, preservação da auditoria na sincronização, chaves cifradas e exibição textual das publicações e sugestões.
+- Lint, typecheck, 320 testes e build passaram. Os três cenários de navegador repetidos em série passaram, incluindo publicação simulada, confirmação do prazo, rascunho de tarefa, criação de incidente e abertura da ficha após o cadastro de processo. A inspeção visual cobriu desktop claro, tablet escuro e celular escuro, com teste de navegação por teclado nas abas.
+- PEND-041 a PEND-047 registram decisões de migração e as ligações com os módulos de contratos, levantamentos, mensageria e tarefas. O assistente de requisições usa clientes dos contratos, e a publicação informa os dados do rascunho da tarefa.
