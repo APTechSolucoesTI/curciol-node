@@ -124,34 +124,45 @@ it("05/RN-FIN-006 05/RN-FIN-007: mantém dia de origem e atribui a diferença à
   ).toEqual(["66.66", "66.66", "66.68"]);
 });
 
-it("mantém a soma exata e parcelas não negativas para ambos os tipos de contrato", () => {
-  for (const solidario of [true, false]) {
-    for (const valor of [
-      "0.01",
-      "0.10",
-      "19.99",
-      "100.00",
-      "200.00",
-      "999999999999.99",
-    ]) {
-      for (const numero of [1, 2, 3, 7, 24, 250, 2000]) {
-        const parcelas = gerarParcelasContrato(
-          Money.of(valor),
-          numero,
-          "2026-01-31",
-          solidario,
-        );
-        const soma = parcelas.reduce((total, parcela) => {
-          expect(Money.of(parcela.valor).compare("0")).toBeGreaterThanOrEqual(
-            0,
-          );
-          return total.plus(parcela.valor);
-        }, Money.of("0"));
-        expect(soma.toString()).toBe(valor);
-      }
+function conferirSomaDasParcelas(
+  valor: string,
+  numero: number,
+  solidario: boolean,
+) {
+  const parcelas = gerarParcelasContrato(
+    Money.of(valor),
+    numero,
+    "2026-01-31",
+    solidario,
+  );
+  const soma = parcelas.reduce((total, parcela) => {
+    expect(Money.of(parcela.valor).compare("0")).toBeGreaterThanOrEqual(0);
+    return total.plus(parcela.valor);
+  }, Money.of("0"));
+  expect(soma.toString()).toBe(valor);
+}
+
+it.each(["0.01", "0.10", "19.99", "100.00", "200.00", "999999999999.99"])(
+  "mantém a soma exata de %s para os dois tipos e até 2.000 parcelas",
+  (valor) => {
+    for (const solidario of [true, false])
+      for (const numero of [1, 2, 3, 7, 24, 250, 2000])
+        conferirSomaDasParcelas(valor, numero, solidario);
+  },
+);
+
+it.each([true, false])(
+  "mantém a soma exata em 100 valores pseudoaleatórios com solidariedade %s",
+  (solidario) => {
+    let semente = solidario ? 42n : 97n;
+    for (let i = 0; i < 100; i++) {
+      semente = (1664525n * semente + 1013904223n) % 4294967296n;
+      const centavos = (semente % 10000000n).toString().padStart(3, "0");
+      const valor = `${centavos.slice(0, -2)}.${centavos.slice(-2)}`;
+      conferirSomaDasParcelas(valor, 1 + Number(semente % 60n), solidario);
     }
-  }
-});
+  },
+);
 
 it("responde 409 ao gerar financeiro cancelado e exige assinatura para gerar já quitado", () => {
   expect(() => exigirStatusParaFinanceiro("cancelado")).toThrow(

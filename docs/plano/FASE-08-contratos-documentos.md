@@ -120,5 +120,5 @@
 | RN-FIN-001 a 011, 020 a 023 e 031 | `packages/core/test/contrato-financeiro.test.ts`. Parcelas, datas e centavos também em `packages/core/test/contratos-pagamentos.test.ts`, `packages/shared/test/datas.test.ts` e `packages/shared/test/money.test.ts`. |
 | RN-FIN-030 | `packages/core/test/contratos.test.ts` |
 
-- [ ] Tabela RN-CTR/DOC/FIN(05) → teste.
-- [ ] Merge.
+- [x] Tabela RN-CTR/DOC/FIN(05) → teste.
+- [x] Merge.

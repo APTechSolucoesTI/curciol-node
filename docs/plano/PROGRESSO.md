@@ -179,3 +179,13 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - A rodada completa de navegador passou na branch com 20 testes em série. O merge foi feito localmente na `main`.
 - PEND-041 a PEND-047 registram decisões de migração e as ligações com os módulos de contratos, levantamentos, mensageria e tarefas. O assistente de requisições usa clientes dos contratos, e a publicação informa os dados do rascunho da tarefa.
 - A validação do merge `764a8a7` na `main` passou em lint, typecheck, 320 testes, build e 20 testes de navegador em série.
+
+## Resumo da fase 08 — Contratos e documentos
+
+- As sete tarefas entregaram o esquema, o preenchimento de Word, a conversão de PDF em fila, as variáveis dos modelos, o cadastro do contrato, os pagamentos e as telas. Os documentos de atendimento usam os modelos e a fila da mesma fase.
+- O relatório 05 tem 48 regras com teste e uma retirada expressa em MUDANCAS, RN-CTR-015. A tabela de cobertura está no arquivo da fase. A revisão conferiu os exemplos de rateio, os vencimentos de 29 a 31, a conta solidária, o desfazimento, os vínculos históricos e a preservação do descritivo manual. O parcelamento passou em 200 valores pseudoaleatórios reproduzíveis e nos extremos com até 2.000 parcelas.
+- A revisão de segurança conferiu o escopo de escritório e autoria em consultas e arquivos, as permissões de status, repasse, exportação e invalidação, o armazenamento privado e o escape de conteúdo em documentos. A emissão com erro de conversão pode ser retomada no assistente usando o número já reservado.
+- O filtro do extrato passou a incluir o processo selecionado, seus incidentes e as contas sem processo direto vinculadas pelo contrato. A consulta é compartilhada com a exportação. PEND-031 foi atualizada.
+- O navegador percorreu upload de modelo, falha e retomada, downloads, uma conta de R$ 1.000,00 e o vínculo ao pré-processo. A ficha foi inspecionada em desktop claro, tablet escuro e celular claro. O teste confirmou a seleção da aba Documentos pelo teclado.
+- Lint, typecheck, 436 testes, build, 21 cenários de navegador e cobertura RN passaram na branch. Os cenários usaram `CURCIOL_E2E_BUILD=1` para testar o build compilado com o PostgreSQL isolado. A execução em desenvolvimento havia atingido limites durante a compilação sob demanda.
+- PEND-038 e PEND-048 a PEND-056 registram as integrações e decisões. A exportação usa XLSX para planilhas. O vínculo de repasses do desfazimento com a tabela real segue na fase 09 em PEND-053.
