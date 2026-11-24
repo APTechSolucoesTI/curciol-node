@@ -54,6 +54,11 @@ import {
   type Movimento,
 } from "./extrato.service.ts";
 import { exigirAcaoFinanceira } from "./permissoes-financeiras.ts";
+import {
+  exigirContaGeradaEditavel,
+  registrarRecebimentoLevantamento,
+  retirarRecebimentoLevantamento,
+} from "../levantamentos/levantamento-baixas.ts";
 
 type Distribuicao =
   { modo: "proporcional" } | { modo: "profissional"; pessoaId: bigint };
@@ -449,6 +454,8 @@ export async function gravarBaixa(
     antes: parcela,
     depois: novaParcela,
   });
+  if (tipo === "receber" && atual.requisicaoPagamentoId !== null)
+    await registrarRecebimentoLevantamento(tx, ctx, atual, novaParcela, movimento, parcial);
   return { parcela: novaParcela, movimento };
 }
 
@@ -462,6 +469,7 @@ export async function reverterBaixa(
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   exigirMovimentoEmVigor(origem);
+  await retirarRecebimentoLevantamento(tx, ctx, parcela, origem, parcial);
   const [movimento] = await estornarExtratos(tx, ctx, [origem], motivo);
   const remanescentes = await tx
     .select({
@@ -747,6 +755,7 @@ export async function excluirConta(
     const motivo = exigirMotivo(justificativa);
     const atual = await travarConta(tx, escritorioId, contaId);
     if (atual.canceladoEm) return atual;
+    await exigirContaGeradaEditavel(tx, escritorioId, contaId);
     if (
       atual.requisicaoPagamentoId !== null ||
       atual.contaOrigemId !== null ||

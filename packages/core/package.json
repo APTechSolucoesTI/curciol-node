@@ -37,6 +37,7 @@
     "./contratos/documentos": "./src/contratos/documento.service.ts",
     "./contratos/vinculos-processuais": "./src/contratos/vinculos-processuais.ts",
     "./contratos/variaveis": "./src/contratos/variaveis.ts",
+    "./levantamentos": "./src/levantamentos/levantamento.service.ts",
     "./processos": "./src/processos/processo.service.ts",
     "./processos/familia": "./src/processos/familia.service.ts",
     "./processos/pre-processo": "./src/processos/pre-processo.service.ts",

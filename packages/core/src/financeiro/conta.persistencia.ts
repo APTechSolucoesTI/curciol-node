@@ -19,6 +19,7 @@ import { Money } from "@curciol/shared/money";
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { atualizarRequisicaoDaContaLevantamento } from "../levantamentos/levantamento-requisicao.ts";
 import { filtroPapelPessoa } from "../pessoas/leitura.service.ts";
 import { atualizarPorConta } from "../processos/requisicao-quitacao.ts";
 import {
@@ -107,12 +108,15 @@ export async function recalcularConta(
     })
     .where(filtroConta(atual.escritorioId, atual.id))
     .returning();
-  if (depois.requisicaoPagamentoId !== null && ctx.financeiroRequisicao) {
+  if (depois.requisicaoPagamentoId !== null) {
     const [tipo] = await tx.select({ codigo: tipoConta.codigo }).from(tipoConta).where(and(
       eq(tipoConta.escritorioId, depois.escritorioId), eq(tipoConta.id, depois.tipoContaId),
     ));
-    if (tipo?.codigo === "receber")
-      await atualizarPorConta(tx, ctx, { ...depois, tipo: "receber" }, ctx.financeiroRequisicao);
+    if (tipo?.codigo === "receber") {
+      const atualizada = await atualizarRequisicaoDaContaLevantamento(tx, ctx, depois);
+      if (!atualizada && ctx.financeiroRequisicao)
+        await atualizarPorConta(tx, ctx, { ...depois, tipo: "receber" }, ctx.financeiroRequisicao);
+    }
   }
   return depois;
 }

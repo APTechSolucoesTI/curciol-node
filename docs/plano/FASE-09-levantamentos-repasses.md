@@ -41,7 +41,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** as RN de geração; gerar duas vezes → 409; desfazer restaura o estado anterior.
 
-- [ ] Commit.
+- A geração e o desfazimento usam transação por pagamento. A desquitação reverte o saldo, preserva o histórico do extrato e remove as contas daquele recebimento. A baixa seguinte recompõe o valor ao cliente e atualiza a requisição. As contas a pagar dos colaboradores são ligadas aos fluxos de baixa na 09.6.
+- [x] Commit.
 
 ## Tarefa 09.5 — Prestação de contas
 `prestacao-contas.service.ts`: a carta ao cliente em PDF (pdfmake, A4 retrato) e em DOCX (Calibri 11), com o layout do relatório §8.1 e o rótulo novo.

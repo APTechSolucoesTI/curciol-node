@@ -6,6 +6,7 @@ import { dataISOEmSP } from "@curciol/shared/datas";
 import { Money } from "@curciol/shared/money";
 import { and, asc, eq } from "drizzle-orm";
 import type { Contexto } from "../contexto.ts";
+import { dataCivilLevantamento } from "../levantamentos/calculo.ts";
 import {
   autorProcessual,
   lerProcesso,
@@ -227,6 +228,45 @@ export async function exigirPagamentoSemFinanceiro(
     );
 }
 
+const valoresConciliados = ["valorBrutoDepositado", "valorMle", ...descontos] as const;
+
+function conflitoDadosConciliados(): never {
+  throw conflito(
+    "Este pagamento já tem o financeiro gerado: data do depósito, valor bruto, descontos, valor do MLE e processo não podem ser alterados. Desfaça o financeiro antes de alterar.",
+  );
+}
+
+function mesmoValorConciliado(atual: string | null, proposto: string | null) {
+  if (atual === null || proposto === null) return atual === proposto;
+  const texto = proposto.trim();
+  const normalizado = texto.includes(",") && /^\d{1,3}(?:\.\d{3})+,\d+$/u.test(texto)
+    ? texto.replaceAll(".", "").replace(",", ".")
+    : texto.replace(",", ".");
+  return /^\d+(?:\.\d+)?$/u.test(normalizado) &&
+    Money.of(normalizado).round().equals(atual);
+}
+
+function preservarDadosConciliados(atual: Pagamento, entrada?: EntradaPagamento) {
+  const enviados = { ...entrada };
+  if (enviados.processoFilhoId !== undefined && enviados.processoFilhoId !== atual.processoFilhoId)
+    conflitoDadosConciliados();
+  if (enviados.dataDeposito !== undefined) {
+    if (enviados.dataDeposito !== null &&
+      dataCivilLevantamento(enviados.dataDeposito) !== atual.dataDeposito)
+      conflitoDadosConciliados();
+    if (enviados.dataDeposito === null && atual.dataDeposito !== null)
+      conflitoDadosConciliados();
+    enviados.dataDeposito = atual.dataDeposito;
+  }
+  for (const campo of valoresConciliados) {
+    const enviado = enviados[campo];
+    if (enviado === undefined) continue;
+    if (!mesmoValorConciliado(atual[campo], enviado)) conflitoDadosConciliados();
+    delete enviados[campo];
+  }
+  return enviados;
+}
+
 export async function gravarPagamento(
   tx: TxProcessual,
   ctx: Contexto,
@@ -239,18 +279,23 @@ export async function gravarPagamento(
   const pagamentos = await listarPagamentos(tx, credor);
   const ultimo = pagamentos.at(-1);
   if (!entrada && (!mle || ultimo)) return null;
+  const entradaId = entrada?.id;
   const atual =
-    entrada?.id !== undefined
-      ? pagamentos.find((p) => p.id === entrada.id)
+    entradaId !== undefined
+      ? pagamentos.find((p) => p.id === entradaId)
       : mle || (!entrada?.novo && !ultimo?.dataDeposito)
         ? ultimo
         : undefined;
-  if (entrada?.id !== undefined && !atual)
+  if (entradaId !== undefined && !atual)
     throw naoEncontrado("Pagamento da requisição não encontrado.");
   if (!mle && !atual && ultimo?.dataDeposito && !entrada?.novo) return null;
   if (mle && entrada?.novo)
     throw invalida("O pagamento de MLE usa o primeiro ciclo.");
-  if (atual) await exigirPagamentoSemFinanceiro(tx, credor, [atual.id], deps);
+  const conciliado = atual &&
+    (await deps.conferirFinanceiro(tx, credor.escritorioId, [atual.id])).length > 0
+      ? atual
+      : null;
+  if (conciliado) entrada = preservarDadosConciliados(conciliado, entrada);
   const base = { ...atual, ...entrada };
   const processoFilhoId = mle ? requisicao.processoId : base.processoFilhoId;
   if (!processoFilhoId)
@@ -292,6 +337,11 @@ export async function gravarPagamento(
     contaIndicadaMle:
       (mle ? credor.contaIndicadaMle : base.contaIndicadaMle)?.trim() || null,
   };
+  if (conciliado && (
+    campos.processoFilhoId !== conciliado.processoFilhoId ||
+    campos.dataDeposito !== conciliado.dataDeposito ||
+    valoresConciliados.some((campo) => campos[campo] !== conciliado[campo])
+  )) conflitoDadosConciliados();
   if (campos.contaIndicadaMle && campos.contaIndicadaMle.length > 255)
     throw invalida("A conta indicada deve ter até 255 caracteres.");
   const [registro] = atual

@@ -5,6 +5,7 @@ import {
   contratosParaProcessos,
   contratosProcessuais,
 } from "@curciol/core/contratos/vinculos-processuais";
+import { conferirFinanceiroLevantamento } from "@curciol/core/levantamentos";
 import { salvarAndamento } from "@curciol/core/processos/andamento";
 import {
   listarEtapasDaTrilha,
@@ -175,7 +176,7 @@ export type AdaptadoresProcessos = {
   ) => Promise<{ id: string }>;
 };
 
-// PENDENCIA PEND-044 e PEND-046: tarefas e financeiro de requisições entram nas fases 12 e 09.
+// PENDENCIA PEND-044: tarefas de publicações entram na fase 12.
 const semTarefas: TarefasDaPublicacao = {
   listar: async () => [],
   atualizarPrazo: async () => {},
@@ -189,7 +190,7 @@ function dependenciasRequisicao(
     portas.requisicoes ?? {
       clientesDoProcesso,
       conferirFinanceiro:
-        ctx.financeiroRequisicao?.conferirFinanceiro ?? (async () => []),
+        ctx.financeiroRequisicao?.conferirFinanceiro ?? conferirFinanceiroLevantamento,
     }
   );
 }

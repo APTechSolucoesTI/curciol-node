@@ -6,6 +6,7 @@ import {
   lancamentoProfissional,
   lancamentoProfissionalAjuste,
   pessoa,
+  repasseColaborador,
   tipoDocFinanceiroPadrao,
   tipoDocumentoFinanceiro,
 } from "@curciol/db/schema";
@@ -554,7 +555,12 @@ async function carregarDesfazer(
     conflitoContrato(
       `A parcela ${recebida.parcela} de ${formatarBR(recebida.dtVencimento)} tem histórico de recebimento.`,
     );
-  if (await dependencias.parcelaComRepasse?.(tx, escritorioId, ids))
+  const [repasse] = await tx.select({ id: repasseColaborador.id })
+    .from(repasseColaborador).where(and(
+      eq(repasseColaborador.escritorioId, escritorioId),
+      inArray(repasseColaborador.lancamentoReceberId, ids),
+    )).limit(1);
+  if (repasse || await dependencias.parcelaComRepasse?.(tx, escritorioId, ids))
     conflitoContrato(
       "Uma parcela deste pagamento já gerou repasse a colaborador.",
     );

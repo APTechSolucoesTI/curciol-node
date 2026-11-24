@@ -62,6 +62,7 @@
 | 2026-11-24 | 09.1 | Esquema de levantamentos, repasses e contas do cliente, ficha única por pagamento, chaves por escritório e um destinatário do resíduo por parceria. Lint, typecheck, 438 testes e build passaram. | feat(levantamentos): criar esquema financeiro e de repasses |
 | 2026-11-24 | 09.2 | Cálculo do levantamento e rateio de honorários em centavos. Os 20 casos da planilha, os valores intermediários e a atribuição do resíduo ao participante marcado foram conferidos. Lint, typecheck, 462 testes e build passaram. | feat(levantamentos): calcular honorários e rateios do levantamento |
 | 2026-11-24 | 09.3 | Parcerias por escritório, validando a soma de 100% por período, o destinatário do resíduo, o cálculo em dias corridos e a composição Previdência. Edições preservam os repasses anteriores. Lint, typecheck, 502 testes e build passaram. | feat(levantamentos): validar parcerias e percentuais por período |
+| 2026-11-24 | 09.4 | Geração única por pagamento, contas do cliente pela baixa, proteção de pagamentos conciliados e estorno com histórico. O saldo e o estado da requisição voltam ao desfazer. Lint, typecheck, 517 testes e build passaram. | feat(levantamentos): gerar e reverter financeiro dos pagamentos |
 
 ## Autorrevisão PRE.1
 
