@@ -1,5 +1,6 @@
 import {
   atendimentoContrato,
+  assunto,
   conta,
   contrato,
   contratoConfig,
@@ -26,10 +27,12 @@ import {
   count,
   desc,
   eq,
-  ilike,
+  exists,
   inArray,
   isNull,
   or,
+  sql,
+  type SQLWrapper,
 } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import { exigir, temPermissao } from "../autorizacao.ts";
@@ -411,9 +414,55 @@ export async function lerContrato(ctx: Contexto, id: bigint) {
   return buscarContrato(ctx.db, ctx, id);
 }
 
+function consultaPessoasDaLista(
+  db: Contexto["db"],
+  esc: bigint,
+  vinculos: typeof contratoPessoa | typeof contratoRepasse,
+) {
+  const pessoaId =
+    "clienteId" in vinculos ? vinculos.clienteId : vinculos.pessoaId;
+  return db
+    .select({ contratoId: vinculos.contratoId, nome: pessoa.nome })
+    .from(vinculos)
+    .innerJoin(
+      pessoa,
+      and(eq(pessoa.escritorioId, esc), eq(pessoa.id, pessoaId)),
+    );
+}
+
+function nomesPorContrato(vinculos: { contratoId: bigint; nome: string }[]) {
+  const agrupados = new Map<bigint, string[]>();
+  for (const { contratoId, nome } of vinculos) {
+    const nomes = agrupados.get(contratoId);
+    if (nomes) nomes.push(nome);
+    else agrupados.set(contratoId, [nome]);
+  }
+  return agrupados;
+}
+
+function contemTexto(coluna: SQLWrapper, termo: string) {
+  const busca = termo
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[\\%_]/gu, "\\$&");
+  return sql`translate(lower(${coluna}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn') like ${`%${busca}%`}`;
+}
+
 export async function listarContratos(
   ctx: Contexto,
-  entrada: { busca?: string; pagina?: number; porPagina?: number } = {},
+  entrada: {
+    busca?: string;
+    buscaParceiro?: string;
+    clienteId?: bigint;
+    areaId?: bigint;
+    assuntoId?: bigint;
+    pagina?: number;
+    porPagina?: number;
+    status?: StatusContrato;
+    ordenacao?: "numero" | "objeto" | "status" | "criado";
+    direcao?: "asc" | "desc";
+  } = {},
 ) {
   exigir(ctx, "contratos:ver");
   const pagina = entrada.pagina ?? 1;
@@ -425,17 +474,72 @@ export async function listarContratos(
     ![10, 20, 30, 50, 100].includes(porPagina)
   )
     contratoInvalido("Informe uma paginação válida.");
-  const termo = entrada.busca?.trim().replace(/[\\%_]/gu, "\\$&");
+  const termo = entrada.busca?.trim();
+  const esc = BigInt(ctx.escritorioId);
+  const parceiro = entrada.buscaParceiro?.trim();
+  if (parceiro) exigir(ctx, "contratos:ver-repasses");
+  const porParceiro = parceiro
+    ? exists(
+        consultaPessoasDaLista(ctx.db, esc, contratoRepasse).where(
+          and(
+            eq(contratoRepasse.escritorioId, esc),
+            eq(contratoRepasse.contratoId, contrato.id),
+            contemTexto(pessoa.nome, parceiro),
+          ),
+        ),
+      )
+    : undefined;
+  const clienteId = entrada.clienteId;
+  const clienteSelecionado =
+    clienteId === undefined
+      ? undefined
+      : exists(
+          ctx.db
+            .select({ id: contratoPessoa.id })
+            .from(contratoPessoa)
+            .where(
+              and(
+                eq(contratoPessoa.escritorioId, esc),
+                eq(contratoPessoa.contratoId, contrato.id),
+                eq(contratoPessoa.clienteId, clienteId),
+              ),
+            ),
+        );
+  const porCliente = termo
+    ? exists(
+        consultaPessoasDaLista(ctx.db, esc, contratoPessoa).where(
+          and(
+            eq(contratoPessoa.escritorioId, esc),
+            eq(contratoPessoa.contratoId, contrato.id),
+            contemTexto(pessoa.nome, termo),
+          ),
+        ),
+      )
+    : undefined;
   const filtro = and(
-    eq(contrato.escritorioId, BigInt(ctx.escritorioId)),
+    eq(contrato.escritorioId, esc),
     visibilidadeContrato(ctx.db, ctx),
+    porParceiro,
+    clienteSelecionado,
+    entrada.areaId ? eq(contrato.areaId, entrada.areaId) : undefined,
+    entrada.assuntoId ? eq(contrato.assuntoId, entrada.assuntoId) : undefined,
     termo
       ? or(
-          ilike(contrato.numero, `%${termo}%`),
-          ilike(contrato.objeto, `%${termo}%`),
+          contemTexto(contrato.numero, termo),
+          contemTexto(contrato.objeto, termo),
+          porCliente,
         )
       : undefined,
+    entrada.status ? eq(contratoStatus.codigo, entrada.status) : undefined,
   );
+  const colunas = {
+    numero: contrato.numero,
+    objeto: contrato.objeto,
+    status: contratoStatus.nome,
+    criado: contrato.criadoEm,
+  };
+  const coluna = colunas[entrada.ordenacao ?? "criado"];
+  const ordem = entrada.direcao === "asc" ? asc(coluna) : desc(coluna);
   const [items, [contagem]] = await Promise.all([
     ctx.db
       .select({
@@ -444,17 +548,60 @@ export async function listarContratos(
         objeto: contrato.objeto,
         status: contratoStatus.codigo,
         statusNome: contratoStatus.nome,
+        assuntoNome: assunto.nome,
         criadoEm: contrato.criadoEm,
       })
       .from(contrato)
       .leftJoin(contratoStatus, joinStatusContrato())
+      .leftJoin(
+        assunto,
+        and(eq(assunto.escritorioId, esc), eq(assunto.id, contrato.assuntoId)),
+      )
       .where(filtro)
-      .orderBy(desc(contrato.criadoEm), desc(contrato.id))
+      .orderBy(ordem, desc(contrato.id))
       .limit(porPagina)
       .offset((pagina - 1) * porPagina),
-    ctx.db.select({ total: count() }).from(contrato).where(filtro),
+    ctx.db
+      .select({ total: count() })
+      .from(contrato)
+      .leftJoin(contratoStatus, joinStatusContrato())
+      .where(filtro),
   ]);
-  return { items, total: contagem.total, pagina, porPagina };
+  const ids = items.map(({ id }) => id);
+  if (!ids.length)
+    return { items: [], total: contagem.total, pagina, porPagina };
+  const [clientes, parceiros] = await Promise.all([
+    consultaPessoasDaLista(ctx.db, esc, contratoPessoa)
+      .where(
+        and(
+          eq(contratoPessoa.escritorioId, esc),
+          inArray(contratoPessoa.contratoId, ids),
+        ),
+      )
+      .orderBy(asc(contratoPessoa.id)),
+    temPermissao(ctx, "contratos:ver-repasses")
+      ? consultaPessoasDaLista(ctx.db, esc, contratoRepasse)
+          .where(
+            and(
+              eq(contratoRepasse.escritorioId, esc),
+              inArray(contratoRepasse.contratoId, ids),
+            ),
+          )
+          .orderBy(asc(contratoRepasse.id))
+      : [],
+  ]);
+  const clientesPorContrato = nomesPorContrato(clientes);
+  const parceirosPorContrato = nomesPorContrato(parceiros);
+  return {
+    items: items.map((item) => ({
+      ...item,
+      clientesNomes: clientesPorContrato.get(item.id) ?? [],
+      parceirosNomes: parceirosPorContrato.get(item.id) ?? [],
+    })),
+    total: contagem.total,
+    pagina,
+    porPagina,
+  };
 }
 
 async function aplicarStatus(

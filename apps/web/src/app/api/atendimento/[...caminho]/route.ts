@@ -1,8 +1,9 @@
 import { contratosDoCliente } from "@curciol/core/contratos/vinculos-processuais";
 import { criarApiAtendimento } from "../../../../lib/api/atendimento";
+import { documentosDaFicha } from "../../../../lib/api/documentos-atendimento";
 
-// PENDENCIA PEND-038: os provedores de documentos entram na fase 08.6.
 const api = criarApiAtendimento(undefined, {
+  documentos: documentosDaFicha,
   contratos: {
     listar: (db, escopo, ctx) => contratosDoCliente(db, ctx, escopo),
     existe: async (tx, escopo, ctx) =>

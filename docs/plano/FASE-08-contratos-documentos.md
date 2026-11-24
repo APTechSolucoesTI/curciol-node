@@ -105,8 +105,20 @@
 
 **Testes:** autorização; E2E "gerar contrato PF → DOCX e PDF baixáveis → gerar financeiro → ver a conta a receber".
 
-- [ ] Commit.
+- A API e as telas incluem a busca paginada, os catálogos com upload, o financeiro com reabertura da conta, o vínculo com processos e a geração avulsa. A ficha de atendimento usa os mesmos modelos e a fila privada de documentos.
+- `apps/web/test/contratos.test.ts` verifica permissões, escopo por escritório, preservação de repasses e os quatro formatos de exportação. `e2e/contratos.spec.ts` percorre o upload e o fluxo do contrato, com retomada após falha na conversão.
+- [x] Commit.
 
 ## Revisão da fase
+
+| Regras do relatório 05 | Testes |
+| --- | --- |
+| RN-CTR-001 a 006, 010 a 014, 016, 040, 050 a 052 | `packages/core/test/contratos.test.ts`. Permissões e consulta também em `apps/web/test/contratos.test.ts` e `apps/web/test/processos.test.ts`. |
+| RN-CTR-020 a 022 | `packages/core/test/contratos-pagamentos.test.ts` |
+| RN-DOC-001, 010 a 012, 020, 021, 030, 040 a 043 | `apps/worker/test/documentos-contrato.test.ts`. A proteção do download também está em `apps/web/test/arquivos.test.ts`. |
+| RN-DOC-022 | `packages/core/test/contratos-variaveis.test.ts` e `apps/worker/test/modelos-docx.test.ts` |
+| RN-FIN-001 a 011, 020 a 023 e 031 | `packages/core/test/contrato-financeiro.test.ts`. Parcelas, datas e centavos também em `packages/core/test/contratos-pagamentos.test.ts`, `packages/shared/test/datas.test.ts` e `packages/shared/test/money.test.ts`. |
+| RN-FIN-030 | `packages/core/test/contratos.test.ts` |
+
 - [ ] Tabela RN-CTR/DOC/FIN(05) → teste.
 - [ ] Merge.

@@ -18,6 +18,10 @@ import { PaginaAgenda } from "../../../features/agenda/pagina";
 import { ConfiguracaoAgenda } from "../../../features/agenda/configuracao";
 import { CadastroProcessual } from "../../../features/processos/catalogo";
 import { eCatalogoProcessual } from "@curciol/shared/processos";
+import { AssistenteContrato } from "../../../features/contratos/formulario";
+import { PaginaAvulsos, PaginaContratos } from "../../../features/contratos/pagina";
+import { PaginaCatalogoContrato } from "../../../features/contratos/catalogos";
+import { podeGerarFinanceiroContrato } from "@curciol/core/contratos/financeiro";
 
 export default async function Placeholder({
   params,
@@ -32,6 +36,61 @@ export default async function Placeholder({
   const ctx = await exigirSessaoPagina();
   const pode = (acao: string) => temPermissao(ctx, item.programa + ":" + acao);
   const catalogo = rota.at(-1);
+  if (rota[0] === "configuracoes" && pode("ver")) {
+    const acoes = { criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") };
+    switch (catalogo) {
+      case "configuracao":
+      case "clones":
+      case "status":
+      case "opcoes-de-pagamento":
+      case "eventos":
+      case "indexadores":
+        if (rota[1] === "contratos")
+          return <PaginaCatalogoContrato recurso={catalogo} titulo={item.rotulo} acoes={acoes} />;
+        break;
+      case "tipos-de-modelo":
+      case "modelos-de-documento":
+        if (rota[1] === "documentos")
+          return <PaginaCatalogoContrato recurso={catalogo} titulo={item.rotulo} acoes={acoes} />;
+        break;
+    }
+  }
+  if (rota[0] === "contratos" && pode("ver")) {
+    if (rota[1] === "gerar") {
+      if (pode("criar")) {
+        const podePre = temPermissao(ctx, "processos:criar") && temPermissao(ctx, "contratos:editar");
+        return <AssistenteContrato podePre={podePre} podeRepasses={temPermissao(ctx, "contratos:ver-repasses")} />;
+      }
+      return (
+        <PageContainer>
+          <PageHeader title="Gerar contrato" />
+          <NoPermissionState />
+        </PageContainer>
+      );
+    }
+    const consulta = (await searchParams) ?? {};
+    const contrato = consulta.contrato ?? consulta.id;
+    return (
+      <PaginaContratos
+        inicial={typeof contrato === "string" && /^[1-9]\d{0,18}$/u.test(contrato) ? contrato : undefined}
+        acoes={{
+          criar: pode("criar"),
+          editar: pode("editar"),
+          excluir: pode("excluir"),
+          status: pode("alterar-status"),
+          gerar: temPermissao(ctx, "contratos-gerar:ver"),
+          financeiro: await podeGerarFinanceiroContrato(ctx),
+          quitar: temPermissao(ctx, "financeiro.contas_receber:quitar"),
+          invalidar: ctx.usuario.isAdmin,
+          processos: temPermissao(ctx, "processos:ver"),
+          repasses: pode("ver-repasses"),
+          exportar: pode("exportar"),
+        }}
+      />
+    );
+  }
+  if (rota[0] === "documentos" && rota[1] === "gerar" && pode("ver"))
+    return <PaginaAvulsos criar={pode("criar")} />;
   if (rota[0] === "configuracoes" && rota[1] === "processos" && eCatalogoProcessual(catalogo) && pode("ver")) {
     return <CadastroProcessual catalogo={catalogo} acoes={{ ver: true, criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") }}
       classificar={catalogo === "etapas-de-andamentos" && pode("editar") && temPermissao(ctx, "publicacoes:editar")}

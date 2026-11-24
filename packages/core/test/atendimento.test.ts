@@ -564,11 +564,13 @@ it("03/RN-ATD-031 03/RN-ATD-032 03/RN-ATD-033 03/RN-ATD-034 03/RN-ATD-035 03/RN-
       { id: 14n, nome: "Outro módulo", ativo: true, aplicacao: "contrato" },
     ]);
   const validar = vi
-    .fn<DocumentosAtendimento["validar"]>()
+    .fn<NonNullable<DocumentosAtendimento["validar"]>>()
     .mockImplementation(async (_, dados) =>
       dados.modeloId === 12n ? "Informe a nacionalidade." : null,
     );
-  const gerar = vi.fn<DocumentosAtendimento["gerar"]>().mockResolvedValue(91n);
+  const gerar = vi
+    .fn<NonNullable<DocumentosAtendimento["gerar"]>>()
+    .mockResolvedValue(91n);
   const documento = {
     id: 91n,
     atendimentoId: a.id,

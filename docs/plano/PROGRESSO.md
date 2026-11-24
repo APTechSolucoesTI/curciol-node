@@ -58,6 +58,7 @@
 | 2026-11-23 | 08.4 | Cadastro e assistente transacionais, condições de pagamento, descritivo manual, parcelas com centavos exatos, visibilidade e auditoria de vínculos. | feat(contratos): implementar cadastro e condições de pagamento |
 | 2026-11-23 | 08.5 | Contas a receber solidárias ou por cliente, gerações com saldo, baixa de contrato assinado, preservação dos rateios históricos e desfazimento com auditoria. | feat(contratos): gerar e desfazer o financeiro dos pagamentos |
 | 2026-11-23 | 08.6 | Geração privada de Word e PDF por cliente ou grupo misto, cláusulas numeradas, histórico por autor, invalidação administrativa e proteção de downloads. | feat(documentos): gerar Word e PDF com histórico privado |
+| 2026-11-24 | 08.7 | API e telas de contratos, documentos e catálogos. O cenário de navegador confirmou upload, retomada da conversão, downloads, financeiro de R$ 1.000,00 e vínculo com pré-processo. Lint, typecheck, 428 testes e build passaram. | feat(contratos): entregar API e telas de contratos e documentos |
 
 ## Autorrevisão PRE.1
 

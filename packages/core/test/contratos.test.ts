@@ -351,6 +351,60 @@ it("05/RN-CTR-013 05/RN-CTR-040: aplica status por permissão e visibilidade de 
   );
 });
 
+it("05/RN-CTR-040: busca por cliente e parceiro com escopo, permissão e total paginado", async () => {
+  const { ctx, escritorioId, entrada, clientes } = await preparar("ct-busca");
+  const parceiro = await criarPessoa(db, escritorioId, {
+    nome: "Priscila Profissional",
+  });
+  await db
+    .insert(contratoConfig)
+    .values({
+      escritorioId,
+      pessoaEscritorioId: parceiro.id,
+      clausulaPagamento: 1,
+    });
+  const contrato = await salvarContrato(ctx, {
+    ...entrada,
+    ano: 2026,
+    repasses: [{ pessoaId: parceiro.id, percentual: "100" }],
+  });
+  await salvarContrato(ctx, {
+    ...entrada,
+    ano: 2026,
+    clientes: [{ clienteId: clientes[1].id, percentual: "100" }],
+  });
+  const parceiroExterno = await preparar("ct-busca-ext");
+  await salvarContrato(parceiroExterno.ctx, {
+    ...parceiroExterno.entrada,
+    ano: 2026,
+  });
+
+  expect(
+    await listarContratos(ctx, { busca: "ANA", buscaParceiro: "priscila" }),
+  ).toMatchObject({
+    total: 1,
+    items: [
+      {
+        id: contrato.id,
+        clientesNomes: ["Ana"],
+        parceirosNomes: ["Priscila Profissional"],
+      },
+    ],
+  });
+  const restrito = {
+    ...ctx,
+    usuario: { ...ctx.usuario, isAdmin: false },
+    permissoes: new Set(["contratos:ver", "contratos:ver-todos"]),
+  };
+  await expect(
+    listarContratos(restrito, { buscaParceiro: "priscila" }),
+  ).rejects.toMatchObject({ status: 403 });
+  expect(await listarContratos(restrito, { busca: "ANA" })).toMatchObject({
+    total: 1,
+    items: [{ id: contrato.id, clientesNomes: ["Ana"], parceirosNomes: [] }],
+  });
+});
+
 it("05/RN-CTR-016 05/RN-CTR-050 05/RN-CTR-051 05/RN-CTR-052: vincula, preserva processos, confirma remoção e cria pré-processo uma vez", async () => {
   const { ctx, escritorioId, entrada } = await preparar("ct-processo");
   const [tipo] = await db

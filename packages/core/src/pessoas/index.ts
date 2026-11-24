@@ -12,6 +12,7 @@ export {
   buscarHomonimo,
   pessoaJaTemPapel,
   verificarPessoaAtiva,
+  filtroPapelPessoa,
 } from "./leitura.service.ts";
 export {
   consultarCepCadastro,

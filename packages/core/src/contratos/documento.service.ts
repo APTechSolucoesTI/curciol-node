@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
+  arquivo,
+  clones,
   contratoConfig,
   contrato as tabelaContrato,
   contratoDocumento,
@@ -22,8 +24,10 @@ import {
   salvarArquivosVinculados,
 } from "../arquivos/arquivo.service.ts";
 import { registrarAuditoria } from "../auditoria.ts";
-import { exigir, temPermissao } from "../autorizacao.ts";
+import { exigir } from "../autorizacao.ts";
 import type { Contexto } from "../contexto.ts";
+import type { DocumentosAtendimento } from "../atendimento/documento.service.ts";
+import { editarFicha } from "../atendimento/atendimento.service.ts";
 import { filtroPapelPessoa } from "../pessoas/leitura.service.ts";
 import type { ConsultaProcessual } from "../processos/dados-processo.ts";
 import {
@@ -35,6 +39,7 @@ import { converterDocxNoWorker } from "./conversao-documentos.service.ts";
 import {
   carregarClientesDocumento,
   carregarModelosDocumento,
+  carregarPessoasDocumento,
   carregarVarianteDocumento,
   documentoInvalido,
   validarDadosDocumento,
@@ -52,8 +57,10 @@ type FatoDocumento = {
   objeto: string;
   pagamentos: string[];
   clausulaPagamento: number;
-  profissional?: { nome: string; tratamento: string | null };
+  profissional?: { nome: string; tratamento?: string | null };
   dataValidade?: string | null;
+  atendimento?: { data: Date | null };
+  limiteClones?: number;
 };
 type PedidoContrato = {
   modelosIds?: bigint[];
@@ -154,7 +161,11 @@ async function prepararWord(
     template,
     raiz,
     (bloco) => {
-      if (variante !== "misto") return bloco.includes("_") ? [] : [raiz];
+      if (variante !== "misto")
+        return bloco.includes("_") ||
+          Number(bloco.slice(5)) > (fato.limiteClones ?? 9)
+          ? []
+          : [raiz];
       const tipo = /_(PF|PJ)$/u.exec(bloco)?.[1];
       return grupo
         .filter(({ cliente }) => !tipo || cliente.tipo === tipo)
@@ -291,8 +302,7 @@ async function contratoParaDocumento(
   id: bigint,
   origem: PedidoContrato["origem"],
 ) {
-  if (origem !== "assistente" || temPermissao(ctx, "contratos:editar"))
-    return buscarContrato(db, ctx, id);
+  if (origem !== "assistente") return buscarContrato(db, ctx, id);
   const [item] = await db
     .select()
     .from(tabelaContrato)
@@ -326,55 +336,67 @@ export async function gerarDocumentosContrato(
     pedido.origem,
   );
   const esc = contrato.escritorioId;
-  const [vinculos, pagamentos, [config], modelos, nome, profissional] =
-    await Promise.all([
-      ctx.db
-        .select({ id: contratoPessoa.clienteId })
-        .from(contratoPessoa)
-        .where(
-          and(
-            eq(contratoPessoa.escritorioId, esc),
-            eq(contratoPessoa.contratoId, contratoId),
-          ),
-        )
-        .orderBy(asc(contratoPessoa.id)),
-      ctx.db
-        .select({ descritivo: contratoPagamentoParcela.descritivo })
-        .from(contratoPagamentoParcela)
-        .where(
-          and(
-            eq(contratoPagamentoParcela.escritorioId, esc),
-            eq(contratoPagamentoParcela.contratoId, contratoId),
-          ),
-        )
-        .orderBy(
-          asc(contratoPagamentoParcela.contratoOpcaoPagamentoId),
-          asc(contratoPagamentoParcela.id),
+  const podePdf =
+    pedido.origem !== "assistente" || (await podeImprimirDocumento(ctx));
+  const [
+    vinculos,
+    pagamentos,
+    [config],
+    modelos,
+    nome,
+    profissional,
+    [limite],
+  ] = await Promise.all([
+    ctx.db
+      .select({ id: contratoPessoa.clienteId })
+      .from(contratoPessoa)
+      .where(
+        and(
+          eq(contratoPessoa.escritorioId, esc),
+          eq(contratoPessoa.contratoId, contratoId),
         ),
-      ctx.db
-        .select({ clausulaPagamento: contratoConfig.clausulaPagamento })
-        .from(contratoConfig)
-        .where(eq(contratoConfig.escritorioId, esc)),
-      carregarModelosDocumento(
-        ctx.db,
-        esc,
-        [
-          ...new Set(
-            pedido.modelosIds ??
-              (await idsDosModelosBase(ctx, contrato.areaId)),
-          ),
-        ],
-        pedido.origem === "assistente"
-          ? "gerar"
-          : pedido.modelosIds
-            ? "contrato"
-            : undefined,
+      )
+      .orderBy(asc(contratoPessoa.id)),
+    ctx.db
+      .select({ descritivo: contratoPagamentoParcela.descritivo })
+      .from(contratoPagamentoParcela)
+      .where(
+        and(
+          eq(contratoPagamentoParcela.escritorioId, esc),
+          eq(contratoPagamentoParcela.contratoId, contratoId),
+        ),
+      )
+      .orderBy(
+        asc(contratoPagamentoParcela.contratoOpcaoPagamentoId),
+        asc(contratoPagamentoParcela.id),
       ),
-      nomeEscritorio(ctx),
+    ctx.db
+      .select({ clausulaPagamento: contratoConfig.clausulaPagamento })
+      .from(contratoConfig)
+      .where(eq(contratoConfig.escritorioId, esc)),
+    carregarModelosDocumento(
+      ctx.db,
+      esc,
+      [
+        ...new Set(
+          pedido.modelosIds ?? (await idsDosModelosBase(ctx, contrato.areaId)),
+        ),
+      ],
       pedido.origem === "assistente"
-        ? undefined
-        : profissionalDoContrato(ctx, contratoId),
-    ]);
+        ? "gerar"
+        : pedido.modelosIds
+          ? "contrato"
+          : undefined,
+    ),
+    nomeEscritorio(ctx),
+    pedido.origem === "assistente"
+      ? undefined
+      : profissionalDoContrato(ctx, contratoId),
+    ctx.db
+      .select({ qtd: clones.qtd })
+      .from(clones)
+      .where(eq(clones.escritorioId, esc)),
+  ]);
   const vinculados = new Set(vinculos.map(({ id }) => id));
   const ids = [...new Set(pedido.clienteIds ?? vinculados)];
   if (ids.some((id) => !vinculados.has(id))) throw ausente();
@@ -407,6 +429,7 @@ export async function gerarDocumentosContrato(
       pagamentos: pagamentos.map(({ descritivo }) => descritivo ?? ""),
       clausulaPagamento: config?.clausulaPagamento ?? 1,
       profissional,
+      limiteClones: limite?.qtd || 9,
     },
     true,
     converter,
@@ -433,7 +456,11 @@ export async function gerarDocumentosContrato(
           acao: "criar",
           depois: item,
         });
-      return items;
+      return items.map((item, i) => ({
+        ...item,
+        nome: lote[i].nome,
+        arquivoPdfId: podePdf ? item.arquivoPdfId : null,
+      }));
     },
   );
 }
@@ -502,15 +529,28 @@ function escopoAvulso(ctx: Contexto) {
 
 export async function listarDocumentosAvulsos(ctx: Contexto) {
   exigir(ctx, "documentos-gerar:ver");
-  return ctx.db
-    .select()
+  const rows = await ctx.db
+    .select({ item: documento, nome: arquivo.nomeOriginal })
     .from(documento)
+    .innerJoin(
+      arquivo,
+      and(
+        eq(arquivo.escritorioId, documento.escritorioId),
+        eq(arquivo.id, documento.arquivoDocxId),
+      ),
+    )
     .where(escopoAvulso(ctx))
     .orderBy(desc(documento.dtPreenchimento), desc(documento.id));
+  const podeImprimir = rows.length > 0 && (await podeImprimirDocumento(ctx));
+  return rows.map(({ item, nome }) => ({
+    ...item,
+    nome,
+    arquivoPdfId: podeImprimir ? item.arquivoPdfId : null,
+  }));
 }
 
-async function exigirPdf(ctx: Contexto, formato: "docx" | "pdf") {
-  if (formato === "docx" || ctx.usuario.isAdmin) return;
+async function podeImprimirDocumento(ctx: Contexto) {
+  if (ctx.usuario.isAdmin) return true;
   const esc = BigInt(ctx.escritorioId);
   const [profissional] = await ctx.db
     .select({ id: pessoa.id })
@@ -524,7 +564,11 @@ async function exigirPdf(ctx: Contexto, formato: "docx" | "pdf") {
         filtroPapelPessoa(ctx.db, esc, "profissional"),
       ),
     );
-  if (!profissional)
+  return Boolean(profissional);
+}
+
+async function exigirPdf(ctx: Contexto, formato: "docx" | "pdf") {
+  if (formato === "pdf" && !(await podeImprimirDocumento(ctx)))
     throw new ErroNegocio(
       "sem_permissao",
       "A impressão exige um profissional habilitado.",
@@ -561,14 +605,111 @@ export async function listarDocumentosContrato(
 ) {
   exigir(ctx, "contratos:ver");
   await buscarContrato(ctx.db, ctx, contratoId);
-  return ctx.db
-    .select()
+  const rows = await ctx.db
+    .select({ item: contratoDocumento, nome: arquivo.nomeOriginal })
     .from(contratoDocumento)
+    .innerJoin(
+      arquivo,
+      and(
+        eq(arquivo.escritorioId, contratoDocumento.escritorioId),
+        eq(arquivo.id, contratoDocumento.arquivoDocxId),
+      ),
+    )
     .where(escopoContrato(ctx, contratoId))
     .orderBy(
       desc(contratoDocumento.dtPreenchimento),
       desc(contratoDocumento.id),
     );
+  const podeImprimir = rows.length > 0 && (await podeImprimirDocumento(ctx));
+  return rows.map(({ item, nome }) => ({
+    ...item,
+    nome,
+    arquivoPdfId: podeImprimir ? item.arquivoPdfId : null,
+  }));
+}
+
+export async function gerarDocumentosDaFicha(
+  ctx: Contexto,
+  id: bigint,
+  pedidos: Parameters<NonNullable<DocumentosAtendimento["gerarLote"]>>[2],
+  converter: Conversor = (word) => converterDocxNoWorker(ctx, word),
+) {
+  const esc = BigInt(ctx.escritorioId);
+  const nome = await nomeEscritorio(ctx);
+  const renderizados: (Awaited<ReturnType<typeof prepararLote>>[number] & {
+    validade: string | null;
+    observacao?: string;
+  })[] = [];
+  for (const pedido of pedidos) {
+    const { registro } = pedido;
+    if (registro.escritorioId !== esc || registro.id !== id) throw ausente();
+    const [clientes, profissionais, modelos] = await Promise.all([
+      carregarClientesDocumento(ctx.db, esc, [registro.clienteId]),
+      carregarPessoasDocumento(ctx.db, esc, [registro.profissionalId]),
+      carregarModelosDocumento(ctx.db, esc, [pedido.modeloId], "atendimento"),
+    ]);
+    const validade = dataValidade(pedido.validade);
+    const [item] = await prepararLote(
+      ctx,
+      modelos,
+      clientes,
+      {
+        nomeEscritorio: nome,
+        objeto: pedido.observacao ?? registro.informacoes ?? "",
+        profissional: profissionais.get(registro.profissionalId),
+        dataValidade: validade,
+        pagamentos: [],
+        clausulaPagamento: 1,
+        atendimento: { data: registro.dtInicio ?? registro.criadoEm },
+      },
+      false,
+      converter,
+    );
+    renderizados.push({ ...item, validade, observacao: pedido.observacao });
+  }
+  return salvarArquivosVinculados(
+    ctx,
+    arquivosDoLote(renderizados),
+    (tx, arquivosIds) =>
+      editarFicha(
+        ctx,
+        id,
+        async (_tx, atual) => {
+          if (
+            pedidos.some(
+              ({ registro }) =>
+                registro.clienteId !== atual.clienteId ||
+                registro.profissionalId !== atual.profissionalId,
+            )
+          )
+            throw new ErroNegocio(
+              "ficha_alterada",
+              "A ficha mudou durante a geração. Recarregue e tente novamente.",
+              409,
+            );
+          const items = await tx
+            .insert(documento)
+            .values(
+              renderizados.map((item, i) => ({
+                ...registroDocumento(ctx, arquivosIds, i, item, item.validade),
+                atendimentoId: id,
+                observacao: item.observacao,
+              })),
+            )
+            .returning({ id: documento.id });
+          const ids = items.map(({ id }) => id);
+          await registrarAuditoria(tx, ctx, {
+            entidade: "atendimento",
+            entidadeId: id,
+            acao: "acao_especial",
+            depois: { documentos: ids },
+          });
+          return ids;
+        },
+        "editar",
+        tx,
+      ),
+  );
 }
 
 export async function abrirDocumentoContrato(
@@ -576,14 +717,26 @@ export async function abrirDocumentoContrato(
   contratoId: bigint,
   id: bigint,
   formato: "docx" | "pdf",
+  origem?: PedidoContrato["origem"],
 ) {
-  exigir(ctx, "contratos:ver");
-  await buscarContrato(ctx.db, ctx, contratoId);
+  exigir(
+    ctx,
+    origem === "assistente" ? "contratos-gerar:criar" : "contratos:ver",
+  );
+  await contratoParaDocumento(ctx.db, ctx, contratoId, origem);
   await exigirPdf(ctx, formato);
   const [item] = await ctx.db
     .select()
     .from(contratoDocumento)
-    .where(and(escopoContrato(ctx, contratoId), eq(contratoDocumento.id, id)));
+    .where(
+      and(
+        escopoContrato(ctx, contratoId),
+        eq(contratoDocumento.id, id),
+        origem === "assistente"
+          ? eq(contratoDocumento.criadoPor, autorContrato(ctx))
+          : undefined,
+      ),
+    );
   const arquivo = formato === "pdf" ? item?.arquivoPdfId : item?.arquivoDocxId;
   if (!arquivo || item.invalidadoEm) throw ausente();
   return abrirArquivo(ctx, arquivo, async () => true);

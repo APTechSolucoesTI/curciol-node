@@ -116,14 +116,16 @@ export async function editarFicha<T>(
   id: bigint,
   operacao: (tx: TxAtendimento, registro: Atendimento) => Promise<T>,
   acao: "editar" | "excluir" = "editar",
+  transacao?: TxAtendimento,
 ) {
   exigirPermissaoAtendimento(ctx, acao);
-  return ctx.db.transaction(async (tx) => {
+  const executar = async (tx: TxAtendimento) => {
     const registro = await bloquearRegistro(tx, ctx, id);
     await exigirVinculo(ctx, tx, registro);
     garantirEditavel(registro);
     return operacao(tx, registro);
-  });
+  };
+  return transacao ? executar(transacao) : ctx.db.transaction(executar);
 }
 
 export async function lerFichaAutorizada(ctx: Contexto, id: bigint) {

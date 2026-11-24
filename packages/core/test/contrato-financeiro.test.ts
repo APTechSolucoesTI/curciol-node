@@ -177,6 +177,13 @@ it("05/RN-FIN-005 05/RN-FIN-006 05/RN-FIN-008 05/RN-FIN-009 05/RN-FIN-010: gera,
     { totalConta: "1000.00", totalParcelas: 3, contaCaixaId: principal.id },
   ]);
   const primeiraConta = primeira.contas[0];
+  expect(
+    await prepararFinanceiroContrato(ctx, contrato.id, pagamento.id),
+  ).toMatchObject({
+    descricao: primeiraConta.descricao,
+    categoriaContaId: primeiraConta.categoriaContaId,
+    contaCaixaId: principal.id,
+  });
   const anteriores = await parcelas(escritorioId, primeiraConta.id);
   expect(
     anteriores.map(({ valor, dtVencimento }) => [valor, dtVencimento]),
@@ -234,7 +241,11 @@ it("05/RN-FIN-007 05/RN-FIN-011: valida clientes e reparte o total exato sem sol
   const terceiro = await criarCliente(db, escritorioId, {
     nome: "Cliente Três",
   });
-  const dados = { ...geracao, solidario: false };
+  const dados = {
+    ...geracao,
+    solidario: false,
+    descricao: "Contrato fictício - honorários - cliente principal.",
+  };
   await salvarContrato(ctx, {
     ...entrada,
     id: contrato.id,
@@ -263,6 +274,13 @@ it("05/RN-FIN-007 05/RN-FIN-011: valida clientes e reparte o total exato sem sol
     pagamento.id,
     dados,
   );
+  expect(gerado.contas.map(({ descricao }) => descricao)).toEqual([
+    `Contrato fictício - honorários - ${cliente.nome}.`,
+    "Contrato fictício - honorários - Cliente Dois.",
+    "Contrato fictício - honorários - Cliente Três.",
+  ]);
+  const preparoSolidario = await prepararFinanceiroContrato(ctx, contrato.id, pagamento.id);
+  expect(preparoSolidario.descricao).toBe(gerado.contas[0].descricao);
   expect(
     gerado.contas.map(({ pessoaId, totalConta }) => [pessoaId, totalConta]),
   ).toEqual([

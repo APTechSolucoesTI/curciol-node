@@ -17,7 +17,7 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     "agendamentos-financeiro": ["ver", "criar", "excluir"],
     agendamentos: [...basicas, "exportar"],
     atendimento: [...basicas, "reabrir", "exportar"],
-    contratos: [...basicas, "ver-todos", "alterar-status", "gerar-financeiro"],
+    contratos: [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"],
     publicacoes: [...basicas, "sincronizar"],
     "financeiro.extrato": [...basicas, "compensar", "exportar"],
     "financeiro.contas_receber": [...basicas, "quitar", "compensar"],

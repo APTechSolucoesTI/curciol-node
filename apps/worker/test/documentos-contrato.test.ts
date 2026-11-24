@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   arquivo,
+  atendimento,
   contratoConfig,
   contrato as tabelaContrato,
   contratoDocumento,
@@ -19,6 +20,7 @@ import {
   pessoa,
   pessoaRepresentantesLegais,
   tipoModeloDocumento,
+  tipoAtendimento,
   tipoPessoa,
 } from "@curciol/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -28,6 +30,7 @@ import {
   criarCliente,
   criarContratoTeste,
   criarEscritorio,
+  criarProfissional,
   garantirUsuarioTeste,
 } from "../../../packages/db/test/fixtures.ts";
 import { dbTeste as db } from "../../../packages/db/test/setup.ts";
@@ -36,10 +39,13 @@ import type { Contexto } from "../../../packages/core/src/contexto.ts";
 import {
   gerarDocumentosAvulsos,
   gerarDocumentosContrato,
+  gerarDocumentosDaFicha,
   invalidarDocumentoContrato,
   abrirDocumentoContrato,
   listarDocumentosAvulsos,
 } from "../../../packages/core/src/contratos/documento.service.ts";
+import { gerarDocumentosAtendimento } from "../../../packages/core/src/atendimento/documento.service.ts";
+import { documentosDaFicha } from "../../web/src/lib/api/documentos-atendimento.ts";
 
 let pasta: string | undefined;
 const raiz = fileURLToPath(new URL("../../../.tooling/tmp", import.meta.url));
@@ -126,15 +132,13 @@ async function preparar() {
       { escritorioId, nome: "Gerar", codigo: "gerar" },
     ])
     .returning();
-  await db
-    .insert(modeloDocAplicacao)
-    .values(
-      aplicacoes.map(({ id }) => ({
-        escritorioId,
-        modeloDocumentoId: modelo.id,
-        tipoAplicacaoId: id,
-      })),
-    );
+  await db.insert(modeloDocAplicacao).values(
+    aplicacoes.map(({ id }) => ({
+      escritorioId,
+      modeloDocumentoId: modelo.id,
+      tipoAplicacaoId: id,
+    })),
+  );
   const { id: arquivoDocxId } = await salvarArquivo(ctx, {
     nome: "modelo.docx",
     bytes: modeloWord(),
@@ -146,6 +150,82 @@ async function preparar() {
     .values({ escritorioId, modeloDocumentoId: modelo.id, arquivoDocxId });
   return { ctx, clientes, contrato, modelo };
 }
+
+it("gera os arquivos da ficha e mantém o histórico restrito ao atendimento do escritório", async () => {
+  const { ctx, clientes, modelo } = await preparar();
+  const escritorioId = BigInt(ctx.escritorioId);
+  const profissional = await criarProfissional(db, escritorioId);
+  await db
+    .insert(tipoAtendimento)
+    .values({ codigo: "AVULSO", nome: "Avulso" })
+    .onConflictDoNothing();
+  const [tipo] = await db
+    .select()
+    .from(tipoAtendimento)
+    .where(eq(tipoAtendimento.codigo, "AVULSO"));
+  const [ficha] = await db
+    .insert(atendimento)
+    .values({
+      escritorioId,
+      tipoAtendimentoId: tipo.id,
+      clienteId: clientes[0].id,
+      profissionalId: profissional.id,
+    })
+    .returning();
+  const porta = {
+    ...documentosDaFicha,
+    gerarLote: (
+      contexto: Contexto,
+      id: bigint,
+      pedidos: Parameters<typeof gerarDocumentosDaFicha>[2],
+    ) => gerarDocumentosDaFicha(contexto, id, pedidos, conversor),
+  };
+  await expect(
+    gerarDocumentosAtendimento(ctx, ficha.id, { modeloId: modelo.id }, porta),
+  ).rejects.toMatchObject({ status: 404 });
+  const [aplicacao] = await db
+    .insert(modeloDocTipoAplicacao)
+    .values({ escritorioId, nome: "Atendimento", codigo: "atendimento" })
+    .returning();
+  await db.insert(modeloDocAplicacao).values({
+    escritorioId,
+    modeloDocumentoId: modelo.id,
+    tipoAplicacaoId: aplicacao.id,
+  });
+
+  const [id] = await gerarDocumentosAtendimento(
+    ctx,
+    ficha.id,
+    {
+      modeloId: modelo.id,
+      validade: "2026-12-01",
+      observacao: "Declaração de comparecimento",
+    },
+    porta,
+  );
+  expect(await porta.obter(db, escritorioId, ficha.id, id)).toMatchObject({
+    docxId: expect.any(String),
+    pdfId: expect.any(String),
+  });
+  expect(await porta.obter(db, escritorioId, ficha.id + 1n, id)).toBeNull();
+  expect(
+    await porta.listar(db, {
+      escritorioId,
+      atendimentoId: ficha.id,
+      clienteId: ficha.clienteId,
+    }),
+  ).toMatchObject([
+    { id, modelo: "Instrumento", possuiDocx: true, possuiPdf: true },
+  ]);
+  const [registro] = await db
+    .select()
+    .from(documento)
+    .where(and(eq(documento.escritorioId, escritorioId), eq(documento.id, id)));
+  expect(registro).toMatchObject({
+    dtValidade: "2026-12-01",
+    observacao: "Declaração de comparecimento",
+  });
+});
 
 it("05/RN-DOC-010 05/RN-DOC-011 05/RN-DOC-020 05/RN-DOC-040 05/RN-DOC-041 05/RN-DOC-042: gera um Word e PDF privados por cliente e preserva gerações anteriores", async () => {
   const { ctx, contrato, modelo } = await preparar();
@@ -242,9 +322,46 @@ it("05/RN-DOC-010: permite o assistente do próprio contrato sem abrir edição 
         eq(tabelaContrato.id, contrato.id),
       ),
     );
-  expect(
-    await gerarDocumentosContrato(assistente, contrato.id, pedido, conversor),
-  ).toHaveLength(1);
+  const [gerado] = await gerarDocumentosContrato(
+    assistente,
+    contrato.id,
+    pedido,
+    conversor,
+  );
+  await expect(
+    abrirDocumentoContrato(assistente, contrato.id, gerado.id, "docx"),
+  ).rejects.toMatchObject({ status: 403 });
+  const word = await abrirDocumentoContrato(
+    assistente,
+    contrato.id,
+    gerado.id,
+    "docx",
+    "assistente",
+  );
+  expect(word.ok).toBe(true);
+  expect((await word.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  await expect(
+    abrirDocumentoContrato(
+      assistente,
+      contrato.id,
+      gerado.id,
+      "pdf",
+      "assistente",
+    ),
+  ).rejects.toMatchObject({ status: 403 });
+  const outroAutor = {
+    ...assistente,
+    usuario: { ...assistente.usuario, id: 702 },
+  };
+  await expect(
+    abrirDocumentoContrato(
+      outroAutor,
+      contrato.id,
+      gerado.id,
+      "docx",
+      "assistente",
+    ),
+  ).rejects.toMatchObject({ status: 404 });
 });
 
 it("05/RN-DOC-041: desfaz o armazenamento de todo o lote quando o último PDF é inválido", async () => {

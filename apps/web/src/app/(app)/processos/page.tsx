@@ -29,6 +29,8 @@ export default async function PaginaProcessos({
         excluir: pode("processos:excluir"),
         publicacoes: pode("publicacoes:ver"),
         requisicoes: pode("requisicoes-pagamento:ver"),
+        contratos: pode("contratos:ver"),
+        editarContratos: pode("contratos:ver") && pode("contratos:editar"),
       }}
     />
   );

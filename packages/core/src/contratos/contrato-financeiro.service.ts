@@ -52,10 +52,15 @@ import {
   carregarDadosDaGeracao,
   conferirParcelasAnteriores,
   dividirEntreClientes,
+  filtroContasContrato,
   gravarSaldoDoPagamento,
   lerPagamentoFinanceiro,
   ratearHonorarios,
   sugerirFinanceiro,
+} from "./financeiro.dados.ts";
+export {
+  podeGerarFinanceiroContrato,
+  ultimaContaReceberDoContrato,
 } from "./financeiro.dados.ts";
 import { contratoInvalido, gerarParcelasContrato } from "./pagamentos.ts";
 
@@ -151,11 +156,8 @@ function contasReaproveitaveis(
   tipoContaId: bigint,
 ) {
   return and(
-    eq(conta.escritorioId, escritorioId),
-    eq(conta.contratoId, contratoId),
+    filtroContasContrato(escritorioId, contratoId),
     eq(conta.tipoContaId, tipoContaId),
-    isNull(conta.requisicaoPagamentoId),
-    isNull(conta.canceladoEm),
   );
 }
 
@@ -181,9 +183,12 @@ async function obterContaDoContrato(
     .orderBy(asc(conta.id))
     .limit(1)
     .for("update");
-  const descricao = entrada.solidario
-    ? entrada.descricao.trim()
-    : entrada.descricao.trim().replace(/ - .*?\.$/u, ` - ${cliente.nome}.`);
+  const titulo = entrada.descricao.trim();
+  const separador = titulo.lastIndexOf(" - ");
+  const descricao =
+    !entrada.solidario && separador >= 0 && titulo.endsWith(".")
+      ? `${titulo.slice(0, separador)} - ${cliente.nome}.`
+      : titulo;
   const campos = {
     categoriaContaId: entrada.categoriaContaId,
     contaCaixaId,

@@ -18,6 +18,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  Input,
   PageContainer,
   PageHeader,
   Tabs,
@@ -28,8 +29,14 @@ import {
 } from "@curciol/ui";
 import { Eye, Pencil, Plus, Unlink } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { Controller, useFormContext, useWatch } from "react-hook-form";
+import {
+  BuscaPessoa,
+  Campo as CampoContrato,
+  base as apiContratos,
+  type Registro as Contrato,
+} from "../contratos/comum";
 import {
   api,
   Campo,
@@ -50,11 +57,19 @@ import {
 } from "./comum";
 
 type Lista = Json<Awaited<ReturnType<typeof listarProcessos>>>;
-type Ficha = Json<Awaited<ReturnType<typeof detalharProcesso>>>;
+type ContratoVinculado = Pick<Contrato, "id" | "numero" | "objeto">;
+type Ficha = Json<Awaited<ReturnType<typeof detalharProcesso>>> & {
+  contratos?: ContratoVinculado[];
+};
 type ProcessoSalvo = Json<Awaited<ReturnType<typeof salvarProcesso>>>;
 type Etapas = Json<Awaited<ReturnType<typeof listarEtapasDaTrilha>>>;
 type PainelAtivo = { tipo: "ficha"; id: string } | { tipo: "novo" };
-type AcoesProcesso = Acoes & { publicacoes: boolean; requisicoes: boolean };
+type AcoesProcesso = Acoes & {
+  publicacoes: boolean;
+  requisicoes: boolean;
+  contratos: boolean;
+  editarContratos: boolean;
+};
 const opcoesProcesso = api + "opcoes/processo/";
 const situacoes = [
   { id: "pre", nome: "Pré-processo" },
@@ -222,6 +237,7 @@ export function RegistroProcessual({
       >
         {painel?.tipo === "novo" && (
           <FormularioProcesso
+            podeContratos={acoes.editarContratos}
             salvar={async (dados) => {
               const salvo = await enviar<ProcessoSalvo>("registro", dados);
               mostrarAviso(salvo.aviso);
@@ -258,11 +274,13 @@ export function FormularioProcesso({
   ficha,
   incidente = false,
   numeroDaPublicacao,
+  podeContratos = false,
   salvar,
 }: {
   ficha?: Ficha;
   incidente?: boolean;
   numeroDaPublicacao?: string;
+  podeContratos?: boolean;
   salvar: (dados: Record<string, unknown>) => Promise<void>;
 }) {
   const registro = ficha?.registro;
@@ -305,24 +323,154 @@ export function FormularioProcesso({
     >
       <CamposProcesso
         ficha={ficha}
-        pre={!incidente && Boolean(registro?.preProcesso)}
         numeroFixo={Boolean(numeroDaPublicacao)}
+        podeContratos={podeContratos && !incidente}
       />
     </Formulario>
   );
 }
 
+function SelecionarContratos({
+  anteriores,
+}: {
+  anteriores: ContratoVinculado[];
+}) {
+  const { control } = useFormContext();
+  const [aberto, abrir] = useState(false);
+  const [busca, mudarBusca] = useState("");
+  const [termo, mudarTermo] = useState("");
+  const [cliente, mudarCliente] = useState<Opcao>();
+  const [assunto, mudarAssunto] = useState("");
+  const [vinculados, mudarVinculados] = useState(anteriores);
+  const [versao, recarregar] = usarVersao();
+  useEffect(() => {
+    const timer = setTimeout(() => mudarTermo(busca.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [busca]);
+  const filtros = new URLSearchParams({ busca: termo, porPagina: "20" });
+  if (cliente) filtros.set("clienteId", cliente.id);
+  if (assunto) filtros.set("assuntoId", assunto);
+  const consulta = usarDados<{ items: ContratoVinculado[] }>(
+    aberto ? apiContratos + "registro?" + filtros : undefined,
+    versao,
+  );
+  return (
+    <Controller
+      control={control}
+      name="contratosIds"
+      defaultValue={anteriores.map(({ id }) => id)}
+      render={({ field }) => {
+        function atualizar(itens: ContratoVinculado[]) {
+          mudarVinculados(itens);
+          field.onChange(itens.map(({ id }) => id));
+        }
+        return (
+          <fieldset className="grid gap-2 rounded-lg border border-border p-3 sm:col-span-2">
+            <legend className="px-1 text-sm font-semibold">
+              Contratos vinculados
+            </legend>
+            {vinculados.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <span>
+                  {item.numero} · {item.objeto}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    atualizar(vinculados.filter(({ id }) => id !== item.id))
+                  }
+                >
+                  Remover {item.numero}
+                </Button>
+              </div>
+            ))}
+            <details onToggle={(e) => abrir(e.currentTarget.open)}>
+              <summary className="cursor-pointer text-sm font-medium">
+                Buscar contratos
+              </summary>
+              <div className="mt-2 grid gap-3">
+                <CampoContrato nome="Número, objeto ou cliente">
+                  <Input
+                    value={busca}
+                    onChange={(e) => mudarBusca(e.target.value)}
+                  />
+                </CampoContrato>
+                <Filtro
+                  rotulo="Assunto do contrato"
+                  valor={assunto}
+                  mudar={mudarAssunto}
+                  url={opcoesProcesso + "assuntos-do-processo"}
+                />
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Filtrar por cliente
+                  </summary>
+                  {aberto && (
+                    <BuscaPessoa
+                      adicionar={mudarCliente}
+                      excluidos={cliente ? [cliente.id] : []}
+                    />
+                  )}
+                  {cliente && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => mudarCliente(undefined)}
+                    >
+                      Limpar {cliente.nome}
+                    </Button>
+                  )}
+                </details>
+                <EstadoConsulta consulta={consulta} carregar={recarregar}>
+                  {({ items }) => {
+                    const opcoes = items.filter(
+                      (item) => !vinculados.some(({ id }) => id === item.id),
+                    );
+                    return opcoes.length ? (
+                      <ul className="max-h-48 overflow-auto">
+                        {opcoes.map((item) => (
+                          <li key={item.id}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="h-auto justify-start whitespace-normal text-left"
+                              onClick={() => atualizar([...vinculados, item])}
+                            >
+                              {item.numero} · {item.objeto}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <EmptyState title="Nenhum contrato disponível" />
+                    );
+                  }}
+                </EstadoConsulta>
+              </div>
+            </details>
+          </fieldset>
+        );
+      }}
+    />
+  );
+}
+
 function CamposProcesso({
   ficha,
-  pre,
   numeroFixo,
+  podeContratos,
 }: {
   ficha?: Ficha;
-  pre: boolean;
   numeroFixo: boolean;
+  podeContratos: boolean;
 }) {
   const { control } = useFormContext();
   const tipo = useWatch({ control, name: "tipoProcessoId" });
+  const pre = useWatch({ control, name: "preProcesso" }) === true;
   const tipos = usarDados<Opcao[]>(opcoesProcesso + "tipos-de-processo");
   const codigo =
     tipos.dados?.find(({ id }) => id === tipo)?.codigo ?? ficha?.tipo?.codigo;
@@ -334,6 +482,9 @@ function CamposProcesso({
         url={opcoesProcesso + "tipos-de-processo"}
         obrigatorio
       />
+      {!ficha && !numeroFixo && podeContratos && (
+        <Campo nome="preProcesso" tipo="marcacao" rotulo="Pré-processo" />
+      )}
       {pre ? (
         <Campo
           nome="descricaoPreProcesso"
@@ -355,10 +506,8 @@ function CamposProcesso({
           )}
         </>
       )}
-      {!ficha && !numeroFixo && (
-        <p className="self-end text-sm text-muted-foreground">
-          O cadastro de pré-processo exige um contrato vinculado.
-        </p>
+      {podeContratos && (
+        <SelecionarContratos anteriores={ficha?.contratos ?? []} />
       )}
       {codigo === "JUDICIAL" && (
         <>
@@ -500,6 +649,7 @@ function Detalhe({
       {edicao ? (
         <FormularioProcesso
           ficha={ficha}
+          podeContratos={acoes.editarContratos}
           salvar={async (dados) => {
             await enviar(base, dados);
             mudarEdicao(false);
@@ -577,6 +727,31 @@ function Detalhe({
             )}
           </TabsContent>
           <TabsContent value="vinculos" className="grid gap-4">
+            {acoes.contratos && (
+              <section className="grid gap-2">
+                <h3 className="text-base font-semibold">
+                  Contratos vinculados
+                </h3>
+                {ficha.contratos?.length ? (
+                  <ul className="grid gap-2">
+                    {ficha.contratos.map(({ id, numero, objeto }) => (
+                      <li key={id}>
+                        <Link
+                          className="text-sm text-primary underline underline-offset-4"
+                          href={`/contratos?contrato=${id}`}
+                        >
+                          {numero} · {objeto}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum contrato vinculado.
+                  </p>
+                )}
+              </section>
+            )}
             <div className="flex flex-wrap gap-2">
               {acoes.editar && (
                 <Button

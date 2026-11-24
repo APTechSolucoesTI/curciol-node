@@ -2,6 +2,7 @@ import {
   area,
   categoriaConta,
   conta,
+  contaCaixa,
   contratoConfig,
   contratoPagamentoParcela,
   contratoPessoa,
@@ -16,11 +17,14 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { Money } from "@curciol/shared/money";
-import { and, asc, eq, exists, inArray, isNull, or } from "drizzle-orm";
-import { exigir } from "../autorizacao.ts";
+import { and, asc, desc, eq, exists, inArray, isNull, or } from "drizzle-orm";
+import { exigir, temPermissao } from "../autorizacao.ts";
 import type { Contexto } from "../contexto.ts";
 import { somarValores } from "../financeiro/conta.regras.ts";
-import type { TxProcessual } from "../processos/dados-processo.ts";
+import type {
+  ConsultaProcessual,
+  TxProcessual,
+} from "../processos/dados-processo.ts";
 import { exigirStatusParaFinanceiro } from "./contrato.service.ts";
 import {
   autorContrato,
@@ -34,7 +38,7 @@ import { filtroPagamentos } from "./pagamentos.persistencia.ts";
 type EstadoPagamento = typeof statusContratoPagamento.$inferSelect.codigo;
 
 function papeisDaPessoa(
-  tx: TxProcessual,
+  tx: ConsultaProcessual,
   escritorioId: bigint,
   papeis: string[],
 ) {
@@ -61,6 +65,23 @@ export async function exigirFinanceiroContrato(
   ctx: Contexto,
 ) {
   exigir(ctx, "contratos:gerar-financeiro");
+  if (!(await profissionalDoContrato(tx, ctx)))
+    throw new ErroNegocio(
+      "sem_permissao",
+      "Somente profissionais autorizados podem gerar ou desfazer o financeiro.",
+      403,
+    );
+}
+
+type AcessoFinanceiro = Pick<
+  Contexto,
+  "db" | "escritorioId" | "usuario" | "permissoes"
+>;
+
+async function profissionalDoContrato(
+  tx: ConsultaProcessual,
+  ctx: AcessoFinanceiro,
+) {
   const escritorioId = BigInt(ctx.escritorioId);
   const [profissional] = await tx
     .select({ id: pessoa.id })
@@ -69,17 +90,73 @@ export async function exigirFinanceiroContrato(
     .where(
       and(
         eq(pessoa.escritorioId, escritorioId),
-        eq(usuario.id, autorContrato(ctx)),
+        eq(usuario.id, BigInt(ctx.usuario.id)),
         isNull(pessoa.excluidoEm),
         inArray(pessoa.id, papeisDaPessoa(tx, escritorioId, ["profissional"])),
       ),
     );
-  if (!profissional)
-    throw new ErroNegocio(
-      "sem_permissao",
-      "Somente profissionais autorizados podem gerar ou desfazer o financeiro.",
-      403,
-    );
+  return Boolean(profissional);
+}
+
+export async function podeGerarFinanceiroContrato(ctx: AcessoFinanceiro) {
+  return (
+    temPermissao(ctx, "contratos:gerar-financeiro") &&
+    profissionalDoContrato(ctx.db, ctx)
+  );
+}
+
+export function filtroContasContrato(escritorioId: bigint, contratoId: bigint) {
+  return and(
+    eq(conta.escritorioId, escritorioId),
+    eq(conta.contratoId, contratoId),
+    isNull(conta.requisicaoPagamentoId),
+    isNull(conta.canceladoEm),
+  );
+}
+
+async function contaReceberDoContrato(
+  db: ConsultaProcessual,
+  escritorioId: bigint,
+  contratoId: bigint,
+  ordenacao: typeof asc,
+) {
+  const [item] = await db
+    .select({
+      id: conta.id,
+      descricao: conta.descricao,
+      categoriaContaId: conta.categoriaContaId,
+      contaCaixaId: contaCaixa.id,
+    })
+    .from(conta)
+    .innerJoin(
+      tipoConta,
+      and(
+        eq(tipoConta.escritorioId, escritorioId),
+        eq(tipoConta.id, conta.tipoContaId),
+        eq(tipoConta.codigo, "receber"),
+      ),
+    )
+    .leftJoin(
+      contaCaixa,
+      and(
+        eq(contaCaixa.escritorioId, escritorioId),
+        eq(contaCaixa.id, conta.contaCaixaId),
+        eq(contaCaixa.ativo, true),
+        isNull(contaCaixa.excluidoEm),
+      ),
+    )
+    .where(filtroContasContrato(escritorioId, contratoId))
+    .orderBy(ordenacao(conta.id))
+    .limit(1);
+  return item;
+}
+
+export function ultimaContaReceberDoContrato(
+  db: ConsultaProcessual,
+  escritorioId: bigint,
+  contratoId: bigint,
+) {
+  return contaReceberDoContrato(db, escritorioId, contratoId, desc);
 }
 
 export async function lerPagamentoFinanceiro(
@@ -332,6 +409,12 @@ export async function sugerirFinanceiro(
     pessoaEscritorioId,
   } = dados;
   const { escritorioId } = registro;
+  const contaExistente = await contaReceberDoContrato(
+    tx,
+    escritorioId,
+    registro.id,
+    asc,
+  );
   const [areaContrato] =
     registro.areaId === null
       ? []
@@ -408,13 +491,18 @@ export async function sugerirFinanceiro(
     disponivel: disponivel.toString(),
     pessoaId: principal.id,
     dataPagamento: pagamento.dataPagamento,
-    descricao: `Contrato${areaContrato ? " " + areaContrato.nome : ""} #${registro.numero} - ${principal.nome}${clientes.length > 1 ? " e outros" : ""}.`,
+    descricao:
+      contaExistente?.descricao ??
+      `Contrato${areaContrato ? " " + areaContrato.nome : ""} #${registro.numero} - ${principal.nome}${clientes.length > 1 ? " e outros" : ""}.`,
     numeroParcelas: pagamento.numeroParcelas ?? 1,
     solidario: true,
     categoriaContaId:
+      categorias.find(({ id }) => id === contaExistente?.categoriaContaId)
+        ?.id ??
       categorias.find(({ codigo }) => codigo === "receita-servicos")?.id ??
       categorias[0]?.id ??
       null,
+    contaCaixaId: contaExistente?.contaCaixaId ?? null,
     profissionais: sugestoes.map((p, i) => ({
       ...p,
       valor: valores[i].toString(),

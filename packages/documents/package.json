@@ -9,7 +9,8 @@
     "./docx": "./src/docx.ts",
     "./extenso": "./src/extenso.ts",
     "./extrato": "./src/extrato.ts",
-    "./pdf": "./src/pdf.ts"
+    "./pdf": "./src/pdf.ts",
+    "./tabela": "./src/tabela.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
