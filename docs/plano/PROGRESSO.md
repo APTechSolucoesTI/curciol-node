@@ -60,6 +60,7 @@
 | 2026-11-23 | 08.6 | Geração privada de Word e PDF por cliente ou grupo misto, cláusulas numeradas, histórico por autor, invalidação administrativa e proteção de downloads. | feat(documentos): gerar Word e PDF com histórico privado |
 | 2026-11-24 | 08.7 | API e telas de contratos, documentos e catálogos. O cenário de navegador confirmou upload, retomada da conversão, downloads, financeiro de R$ 1.000,00 e vínculo com pré-processo. Lint, typecheck, 428 testes e build passaram. | feat(contratos): entregar API e telas de contratos e documentos |
 | 2026-11-24 | 09.1 | Esquema de levantamentos, repasses e contas do cliente, ficha única por pagamento, chaves por escritório e um destinatário do resíduo por parceria. Lint, typecheck, 438 testes e build passaram. | feat(levantamentos): criar esquema financeiro e de repasses |
+| 2026-11-24 | 09.2 | Cálculo do levantamento e rateio de honorários em centavos. Os 20 casos da planilha, os valores intermediários e a atribuição do resíduo ao participante marcado foram conferidos. Lint, typecheck, 462 testes e build passaram. | feat(levantamentos): calcular honorários e rateios do levantamento |
 
 ## Autorrevisão PRE.1
 

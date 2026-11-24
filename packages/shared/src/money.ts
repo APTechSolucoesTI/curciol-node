@@ -60,8 +60,8 @@ export class Money {
     return new Money(this.#valor.minus(Money.operand(outro)));
   }
 
-  times(fator: Valor): Money {
-    return new Money(this.#valor.times(decimal(fator)));
+  times(fator: Money | Valor): Money {
+    return new Money(this.#valor.times(Money.operand(fator)));
   }
 
   div(divisor: Money | Valor): Money {

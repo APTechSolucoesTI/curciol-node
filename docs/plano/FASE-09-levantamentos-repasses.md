@@ -25,7 +25,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** cada exemplo numérico do relatório e cada linha das tabelas de casos; propriedade "a soma das partes é igual ao total, com o resíduo no participante marcado".
 
-- [ ] Commit.
+- O cálculo mantém a precisão de U, V e W até o arredondamento de AA, conforme PEND-057. Os 20 casos da planilha, os dois exemplos de resíduo e os 200 rateios reproduzíveis foram conferidos. Quando o caso legado prioriza a sociedade, vale o participante marcado (MUDANCAS 07-2).
+- [x] Commit.
 
 ## Tarefa 09.3 — Parcerias e percentuais
 `parceria.service.ts`: percentuais por período (100% por período, validado), parceria previdenciária, regra de tempo em dias corridos.
