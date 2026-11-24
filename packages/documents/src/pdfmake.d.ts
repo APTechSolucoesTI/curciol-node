@@ -19,9 +19,11 @@ declare module "pdfmake" {
     constructor(fontes: Record<string, { normal: Buffer; bold: Buffer }>);
     createPdfKitDocument(documento: {
       pageSize: "A4";
-      pageOrientation: "landscape";
+      pageOrientation: "landscape" | "portrait";
+      pageMargins?: [number, number, number, number];
       defaultStyle: { font: string; fontSize: number };
       content: unknown[];
+      footer?: unknown;
     }): DocumentoPdf;
   }
 }

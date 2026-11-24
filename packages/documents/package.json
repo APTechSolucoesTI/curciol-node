@@ -10,6 +10,7 @@
     "./extenso": "./src/extenso.ts",
     "./extrato": "./src/extrato.ts",
     "./pdf": "./src/pdf.ts",
+    "./prestacao-contas": "./src/prestacao-contas.ts",
     "./tabela": "./src/tabela.ts"
   },
   "scripts": {

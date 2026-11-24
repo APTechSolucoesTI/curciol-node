@@ -49,7 +49,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** o conteúdo da carta com fixture fictícia; o valor exibido é o AA.
 
-- [ ] Commit.
+- A carta usa AA em “Honorários Levantados” e os valores gravados nos quadros de depósito e levantamento. A geração é em memória e exige acesso ao escritório. PDF e DOCX foram inspecionados em uma página A4, com e sem logo, usando dados fictícios.
+- [x] Commit.
 
 ## Tarefa 09.6 — Repasses a colaboradores
 `repasse.service.ts`: o cálculo, a liberação de parcelas anteriores, `recebido_sem_repasse` e o relatório. Visibilidade (07-3): com `repasses:ver_todos`, vê tudo; sem essa permissão, só os repasses da própria pessoa (`usuario.pessoa_id`).

@@ -45,6 +45,10 @@ import {
   simularLevantamento,
 } from "../src/levantamentos/levantamento.service.ts";
 import { salvarParceria } from "../src/levantamentos/parceria.service.ts";
+import {
+  dadosPrestacaoContas,
+  gerarPrestacaoContas,
+} from "../src/levantamentos/prestacao-contas.service.ts";
 import { fixture, parcelas } from "./financeiro-fixtures.ts";
 
 async function preparar(codigo: string) {
@@ -806,4 +810,89 @@ it("07/RN-LEV-030 07/RN-LEV-040: só aceita baixa anterior à abertura se ainda 
     saldo: "0.00",
     saldoNaoCompensado: "0.00",
   });
+});
+
+it("07/RN-LEV-050 07/RN-LEV-051: a carta do exemplo 14 usa AA e gera PDF A4 e DOCX em memória", async () => {
+  const { ctx, pagamento, credor, escritorioId, entrada } =
+    await preparar("lev-carta");
+  await db
+    .update(requisicaoPagamentoEtapa3)
+    .set({
+      valorBrutoDepositado: "17908.21",
+      valorMle: "16599.09",
+      descontoPrevidenciario: "1101.25",
+      descontoAssistencial: "207.87",
+      descontoIrrf: "0",
+    })
+    .where(
+      and(
+        eq(requisicaoPagamentoEtapa3.escritorioId, escritorioId),
+        eq(requisicaoPagamentoEtapa3.id, pagamento.id),
+      ),
+    );
+  await db
+    .update(requisicaoPagamentoCliente)
+    .set({ valor: "15140.76" })
+    .where(
+      and(
+        eq(requisicaoPagamentoCliente.escritorioId, escritorioId),
+        eq(requisicaoPagamentoCliente.id, credor.id),
+      ),
+    );
+  const ficha = await gerarLevantamento(ctx, pagamento.id, {
+    ...entrada,
+    valorLevantado: "16842.59",
+  });
+  expect(ficha).toMatchObject({ aa: "3634.18", ad: "3052.71", z: "13208.41" });
+  const dados = await dadosPrestacaoContas(ctx, pagamento.id);
+  expect(
+    dados.quadros.map((quadro) => quadro.map(({ valor }) => valor)),
+  ).toEqual([
+    ["R$ 15.140,76", "R$ 17.908,21"],
+    [
+      "R$ 17.908,21",
+      "R$ 1.101,25",
+      "R$ 207,87",
+      "-",
+      "R$ 3.581,64",
+      "R$ 13.017,45",
+    ],
+    ["R$ 3.634,18", "R$ 13.208,41"],
+  ]);
+  expect(dados.quadros[2][0].rotulo).toBe("Honorários Levantados");
+  const pdf = await gerarPrestacaoContas(ctx, pagamento.id, "pdf");
+  expect(pdf.conteudo.subarray(0, 4).toString()).toBe("%PDF");
+  expect(pdf.conteudo.toString("latin1")).toMatch(
+    /\/MediaBox \[0 0 595\.28 841\.89\]/u,
+  );
+  const docx = await gerarPrestacaoContas(ctx, pagamento.id, "docx");
+  expect(docx.conteudo.subarray(0, 2).toString()).toBe("PK");
+  const word = docx.conteudo.toString("utf8");
+  expect(word).toContain("Honorários Levantados");
+  expect(word).toContain("Calibri");
+  expect(word).toContain('w:sz w:val="22"');
+  expect(word).toContain("R$ 3.634,18");
+  expect(word).toContain("DADOS BANCÁRIOS PARA CRÉDITO");
+  expect(word).not.toContain("R$ 3.052,71");
+  const outro = await fixture("lev-carta-outro");
+  await expect(
+    gerarPrestacaoContas(outro.ctx, pagamento.id, "pdf"),
+  ).rejects.toMatchObject({ status: 404 });
+});
+
+it("07/RN-LEV-050: honorários sem valor para o cliente tornam indisponível a prestação", async () => {
+  const { ctx, pagamento, entrada, honorarios } = await preparar(
+    "lev-carta-indisponivel",
+  );
+  await expect(
+    gerarPrestacaoContas(ctx, pagamento.id, "pdf"),
+  ).rejects.toMatchObject({ status: 404 });
+  await gerarLevantamento(ctx, pagamento.id, {
+    ...entrada,
+    beneficiarioCreditoId: honorarios.id,
+    pctHonorarios: null,
+  });
+  await expect(gerarPrestacaoContas(ctx, pagamento.id, "pdf")).rejects.toThrow(
+    /não há prestação/u,
+  );
 });
