@@ -90,7 +90,8 @@
 
 **Testes:** as RN-DOC.
 
-- [ ] Commit.
+- A geração, o histórico privado e a autorização dos downloads são verificados em `apps/worker/test/documentos-contrato.test.ts` e `apps/web/test/arquivos.test.ts`. A PEND-054 registra o histórico avulso e o procedimento de invalidação.
+- [x] Commit.
 
 ## Tarefa 08.7 — API e telas
 **Telas** (relatório §3.1–3.12):

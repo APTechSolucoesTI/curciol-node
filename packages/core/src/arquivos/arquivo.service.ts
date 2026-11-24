@@ -2,13 +2,21 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, realpath, unlink } from "node:fs/promises";
 import { extname, isAbsolute, relative, resolve, sep, win32 } from "node:path";
 import { Readable } from "node:stream";
-import { arquivo } from "@curciol/db/schema";
+import {
+  arquivo,
+  contratoDocumento,
+  documento,
+  modeloDocumentoMisto,
+  modeloDocumentoPf,
+  modeloDocumentoPfrep,
+  modeloDocumentoPj,
+} from "@curciol/db/schema";
 import { formatarBR } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq } from "drizzle-orm";
+import { and, eq, notExists, or } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import type { Contexto } from "../contexto";
-import { tipoOfficeLegado } from "./tipo-legado";
+import { tipoOfficeLegado } from "./tipo-legado.ts";
 
 export { MAX_ARQUIVO, MAX_ENVIO } from "./limites.ts";
 
@@ -111,11 +119,10 @@ async function criarPastas(raiz: string, partes: string[]) {
   return pasta;
 }
 
-export async function salvarArquivo(
+async function prepararArquivo(
   ctx: Contexto,
   { nome, bytes, permitidos, maxBytes }: Entrada,
-  vincular?: (tx: Transacao, id: string) => Promise<void>,
-): Promise<{ id: string }> {
+) {
   if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
     throw new ErroNegocio(
       "tamanho_arquivo",
@@ -169,10 +176,24 @@ export async function salvarArquivo(
       criadoPor: BigInt(ctx.usuario.id),
       criadoEm: ctx.agora,
     };
+    return { registro, destino };
+  } catch (erro) {
+    await unlink(destino).catch(() => undefined);
+    throw erro;
+  }
+}
+
+export async function salvarArquivo(
+  ctx: Contexto,
+  entrada: Entrada,
+  vincular?: (tx: Transacao, id: string) => Promise<void>,
+): Promise<{ id: string }> {
+  const { registro, destino } = await prepararArquivo(ctx, entrada);
+  try {
     if (vincular) {
       await ctx.db.transaction(async (tx) => {
         await tx.insert(arquivo).values(registro);
-        await vincular(tx, id);
+        await vincular(tx, registro.id);
       });
     } else {
       await ctx.db.insert(arquivo).values(registro);
@@ -181,8 +202,32 @@ export async function salvarArquivo(
     await unlink(destino).catch(() => undefined);
     throw erro;
   }
+  return { id: registro.id };
+}
 
-  return { id };
+export async function salvarArquivosVinculados<T>(
+  ctx: Contexto,
+  entradas: readonly Entrada[],
+  vincular: (tx: Transacao, ids: string[]) => Promise<T>,
+): Promise<T> {
+  const arquivos: Awaited<ReturnType<typeof prepararArquivo>>[] = [];
+  try {
+    for (const entrada of entradas)
+      arquivos.push(await prepararArquivo(ctx, entrada));
+    return await ctx.db.transaction(async (tx) => {
+      if (arquivos.length)
+        await tx
+          .insert(arquivo)
+          .values(arquivos.map(({ registro }) => registro));
+      return vincular(
+        tx,
+        arquivos.map(({ registro }) => registro.id),
+      );
+    });
+  } catch (erro) {
+    await Promise.allSettled(arquivos.map(({ destino }) => unlink(destino)));
+    throw erro;
+  }
 }
 
 function nomeDoAnexo(nome: string): string {
@@ -198,6 +243,62 @@ function nomeDoAnexo(nome: string): string {
     (caractere) => "%" + caractere.charCodeAt(0).toString(16),
   );
   return 'attachment; filename="' + ascii + "\"; filename*=UTF-8''" + utf8;
+}
+
+export async function podeBaixarArquivoGenerico(
+  ctx: Contexto,
+  registro: RegistroArquivo,
+) {
+  if (registro.escritorioId !== BigInt(ctx.escritorioId)) return false;
+  if (!ctx.usuario.isAdmin && registro.criadoPor !== BigInt(ctx.usuario.id))
+    return false;
+  const db = ctx.db;
+  const gerados = [contratoDocumento, documento].map((tabela) =>
+    notExists(
+      db
+        .select({ id: tabela.id })
+        .from(tabela)
+        .where(
+          and(
+            eq(tabela.escritorioId, registro.escritorioId),
+            or(
+              eq(tabela.arquivoDocxId, registro.id),
+              eq(tabela.arquivoPdfId, registro.id),
+            ),
+          ),
+        ),
+    ),
+  );
+  const modelos = [
+    modeloDocumentoPf,
+    modeloDocumentoPj,
+    modeloDocumentoPfrep,
+    modeloDocumentoMisto,
+  ].map((tabela) =>
+    notExists(
+      db
+        .select({ id: tabela.id })
+        .from(tabela)
+        .where(
+          and(
+            eq(tabela.escritorioId, registro.escritorioId),
+            eq(tabela.arquivoDocxId, registro.id),
+          ),
+        ),
+    ),
+  );
+  const [item] = await db
+    .select({ id: arquivo.id })
+    .from(arquivo)
+    .where(
+      and(
+        eq(arquivo.escritorioId, registro.escritorioId),
+        eq(arquivo.id, registro.id),
+        ...gerados,
+        ...modelos,
+      ),
+    );
+  return Boolean(item);
 }
 
 export async function abrirArquivo(

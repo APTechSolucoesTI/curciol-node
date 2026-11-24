@@ -57,6 +57,7 @@
 | 2026-11-23 | 08.3 | Mapa dos marcadores por tipo de modelo, com 45 testes fictícios e renderização de DOCX para conferir a raiz e os dois clientes de um modelo misto. | feat(documentos): mapear variáveis por modelo |
 | 2026-11-23 | 08.4 | Cadastro e assistente transacionais, condições de pagamento, descritivo manual, parcelas com centavos exatos, visibilidade e auditoria de vínculos. | feat(contratos): implementar cadastro e condições de pagamento |
 | 2026-11-23 | 08.5 | Contas a receber solidárias ou por cliente, gerações com saldo, baixa de contrato assinado, preservação dos rateios históricos e desfazimento com auditoria. | feat(contratos): gerar e desfazer o financeiro dos pagamentos |
+| 2026-11-23 | 08.6 | Geração privada de Word e PDF por cliente ou grupo misto, cláusulas numeradas, histórico por autor, invalidação administrativa e proteção de downloads. | feat(documentos): gerar Word e PDF com histórico privado |
 
 ## Autorrevisão PRE.1
 

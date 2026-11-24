@@ -1,6 +1,7 @@
 import {
   abrirArquivo,
   MAX_ARQUIVO,
+  podeBaixarArquivoGenerico,
   salvarArquivo,
   TIPOS_DOCUMENTO,
 } from "@curciol/core/arquivos";
@@ -87,11 +88,8 @@ export function criarDownloadArquivo(resolverSessao?: ResolverSessao) {
     { permissao: "arquivos:baixar", resolverSessao },
     async (ctx, _, __, recursos) => {
       const { id } = (await recursos?.params) ?? { id: "" };
-      return abrirArquivo(
-        ctx,
-        id,
-        async (registro) =>
-          ctx.usuario.isAdmin || registro.criadoPor === BigInt(ctx.usuario.id),
+      return abrirArquivo(ctx, id, (registro) =>
+        podeBaixarArquivoGenerico(ctx, registro),
       );
     },
   );

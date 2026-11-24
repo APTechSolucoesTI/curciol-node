@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { arquivo } from "@curciol/db/schema";
+import { arquivo, documento } from "@curciol/db/schema";
 import type { SessaoApi } from "@curciol/core/contexto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { criarEscritorio } from "../../../packages/db/test/fixtures";
@@ -154,6 +154,25 @@ it("13/RN-SEG-012: recusa caminho adulterado mesmo dentro do escritório", async
   expect(
     (await criarDownloadArquivo(async () => ativa)(...download(registro.id)))
       .status,
+  ).toBe(404);
+});
+
+it("05/RN-DOC-042 05/RN-DOC-043: download genérico não contorna os controles do documento", async () => {
+  const ativa = await sessao();
+  const resposta = await criarUploadArquivo(async () => ativa)(
+    upload("gerado.pdf", pdfMinimo),
+  );
+  const { id } = await resposta.json();
+  await dbTeste
+    .insert(documento)
+    .values({
+      escritorioId: BigInt(ativa.escritorioId),
+      arquivoDocxId: id,
+      arquivoPdfId: id,
+      invalidadoEm: new Date("2026-11-23T16:00:00Z"),
+    });
+  expect(
+    (await criarDownloadArquivo(async () => ativa)(...download(id))).status,
   ).toBe(404);
 });
 
