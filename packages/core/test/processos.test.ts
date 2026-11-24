@@ -232,6 +232,7 @@ it("04/RN-PRC-001 04/RN-PRC-002 04/RN-PRC-004 04/RN-PRC-008 04/RN-PRC-009 04/RN-
     escritorioId,
     novo.processo.id,
     [20n],
+    ctx,
   );
   expect(contratos.propagar).toHaveBeenCalledWith(
     expect.anything(),

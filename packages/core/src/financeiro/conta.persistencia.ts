@@ -83,6 +83,7 @@ export async function recalcularConta(
   tx: TransacaoFinanceira,
   ctx: Contexto,
   atual: Conta,
+  manterVencimentoSemAberto = false,
 ) {
   const parcelas = (await obterParcelas(tx, atual)).filter(
     (p) => !p.canceladoEm,
@@ -100,7 +101,7 @@ export async function recalcularConta(
         parcelas
           .filter(parcelaAberta)
           .map((p) => p.dtVencimento)
-          .sort()[0] ?? null,
+          .sort()[0] ?? (manterVencimentoSemAberto ? atual.proximoVencimentoLancamento : null),
       atualizadoEm: ctx.agora,
       atualizadoPor: BigInt(ctx.usuario.id),
     })

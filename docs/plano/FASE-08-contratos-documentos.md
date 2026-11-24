@@ -27,7 +27,7 @@
 
 `descritivo_editado boolean` em `contrato_pagamento_parcela` ou no pagamento, conforme o relatório.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.2 — packages/documents
 **Arquivos:** `docx.ts`, `pdf.ts`, `extenso.ts`.
@@ -40,15 +40,17 @@
 - Um bloco CLONE com 3 clientes gera 3 cópias.
 - `valorPorExtenso('1234.56')` dá o texto acima.
 - Uma variável com `<` e `&` sai escapada.
+- RN-DOC-021 e RN-DOC-022 em `apps/worker/test/modelos-docx.test.ts`; conversão, isolamento e expurgo em `apps/worker/test/conversao-documentos.test.ts`.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.3 — Variáveis dos modelos
 `packages/core/src/contratos/variaveis.ts`: o mapa **completo** de variáveis e placeholders do relatório (a lista "todas as variáveis"), com a origem de cada valor, por tipo de modelo (PF, PJ, PF com representante e misto).
 
 **Testes:** um caso por variável, com fixture fictícia.
 
-- [ ] Commit.
+- RN-DOC-022 em `packages/core/test/contratos-variaveis.test.ts`, com os marcadores simples e indexados e exemplos dos quatro tipos de modelo. `apps/worker/test/modelos-docx.test.ts` verifica a raiz e os clones no DOCX misto.
+- [x] Commit.
 
 ## Tarefa 08.4 — Contrato, pagamentos e parcelas
 `contrato.service.ts`:
@@ -64,15 +66,18 @@
 - Propriedade: a soma das parcelas é igual ao total.
 - 31/01 com mensal → 28/02 e 31/03.
 - Contrato Cancelado tentando gerar financeiro → 409.
+- RN-CTR-015 → descartada (MUDANCAS §3 [05-9], retirar a sugestão de objeto pelo assunto).
+- Os contratos persistidos alimentam a ficha de processo, os candidatos da requisição e os vínculos da ficha de atendimento. A configuração e as telas de contrato entram na 08.7.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 08.5 — Financeiro do contrato
 `contrato-financeiro.service.ts`: gerar o financeiro a partir de cada pagamento (conta e parcelas, pela fase 04), gerar já quitado (só com status Assinado) e desfazer (RN-FIN do relatório 05).
 
 **Testes:** cada RN-FIN(05), mais as regras de status da mudança.
 
-- [ ] Commit.
+- As regras financeiras estão em `packages/core/test/contrato-financeiro.test.ts`, `contratos-pagamentos.test.ts` e `contratos.test.ts`. A integração com o cadastro de repasses da fase 09 está em PEND-053.
+- [x] Commit.
 
 ## Tarefa 08.6 — Geração de documentos
 `documento.service.ts`:
@@ -85,7 +90,8 @@
 
 **Testes:** as RN-DOC.
 
-- [ ] Commit.
+- A geração, o histórico privado e a autorização dos downloads são verificados em `apps/worker/test/documentos-contrato.test.ts` e `apps/web/test/arquivos.test.ts`. A PEND-054 registra o histórico avulso e o procedimento de invalidação.
+- [x] Commit.
 
 ## Tarefa 08.7 — API e telas
 **Telas** (relatório §3.1–3.12):
@@ -99,8 +105,20 @@
 
 **Testes:** autorização; E2E "gerar contrato PF → DOCX e PDF baixáveis → gerar financeiro → ver a conta a receber".
 
-- [ ] Commit.
+- A API e as telas incluem a busca paginada, os catálogos com upload, o financeiro com reabertura da conta, o vínculo com processos e a geração avulsa. A ficha de atendimento usa os mesmos modelos e a fila privada de documentos.
+- `apps/web/test/contratos.test.ts` verifica permissões, escopo por escritório, preservação de repasses e os quatro formatos de exportação. `e2e/contratos.spec.ts` percorre o upload e o fluxo do contrato, com retomada após falha na conversão.
+- [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-CTR/DOC/FIN(05) → teste.
-- [ ] Merge.
+
+| Regras do relatório 05 | Testes |
+| --- | --- |
+| RN-CTR-001 a 006, 010 a 014, 016, 040, 050 a 052 | `packages/core/test/contratos.test.ts`. Permissões e consulta também em `apps/web/test/contratos.test.ts` e `apps/web/test/processos.test.ts`. |
+| RN-CTR-020 a 022 | `packages/core/test/contratos-pagamentos.test.ts` |
+| RN-DOC-001, 010 a 012, 020, 021, 030, 040 a 043 | `apps/worker/test/documentos-contrato.test.ts`. A proteção do download também está em `apps/web/test/arquivos.test.ts`. |
+| RN-DOC-022 | `packages/core/test/contratos-variaveis.test.ts` e `apps/worker/test/modelos-docx.test.ts` |
+| RN-FIN-001 a 011, 020 a 023 e 031 | `packages/core/test/contrato-financeiro.test.ts`. Parcelas, datas e centavos também em `packages/core/test/contratos-pagamentos.test.ts`, `packages/shared/test/datas.test.ts` e `packages/shared/test/money.test.ts`. |
+| RN-FIN-030 | `packages/core/test/contratos.test.ts` |
+
+- [x] Tabela RN-CTR/DOC/FIN(05) → teste.
+- [x] Merge.

@@ -8,6 +8,7 @@ import {
   comPagamentoParcial,
   conflito,
   desdobrarAteFimDoAno,
+  exigirContaContratoEditavel,
   gerarParcelas,
   hojeFinanceiro,
   invalido,
@@ -91,6 +92,7 @@ function exigirContaEditavel(
   parcelas: Parcela[],
   somenteVencimento = false,
 ) {
+  exigirContaContratoEditavel(atual.contratoId, parcelas);
   const podeAlterarVencimento =
     somenteVencimento && atual.dataBaixaOrigem !== null;
   if (atual.requisicaoPagamentoId !== null && !podeAlterarVencimento) {

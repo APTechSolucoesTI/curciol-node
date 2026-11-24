@@ -342,6 +342,7 @@ export function criarProcessoDaPublicacao(
   publicacaoId: bigint,
   contratos: ContratosProcessuais,
   cadastro?: EntradaProcesso,
+  contratosHerdados: ContratosProcessuais = contratos,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
     const item = await lerPublicacao(tx, escritorioId, publicacaoId);
@@ -383,7 +384,7 @@ export function criarProcessoDaPublicacao(
           )
       : [];
     const contratosIds = principal
-      ? await contratos.listarIds(tx, escritorioId, principal.id)
+      ? await contratosHerdados.listarIds(tx, escritorioId, principal.id)
       : cadastro?.contratosIds;
     const { processo: novo } = await salvarProcessoNaTransacao(
       tx,
@@ -401,7 +402,7 @@ export function criarProcessoDaPublicacao(
           ? contrapartes.map(({ id }) => id)
           : cadastro?.contrapartesIds,
       },
-      contratos,
+      principal ? contratosHerdados : contratos,
     );
     if (item.numeroProcesso !== numeroCnjNumero)
       await vincularPublicacaoAoProcesso(tx, ctx, item, novo);

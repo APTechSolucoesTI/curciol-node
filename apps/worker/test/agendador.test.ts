@@ -17,6 +17,18 @@ import { dbTeste } from "../../../packages/db/test/setup";
 import { criarAgendador } from "../src/agendador";
 import { registrarJobs } from "../src/jobs/registro";
 
+it("carrega o registro de jobs no Node usado pelo worker", async () => {
+  await promisify(execFile)(
+    process.execPath,
+    ["--input-type=module", "-e", "await import('./src/jobs/registro.ts')"],
+    {
+      cwd: fileURLToPath(new URL("../", import.meta.url)),
+      windowsHide: true,
+      timeout: 20_000,
+    },
+  );
+}, 25_000);
+
 it("registra as buscas diária e semanal com o calendário previsto", async () => {
   const agendador = criarAgendador({ db: dbTeste });
   const registrar = vi.spyOn(agendador, "registrarJob");
@@ -36,9 +48,39 @@ it("registra as buscas diária e semanal com o calendário previsto", async () =
         executarComRegistro: expect.any(Function),
       }),
     );
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nome: "converter-documentos",
+        executar: expect.any(Function),
+        sobDemanda: true,
+      }),
+    );
   } finally {
     await agendador.parar();
   }
+});
+
+it("registra jobs sob demanda quando há trabalho ou falha, preservando o polling ocioso", async () => {
+  const agendador = criarAgendador({ db: dbTeste });
+  const nome = "fila-sob-demanda";
+  const executar = vi
+    .fn<() => Promise<string | null>>()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce("Conversão concluída.")
+    .mockRejectedValueOnce(new Error("erro privado"));
+  const job = { nome, cron: "*/3 * * * * *", sobDemanda: true, executar };
+  await expect(agendador.executarJob(job)).resolves.toBe("ok");
+  expect(
+    await dbTeste.select().from(jobExecucao).where(eq(jobExecucao.job, nome)),
+  ).toHaveLength(0);
+  await expect(agendador.executarJob(job)).resolves.toBe("ok");
+  await expect(agendador.executarJob(job)).resolves.toBe("erro");
+  expect(
+    await dbTeste
+      .select({ status: jobExecucao.status })
+      .from(jobExecucao)
+      .where(eq(jobExecucao.job, nome)),
+  ).toEqual(expect.arrayContaining([{ status: "ok" }, { status: "erro" }]));
 });
 
 it("13/RN-PERF-006: pula um job que já tem o lock", async () => {
@@ -108,3 +150,6 @@ it("grava erro e notifica apenas Admins ativos vinculados ao escritório", async
     titulo: "Falha em tarefa agendada",
   });
 });
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";

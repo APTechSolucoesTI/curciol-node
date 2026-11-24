@@ -75,6 +75,10 @@ export class Money {
     return new Money(this.#valor.toDecimalPlaces(2));
   }
 
+  truncar(): Money {
+    return new Money(this.#valor.toDecimalPlaces(2, Decimal.ROUND_DOWN));
+  }
+
   compare(outro: Money | Valor): number {
     return this.#valor.comparedTo(Money.operand(outro));
   }

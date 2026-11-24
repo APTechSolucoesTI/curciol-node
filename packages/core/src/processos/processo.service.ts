@@ -457,8 +457,8 @@ export async function salvarProcessoNaTransacao(
       );
   }
   if (entrada.contratosIds)
-    await contratos.substituir(tx, escritorioId, registro.id, idsContratos);
-  if (anterior && idsContratos.length) {
+    await contratos.substituir(tx, escritorioId, registro.id, idsContratos, ctx);
+  if (idsContratos.length) {
     const { tipoProcessoId, envolvimentoId, areaId, assuntoId } = dados;
     await contratos.propagar(tx, escritorioId, registro.id, {
       tipoProcessoId,

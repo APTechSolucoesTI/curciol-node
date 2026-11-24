@@ -26,7 +26,7 @@ export function resumirAuditoriaCredor(credor: Credor) {
   };
 }
 
-// PENDENCIA PEND-046: os contratos da fase 08 e os levantamentos da fase 09 implementam estas consultas.
+// PENDENCIA PEND-046: os levantamentos da fase 09 implementam a consulta financeira.
 export type DependenciasRequisicao = {
   clientesDoProcesso(
     tx: TxProcessual,

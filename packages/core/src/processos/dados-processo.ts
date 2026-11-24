@@ -34,7 +34,6 @@ type Contrato = Omit<ClassificacaoProcesso, "tipoProcessoId"> & {
   tipoProcessoId: bigint | null;
 };
 
-// PENDENCIA PEND-038: a fase 08 liga as consultas às tabelas de contrato.
 export type ContratosProcessuais = {
   buscar(
     tx: TxProcessual,
@@ -51,6 +50,7 @@ export type ContratosProcessuais = {
     escritorioId: bigint,
     processoId: bigint,
     contratosIds: bigint[],
+    ctx: Contexto,
   ): Promise<void>;
   propagar(
     tx: TxProcessual,

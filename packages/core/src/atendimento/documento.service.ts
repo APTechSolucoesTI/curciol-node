@@ -31,11 +31,8 @@ type Pedido = {
   usuarioId: bigint;
 };
 
-// PENDENCIA PEND-038: a fase 08 fornece o catálogo e o armazenamento dos documentos.
 export type DocumentosAtendimento = {
   listarModelos(db: Consulta, escritorioId: bigint): Promise<readonly Modelo[]>;
-  validar(tx: TxAtendimento, pedido: Pedido): Promise<string | null>;
-  gerar(tx: TxAtendimento, pedido: Pedido): Promise<bigint>;
   obter(
     db: Consulta,
     escritorioId: bigint,
@@ -46,7 +43,22 @@ export type DocumentosAtendimento = {
     tx: TxAtendimento,
     dados: { documento: Documento; agora: Date; usuarioId: bigint },
   ): Promise<void>;
-};
+} & (
+  | {
+      validar(tx: TxAtendimento, pedido: Pedido): Promise<string | null>;
+      gerar(tx: TxAtendimento, pedido: Pedido): Promise<bigint>;
+      gerarLote?: never;
+    }
+  | {
+      gerarLote(
+        ctx: Contexto,
+        id: bigint,
+        pedidos: Pedido[],
+      ): Promise<bigint[]>;
+      validar?: never;
+      gerar?: never;
+    }
+);
 
 async function modelosDisponiveis(
   db: Consulta,
@@ -129,7 +141,7 @@ export async function gerarDocumentosAtendimento(
     | { modeloId: bigint; validade?: string; observacao?: string },
   porta: DocumentosAtendimento,
 ) {
-  return editarFicha(ctx, id, async (tx, registro) => {
+  const preparar = async (tx: TxAtendimento, registro: Atendimento) => {
     const { escritorioId } = registro;
     const ids =
       "padraoId" in dados
@@ -153,13 +165,21 @@ export async function gerarDocumentosAtendimento(
       observacao: "observacao" in dados ? dados.observacao : undefined,
     }));
     for (const pedido of pedidos) {
-      const erro = await porta.validar(tx, pedido);
+      const erro = await porta.validar?.(tx, pedido);
       if (erro)
         throw new ErroNegocio("documento_dados_obrigatorios", erro, 422);
     }
+    return pedidos;
+  };
+  if (porta.gerarLote) {
+    const pedidos = await editarFicha(ctx, id, preparar);
+    return porta.gerarLote(ctx, id, pedidos);
+  }
+  const gerar = porta.gerar;
+  return editarFicha(ctx, id, async (tx, registro) => {
+    const pedidos = await preparar(tx, registro);
     const documentos = [];
-    for (const pedido of pedidos)
-      documentos.push(await porta.gerar(tx, pedido));
+    for (const pedido of pedidos) documentos.push(await gerar(tx, pedido));
     await registrarAuditoria(tx, ctx, {
       entidade: "atendimento",
       entidadeId: id,

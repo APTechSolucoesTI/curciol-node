@@ -71,6 +71,13 @@ export function formatarBR(data: Data): string {
   return format(dataEmSP(data), "dd/MM/yyyy", { ...emSP, locale: ptBR });
 }
 
+export function dataPorExtenso(data: Data): string {
+  return format(dataEmSP(data), "dd 'de' MMMM 'de' yyyy", {
+    ...emSP,
+    locale: ptBR,
+  });
+}
+
 export function inicioDoDiaSP(data: Data): Date {
   return new Date(startOfDay(dataEmSP(data), emSP).getTime());
 }

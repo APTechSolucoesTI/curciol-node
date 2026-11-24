@@ -6,14 +6,21 @@
   "exports": {
     "./agenda": "./src/agenda.ts",
     "./atendimento": "./src/atendimento.ts",
-    "./extrato": "./src/extrato.ts"
+    "./docx": "./src/docx.ts",
+    "./extenso": "./src/extenso.ts",
+    "./extrato": "./src/extrato.ts",
+    "./pdf": "./src/pdf.ts",
+    "./tabela": "./src/tabela.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@curciol/shared": "workspace:*",
+    "docxtemplater": "3.71.1",
     "exceljs": "4.4.0",
-    "pdfmake": "0.2.20"
+    "extenso": "3.0.0",
+    "pdfmake": "0.2.20",
+    "pizzip": "3.3.0"
   }
 }

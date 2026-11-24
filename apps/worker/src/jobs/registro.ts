@@ -5,12 +5,15 @@ import {
 import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
+import { jobConverterDocumentos, jobExpurgarConversoes } from "./converter-documentos.ts";
 
 export function registrarJobs(
   agendador: ReturnType<typeof criarAgendador>,
   adaptadores: AdaptadoresSaida = {},
 ) {
   agendador.registrarJob(jobConferirSaldos);
+  agendador.registrarJob(jobConverterDocumentos);
+  agendador.registrarJob(jobExpurgarConversoes);
   for (const [nome, cron] of [
     ["publicacoes.hoje", "0 8,12 * * *"],
     ["publicacoes.sete_dias", "0 7 * * 1"],

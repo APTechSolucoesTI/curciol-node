@@ -148,6 +148,27 @@
       "when": 1795433747458,
       "tag": "0020_gatilho_sugestao_prazo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795451678541,
+      "tag": "0021_contratos_documentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795452311891,
+      "tag": "0022_vinculos_historicos_contrato",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795453385867,
+      "tag": "0023_fila_conversao_documentos",
+      "breakpoints": true
     }
   ]
 }

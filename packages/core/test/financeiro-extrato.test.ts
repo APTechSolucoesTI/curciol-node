@@ -1,10 +1,15 @@
 import {
   auditoria,
   banco,
+  conta,
   contaCaixa,
+  contratoProcesso,
   extrato,
   grupo,
   lancamentoProfissionalAjuste,
+  processo,
+  processoVinculo,
+  tipoProcesso,
   usuarioEscritorio,
   usuarioGrupo,
 } from "@curciol/db/schema";
@@ -12,12 +17,16 @@ import { Money } from "@curciol/shared/money";
 import { and, asc, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { dbTeste } from "../../db/test/setup.ts";
-import { criarProfissional } from "../../db/test/fixtures.ts";
+import {
+  criarContratoTeste,
+  criarProfissional,
+} from "../../db/test/fixtures.ts";
 import {
   criarConta,
   distribuirProfissionaisIgualmente,
 } from "../src/financeiro/conta.service.ts";
 import { salvarContaCaixa } from "../src/financeiro/conta-caixa.service.ts";
+import { listarExtrato } from "../src/financeiro/leitura.service.ts";
 import {
   compensarExtratos,
   descompensarExtratos,
@@ -34,6 +43,77 @@ import {
   quitarParcelaParcial,
 } from "../src/financeiro/quitacao.service.ts";
 import { fixture, parcelas, saldo } from "./financeiro-fixtures.ts";
+
+it("06/RN-FIN-110: filtra o extrato pela família processual e pelo contrato na ausência de processo direto", async () => {
+  const { ctx, escritorioId, dados, dadosBaixa } =
+    await fixture("extrato-contrato");
+  const externo = await fixture("extrato-outro-escritorio");
+  const [tipo] = await dbTeste
+    .insert(tipoProcesso)
+    .values({ escritorioId, codigo: "JUDICIAL", nome: "Judicial" })
+    .returning();
+  const [principal, incidente, outro] = await dbTeste
+    .insert(processo)
+    .values(
+      [
+        "1000001-01.2020.8.26.0019",
+        "1000001-01.2020.8.26.0019/01",
+        "1000002-01.2020.8.26.0019",
+      ].map((numeroCnjNumero) => ({
+        escritorioId,
+        tipoProcessoId: tipo.id,
+        numeroCnjNumero,
+      })),
+    )
+    .returning();
+  await dbTeste
+    .insert(processoVinculo)
+    .values({
+      escritorioId,
+      processoPrincipalId: principal.id,
+      processoIncidenteId: incidente.id,
+    });
+  const contrato = await criarContratoTeste(dbTeste, escritorioId);
+  await dbTeste
+    .insert(contratoProcesso)
+    .values({
+      escritorioId,
+      contratoId: contrato.id,
+      processoId: incidente.id,
+    });
+  const contas = [];
+  for (const vinculo of [
+    { processoId: principal.id },
+    { processoId: incidente.id },
+    { contratoId: contrato.id },
+    { processoId: outro.id, contratoId: contrato.id },
+    {},
+  ]) {
+    const [item] = await criarConta(ctx, dados);
+    if (Object.keys(vinculo).length)
+      await dbTeste
+        .update(conta)
+        .set(vinculo)
+        .where(
+          and(eq(conta.escritorioId, escritorioId), eq(conta.id, item.id)),
+        );
+    const [parcela] = await parcelas(escritorioId, item.id);
+    await quitarParcela(ctx, item.id, parcela.id, dadosBaixa);
+    contas.push(String(item.id));
+  }
+  const filtros = {
+    processoId: principal.id,
+    porData: "lancamento",
+    page: 1,
+    pageSize: 10,
+  } as const;
+  const resultado = await listarExtrato(ctx, filtros);
+  expect(resultado.total).toBe(3);
+  expect(resultado.itens.map(({ contaId }) => contaId).sort()).toEqual(
+    contas.slice(0, 3).sort(),
+  );
+  expect((await listarExtrato(externo.ctx, filtros)).total).toBe(0);
+});
 
 it("06/RN-FIN-031 06/RN-FIN-033 06/RN-FIN-034 06/RN-FIN-040: parcial de 30, baixa de 80, estorno e saldos exatos", async () => {
   const { ctx, dados, escritorioId, boleto, dadosBaixa, principal } =

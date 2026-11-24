@@ -12,7 +12,10 @@ type Job = {
   nome: string;
   cron: string;
 } & (
-  | { executar: (ctx: ContextoJob) => Promise<string | void> }
+  | {
+      executar: (ctx: ContextoJob) => Promise<string | null | void>;
+      sobDemanda?: boolean;
+    }
   | {
       executarComRegistro: (
         ctx: ContextoJob,
@@ -37,15 +40,20 @@ export function criarAgendador({ db, buscarAdmins }: Opcoes) {
       bloqueado = lock.obtido;
       if (!bloqueado) return "ocupado";
 
-      const [execucao] = await db
-        .insert(jobExecucao)
-        .values({ job: job.nome, inicio: ctx.agora })
-        .returning({ id: jobExecucao.id });
+      async function registrarExecucao() {
+        const [execucao] = await db
+          .insert(jobExecucao)
+          .values({ job: job.nome, inicio: ctx.agora })
+          .returning({ id: jobExecucao.id });
+        return execucao;
+      }
+      let execucao = job.sobDemanda ? undefined : await registrarExecucao();
 
-      let mensagem: string | void;
+      let mensagem: string | null | void;
       try {
         mensagem = await job.executar(ctx);
       } catch {
+        execucao ??= await registrarExecucao();
         await db
           .update(jobExecucao)
           .set({
@@ -81,6 +89,8 @@ export function criarAgendador({ db, buscarAdmins }: Opcoes) {
 
         return "erro";
       }
+      if (job.sobDemanda && mensagem === null) return "ok";
+      execucao ??= await registrarExecucao();
       await db
         .update(jobExecucao)
         .set({ fim: new Date(), status: "ok", mensagem: mensagem ?? null })

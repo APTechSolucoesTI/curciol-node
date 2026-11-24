@@ -288,8 +288,15 @@ function whereExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
   if (q.entrada) clausulas.push(sql`e.entrada_valor = ${q.entrada}::numeric`);
   if (q.saida) clausulas.push(sql`e.saida_valor = ${q.saida}::numeric`);
   if (q.pessoaId) clausulas.push(sql`c.pessoa_id = ${q.pessoaId}`);
-  // PENDENCIA PEND-031: percorrer descendentes e vínculos do contrato após as fases 07 e 08.
-  if (q.processoId) clausulas.push(sql`c.processo_id = ${q.processoId}`);
+  if (q.processoId)
+    clausulas.push(sql`(
+      c.processo_id in (select id from processos_filtrados)
+      or (c.processo_id is null and exists (
+        select 1 from contrato_processo cp
+        join processos_filtrados pf on pf.id = cp.processo_id
+        where cp.escritorio_id = ${escritorioId} and cp.contrato_id = c.contrato_id
+      ))
+    )`);
   if (q.situacao === "estornado")
     clausulas.push(
       sql`(e.cancelado_em is not null or e.estorno_de_id is not null)`,
@@ -304,7 +311,18 @@ function whereExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
 
 function baseExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
   const { data, filtro } = whereExtrato(escritorioId, q);
+  const familia = q.processoId
+    ? sql`with recursive processos_filtrados(id) as (
+        select p.id from processo p
+        where p.escritorio_id = ${escritorioId} and p.id = ${q.processoId}
+        union
+        select v.processo_incidente_id from processo_vinculo v
+        join processos_filtrados pf on pf.id = v.processo_principal_id
+        where v.escritorio_id = ${escritorioId}
+      )`
+    : sql``;
   return sql`
+    ${familia}
     select e.id, e.lote_pagamento_id as lote, e.conta_caixa_id as caixa_id, cc.nome as caixa,
       e.lancamento_id as parcela_id, c.id as conta_id, p.nome as pessoa,
       e.historico, lp.historico as complemento, e.entrada_valor as entrada, e.saida_valor as saida,

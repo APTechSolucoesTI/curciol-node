@@ -1,6 +1,6 @@
 import { auditoria } from "@curciol/db/schema";
-import type { Contexto } from "./contexto";
-import { redigirDados } from "./log";
+import type { Contexto } from "./contexto.ts";
+import { redigirDados } from "./log.ts";
 
 type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 

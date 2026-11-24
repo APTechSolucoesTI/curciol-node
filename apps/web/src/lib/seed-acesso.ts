@@ -38,6 +38,8 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
           ? [...basicas, "sincronizar"]
           : programa === "agendamentos"
           ? [...basicas, "exportar"]
+          : programa === "contratos"
+          ? [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"]
           : programa === "financeiro.extrato"
           ? [...basicas, "compensar", "exportar"]
           : programa === "financeiro.contas_receber" ||

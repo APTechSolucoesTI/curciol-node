@@ -22,6 +22,8 @@ import {
   referenciaLocal,
 } from "./_comum.ts";
 import { agendamento, procedimento } from "./agenda.ts";
+import { contrato } from "./contratos.ts";
+import { modeloDocumento } from "./documentos.ts";
 import { pessoa } from "./pessoas.ts";
 import { arquivo, escritorio } from "./plataforma.ts";
 import { usuario } from "./usuario.ts";
@@ -167,7 +169,6 @@ export const atendimentoContrato = pgTable(
     id: identidade(),
     escritorioId: escritorioLocal(),
     atendimentoId: id("atendimento_id").notNull(),
-    // PENDENCIA PEND-037: ligar a FK de contrato na fase 08.
     contratoId: id("contrato_id").notNull(),
     ...colunasAuditoria(),
   },
@@ -177,6 +178,12 @@ export const atendimentoContrato = pgTable(
       t,
       t.atendimentoId,
       atendimento,
+    ),
+    referenciaLocal(
+      "atendimento_contrato_contrato_fk",
+      t,
+      t.contratoId,
+      contrato,
     ),
     unique("atendimento_contrato_vinculo_uk").on(
       t.escritorioId,
@@ -208,7 +215,6 @@ export const padraoAtendModeloDoc = pgTable(
     id: identidade(),
     escritorioId: escritorioLocal(),
     tipoPadraoDocAtendimentoId: id("tipo_padrao_doc_atendimento_id").notNull(),
-    // PENDENCIA PEND-037: ligar a FK de modelo_documento na fase 08.
     modeloDocumentoId: id("modelo_documento_id").notNull(),
     ...colunasAuditoria(),
   },
@@ -218,6 +224,12 @@ export const padraoAtendModeloDoc = pgTable(
       t,
       t.tipoPadraoDocAtendimentoId,
       padraoAtendimentoDocumento,
+    ),
+    referenciaLocal(
+      "padrao_atend_modelo_doc_modelo_fk",
+      t,
+      t.modeloDocumentoId,
+      modeloDocumento,
     ),
     unique("padrao_atend_modelo_doc_vinculo_uk").on(
       t.escritorioId,
