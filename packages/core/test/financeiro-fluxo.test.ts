@@ -125,11 +125,20 @@ it("06/RN-FIN-082 D-06: projeta saldo parcial e prevê o extrato sem contar o va
     saidaValor: "0.00",
   });
   const sintetico = await fluxoSintetico(ctx, periodo);
-  expect(sintetico.linhas[1]).toMatchObject({
+  expect(
+    sintetico.linhas.find((linha) => linha.dia === "2026-11-30"),
+  ).toMatchObject({
+    entradaValor: "0.00",
+    saidaValor: "70.00",
+    saldo: "530.00",
+  });
+  expect(
+    sintetico.linhas.find((linha) => linha.dia === "2026-12-15"),
+  ).toMatchObject({
     dia: "2026-12-15",
     entradaValor: "100.00",
     saidaValor: "5.00",
-    saldo: "695.00",
+    saldo: "625.00",
   });
   expect(analitico.linhas.filter((l) => l.dia === "2026-12-15")).toHaveLength(
     3,

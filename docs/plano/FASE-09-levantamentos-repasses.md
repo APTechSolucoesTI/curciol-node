@@ -57,7 +57,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** as RN de repasse; um colaborador sem `ver_todos` não vê o de outro (404).
 
-- [ ] Commit.
+- Baixa parcial, quitação individual e lote usam o mesmo cálculo. A pessoa do escritório é excluída das contas a pagar. A liberação de parcelas anteriores simula com rollback e usa o saldo ainda elegível. Os relatórios filtrados em PDF e XLSX respeitam o escopo por pessoa e escritório.
+- [x] Commit.
 
 ## Tarefa 09.7 — API e telas
 **Telas** (relatório §3.1–3.6): gerar financeiro do levantamento, financeiro do levantamento, parcerias (lista e formulário), Repasses a colaboradores (lista e relatório) e o campo de parceria no agendamento.

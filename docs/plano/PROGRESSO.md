@@ -64,6 +64,7 @@
 | 2026-11-24 | 09.3 | Parcerias por escritório, validando a soma de 100% por período, o destinatário do resíduo, o cálculo em dias corridos e a composição Previdência. Edições preservam os repasses anteriores. Lint, typecheck, 502 testes e build passaram. | feat(levantamentos): validar parcerias e percentuais por período |
 | 2026-11-24 | 09.4 | Geração única por pagamento, contas do cliente pela baixa, proteção de pagamentos conciliados e estorno com histórico. O saldo e o estado da requisição voltam ao desfazer. Lint, typecheck, 517 testes e build passaram. | feat(levantamentos): gerar e reverter financeiro dos pagamentos |
 | 2026-11-24 | 09.5 | Prestação de contas em PDF A4 e DOCX Calibri 11, gerada em memória. O exemplo 14 confirmou AA de R$ 3.634,18 e os dois formatos foram inspecionados com e sem logo. Lint, typecheck, 519 testes e build passaram. | feat(levantamentos): gerar prestação de contas em PDF e Word |
+| 2026-11-24 | 09.6 | Repasses por recebimento, vencimento e estorno, liberação de parcelas anteriores, acesso por colaborador e relatórios PDF/XLSX. A projeção de caixa inclui os repasses em aberto. Lint, typecheck, 536 testes e build passaram. | feat(levantamentos): gerar, liberar e consultar repasses a colaboradores |
 
 ## Autorrevisão PRE.1
 

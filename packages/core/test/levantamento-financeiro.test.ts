@@ -2,6 +2,7 @@ import {
   beneficiarioCredito,
   conta,
   contaCaixa,
+  contratoConfig,
   contratoPagamentoOpcao,
   contratoPagamentoParcela,
   contratoPessoa,
@@ -14,6 +15,7 @@ import {
   levantamentoFinanceiroRepasse,
   processo,
   processoVinculo,
+  repasseColaborador,
   requisicaoPagamento,
   requisicaoPagamentoCliente,
   requisicaoPagamentoEtapa3,
@@ -138,6 +140,11 @@ async function preparar(codigo: string) {
       criarPessoa(db, escritorioId, { nome: `Participante ${i + 1}` }),
     ),
   );
+  await db.insert(contratoConfig).values({
+    escritorioId,
+    clausulaPagamento: 1,
+    pessoaEscritorioId: pessoas[0].id,
+  });
   const parceria = await salvarParceria(ctx, {
     nome: "Parceria de teste",
     tipo: "FIXA",
@@ -260,6 +267,23 @@ it("07/RN-LEV-020 07/RN-LEV-030: gera uma única ficha, as parcelas e o saldo nu
     .orderBy(lancamentoProfissional.id);
   expect(rateios.map(({ valor }) => valor)).toEqual([
     "464.22",
+    "464.20",
+    "464.20",
+    "464.20",
+    "464.20",
+  ]);
+  const r = repasseColaborador;
+  const aPagar = await db
+    .select({ valor: r.valor })
+    .from(r)
+    .where(
+      and(
+        eq(r.escritorioId, escritorioId),
+        eq(r.levantamentoFinanceiroId, ficha.id),
+      ),
+    )
+    .orderBy(r.id);
+  expect(aPagar.map(({ valor }) => valor)).toEqual([
     "464.20",
     "464.20",
     "464.20",

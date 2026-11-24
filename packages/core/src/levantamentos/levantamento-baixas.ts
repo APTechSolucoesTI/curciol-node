@@ -232,17 +232,6 @@ export async function retirarRecebimentoLevantamento(
     )
     .orderBy(desc(vinculo.id))
     .for("update");
-  const colaboradores = await tx
-    .select()
-    .from(repasse)
-    .where(
-      and(
-        eq(repasse.escritorioId, escritorioId),
-        eq(repasse.levantamentoFinanceiroId, financeiro.id),
-        eq(repasse.extratoRecebimentoId, movimento.id),
-      ),
-    )
-    .for("update");
   const acompanhaRecebimento = (saida: (typeof saidas)[number]) =>
     saida.extratoRecebimentoId === movimento.id ||
     (saida.extratoRecebimentoId === null &&
@@ -262,7 +251,6 @@ export async function retirarRecebimentoLevantamento(
   if (semVinculoImportado) idsCliente.push(semVinculoImportado);
   const idsRemover = new Set([
     ...remover.map(({ contaPagarId }) => contaPagarId),
-    ...colaboradores.map(({ contaPagarId }) => contaPagarId),
     ...(semVinculoImportado ? [semVinculoImportado] : []),
   ]);
   const idsConta = [...new Set([...idsCliente, ...idsRemover])].sort((a, b) =>
@@ -272,15 +260,10 @@ export async function retirarRecebimentoLevantamento(
   for (const id of idsConta) {
     const saida = await travarConta(tx, escritorioId, id);
     const parcelas = await obterParcelas(tx, saida);
-    if (await contaTemPagamento(tx, escritorioId, parcelas)) {
-      if (idsCliente.includes(id))
-        conflitoLevantamento(
-          "A conta a pagar ao cliente já foi paga, no todo ou em parte. Desquite o pagamento ao cliente antes de continuar.",
-        );
+    if (await contaTemPagamento(tx, escritorioId, parcelas))
       conflitoLevantamento(
-        "Um repasse a colaborador já foi pago. Estorne o pagamento ao colaborador antes.",
+        "A conta a pagar ao cliente já foi paga, no todo ou em parte. Desquite o pagamento ao cliente antes de continuar.",
       );
-    }
     if (idsRemover.has(id)) contas.push({ saida, parcelas });
   }
   if (idsRemover.size || financeiro.extratoId === movimento.id)
@@ -301,16 +284,6 @@ export async function retirarRecebimentoLevantamento(
         inArray(
           vinculo.id,
           remover.map(({ id }) => id),
-        ),
-      ),
-    );
-  if (colaboradores.length)
-    await tx.delete(repasse).where(
-      and(
-        eq(repasse.escritorioId, escritorioId),
-        inArray(
-          repasse.id,
-          colaboradores.map(({ id }) => id),
         ),
       ),
     );

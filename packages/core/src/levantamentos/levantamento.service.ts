@@ -59,6 +59,7 @@ import {
   calcularPercentuaisParceriaGravada,
   lerParceriaNaTransacao,
 } from "./parceria.service.ts";
+import { gerarRepassesPorRecebimento } from "./repasse.service.ts";
 
 type Simulacao = {
   contratoId?: bigint | null;
@@ -487,6 +488,7 @@ export async function gerarLevantamento(
         );
       }
       await recalcularSaldos(tx, ctx, caixas);
+      await gerarRepassesPorRecebimento(tx, ctx, receber.conta, receber.parcela, movimento, true, financeiro.id);
       await atualizarRequisicao(tx, ctx, atual.credor);
       await registrarAuditoria(tx, ctx, {
         entidade: "levantamento_financeiro",
