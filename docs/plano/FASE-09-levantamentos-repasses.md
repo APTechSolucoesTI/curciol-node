@@ -33,7 +33,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** as RN de parceria; percentuais que somam 99,99% → 422.
 
-- [ ] Commit.
+- Os percentuais efetivos de cada período somam exatamente 100%. A composição Previdência usa as pessoas do escritório, e o cálculo temporal usa dias corridos. Alterar percentuais ou ordem da parceria preserva os registros de repasse da ficha anterior.
+- [x] Commit.
 
 ## Tarefa 09.4 — Gerar, desfazer e desquitar o financeiro do levantamento
 `levantamento.service.ts`: gera as contas e os repasses pela fase 04, com proteção contra duplicidade (um por pagamento, índice único), e implementa o desfazer e o desquitar.

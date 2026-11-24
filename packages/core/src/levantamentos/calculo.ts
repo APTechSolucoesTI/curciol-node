@@ -25,7 +25,7 @@ function invalido(mensagem: string): never {
   throw new ErroNegocio("levantamento_invalido", mensagem, 422);
 }
 
-function dataCivil(valor?: string | null) {
+export function dataCivilLevantamento(valor?: string | null) {
   const texto = valor?.trim().match(/^\d{4}-\d{2}-\d{2}(?=$|[ T])/u)?.[0];
   if (!texto) return null;
   try {
@@ -94,7 +94,7 @@ export function calcularLevantamento(entrada: EntradaCalculoLevantamento) {
   const valorMle = Money.of(entrada.valorMle).round();
   const valorLevantado = Money.of(entrada.valorLevantado).round();
 
-  const deposito = dataCivil(entrada.dataDeposito);
+  const deposito = dataCivilLevantamento(entrada.dataDeposito);
   if (!deposito) invalido("Informe a data do depósito.");
   const custoNf = entrada.pctNf?.trim();
   if (!custoNf) invalido("Informe o % de custo de NF (entre 0 e 100).");
@@ -102,12 +102,12 @@ export function calcularLevantamento(entrada: EntradaCalculoLevantamento) {
     invalido("O valor do MLE não pode ser maior que o bruto depositado.");
   if (valorMle.compare("0") <= 0) invalido("O pagamento não tem valor do MLE.");
   if (valorLevantado.compare("0") <= 0) invalido("Informe o valor levantado.");
-  const dataLevantamento = dataCivil(entrada.dataLevantamento);
+  const dataLevantamento = dataCivilLevantamento(entrada.dataLevantamento);
   if (!dataLevantamento || dataLevantamento < deposito)
     invalido(
       "A data do levantamento não pode ser anterior à data do depósito.",
     );
-  const hoje = dataCivil(entrada.hoje);
+  const hoje = dataCivilLevantamento(entrada.hoje);
   if (!hoje) invalido("Informe a data de referência do cálculo.");
   if (dataLevantamento > hoje)
     invalido("A data do levantamento não pode ser futura.");
