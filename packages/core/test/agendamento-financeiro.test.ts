@@ -187,33 +187,37 @@ it("02/RN-AG-062 02/RN-AG-063 02/RN-AG-065: seleciona parceria fixa do responsá
   });
   const b = await criarProfissional(dbTeste, f.escritorioId);
   const c = await criarProfissional(dbTeste, f.escritorioId);
-  const [fixa, temporal, inativa, externa] = await dbTeste
-    .insert(parceriaLevantamento)
-    .values([
-      { escritorioId: f.escritorioId, nome: "Fixa" },
-      { escritorioId: f.escritorioId, nome: "Temporal", tipo: "TEMPORAL" },
-      { escritorioId: f.escritorioId, nome: "Inativa", ativo: false },
-      { escritorioId: f.escritorioId, nome: "Outro profissional" },
-    ])
-    .returning();
-  const participantes = [f.profissional.id, b.id, c.id].map(
-    (pessoaId, ordem) => ({
-      escritorioId: f.escritorioId,
-      parceriaLevantamentoId: fixa.id,
-      pessoaId,
-      ordem,
-      percentual: "0.33333333",
-      recebeResiduo: ordem === 0,
-    }),
-  );
-  await dbTeste.insert(parceriaLevantamentoParticipante).values([
-    ...participantes,
-    ...[temporal.id, inativa.id, externa.id].map((id, i) => ({
-      ...participantes[0],
-      parceriaLevantamentoId: id,
-      pessoaId: i === 2 ? b.id : f.profissional.id,
-    })),
-  ]);
+  const [fixa, , , externa] = await dbTeste.transaction(async (tx) => {
+    const registros = await tx
+      .insert(parceriaLevantamento)
+      .values([
+        { escritorioId: f.escritorioId, nome: "Fixa" },
+        { escritorioId: f.escritorioId, nome: "Temporal", tipo: "TEMPORAL" },
+        { escritorioId: f.escritorioId, nome: "Inativa", ativo: false },
+        { escritorioId: f.escritorioId, nome: "Outro profissional" },
+      ])
+      .returning();
+    const [fixa, temporal, inativa, externa] = registros;
+    const participantes = [f.profissional.id, b.id, c.id].map(
+      (pessoaId, ordem) => ({
+        escritorioId: f.escritorioId,
+        parceriaLevantamentoId: fixa.id,
+        pessoaId,
+        ordem,
+        percentual: "0.33333333",
+        recebeResiduo: ordem === 0,
+      }),
+    );
+    await tx.insert(parceriaLevantamentoParticipante).values([
+      ...participantes,
+      ...[temporal.id, inativa.id, externa.id].map((id, i) => ({
+        ...participantes[0],
+        parceriaLevantamentoId: id,
+        pessoaId: i === 2 ? b.id : f.profissional.id,
+      })),
+    ]);
+    return registros;
+  });
   expect(
     (await listarParceriasAgendamento(f.ctx, f.registro.id)).map(
       ({ id }) => id,
@@ -306,10 +310,20 @@ it("02/RN-AG-063 02/RN-AG-067: impede mudar parceria ou excluir agendamento com 
     escritorioId: f.escritorioId,
     usuarioId: BigInt(f.ctx.usuario.id),
   });
-  const [parceria] = await dbTeste
-    .insert(parceriaLevantamento)
-    .values({ escritorioId: f.escritorioId, nome: "Fixa" })
-    .returning();
+  const parceria = await dbTeste.transaction(async (tx) => {
+    const [parceria] = await tx
+      .insert(parceriaLevantamento)
+      .values({ escritorioId: f.escritorioId, nome: "Fixa" })
+      .returning();
+    await tx.insert(parceriaLevantamentoParticipante).values({
+      escritorioId: f.escritorioId,
+      parceriaLevantamentoId: parceria.id,
+      pessoaId: f.profissional.id,
+      percentual: "1",
+      recebeResiduo: true,
+    });
+    return parceria;
+  });
   await gerarFinanceiroAgendamento(f.ctx, f.entrada);
   await expect(
     editarAgendamento(f.ctx, f.registro.id, {

@@ -59,6 +59,7 @@
 | 2026-11-23 | 08.5 | Contas a receber solidárias ou por cliente, gerações com saldo, baixa de contrato assinado, preservação dos rateios históricos e desfazimento com auditoria. | feat(contratos): gerar e desfazer o financeiro dos pagamentos |
 | 2026-11-23 | 08.6 | Geração privada de Word e PDF por cliente ou grupo misto, cláusulas numeradas, histórico por autor, invalidação administrativa e proteção de downloads. | feat(documentos): gerar Word e PDF com histórico privado |
 | 2026-11-24 | 08.7 | API e telas de contratos, documentos e catálogos. O cenário de navegador confirmou upload, retomada da conversão, downloads, financeiro de R$ 1.000,00 e vínculo com pré-processo. Lint, typecheck, 428 testes e build passaram. | feat(contratos): entregar API e telas de contratos e documentos |
+| 2026-11-24 | 09.1 | Esquema de levantamentos, repasses e contas do cliente, ficha única por pagamento, chaves por escritório e um destinatário do resíduo por parceria. Lint, typecheck, 438 testes e build passaram. | feat(levantamentos): criar esquema financeiro e de repasses |
 
 ## Autorrevisão PRE.1
 
@@ -189,3 +190,5 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - O navegador percorreu upload de modelo, falha e retomada, downloads, uma conta de R$ 1.000,00 e o vínculo ao pré-processo. A ficha foi inspecionada em desktop claro, tablet escuro e celular claro. O teste confirmou a seleção da aba Documentos pelo teclado.
 - Lint, typecheck, 436 testes, build, 21 cenários de navegador e cobertura RN passaram na branch. Os cenários usaram `CURCIOL_E2E_BUILD=1` para testar o build compilado com o PostgreSQL isolado. A execução em desenvolvimento havia atingido limites durante a compilação sob demanda.
 - PEND-038 e PEND-048 a PEND-056 registram as integrações e decisões. A exportação usa XLSX para planilhas. O vínculo de repasses do desfazimento com a tabela real segue na fase 09 em PEND-053.
+
+- O merge `532f128` passou na `main` com lint, typecheck, 436 testes, build e 21 cenários de navegador sobre o build compilado.

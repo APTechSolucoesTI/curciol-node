@@ -169,6 +169,13 @@
       "when": 1795453385867,
       "tag": "0023_fila_conversao_documentos",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795539067872,
+      "tag": "0024_levantamentos_repasses",
+      "breakpoints": true
     }
   ]
 }

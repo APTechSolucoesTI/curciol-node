@@ -17,7 +17,8 @@
 
 As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relatório) ficam em `numeric(14,2)`.
 
-- [ ] Commit.
+- A migração `0024_levantamentos_repasses.sql` cria as fichas, os repasses e as contas do cliente. A ficha é única por pagamento e as chaves estrangeiras de domínio incluem o escritório. Os marcos da parceria e o índice parcial existente foram preservados. A validação de resíduo roda ao concluir a transação, permitindo trocar o participante marcado na mesma gravação.
+- [x] Commit.
 
 ## Tarefa 09.2 — Cálculo do levantamento
 `packages/core/src/levantamentos/calculo.ts`: **funções puras**, sem banco, que recebem os parâmetros e devolvem todos os valores intermediários e finais na **ordem de operações do relatório**.
