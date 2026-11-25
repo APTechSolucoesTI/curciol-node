@@ -180,6 +180,12 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
     await aguardar(
       page.getByRole("heading", { name: "Financeiro do levantamento" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Conta a receber · Quitada" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Conta a pagar ao cliente · Em aberto" }),
+    ).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: "Prestação de contas (PDF)" }).click();
     const pdf = await download;
@@ -234,6 +240,19 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
     ).toBeVisible();
     await expect(
       page.getByText("Nenhum repasse registrado", { exact: true }),
+    ).toBeVisible();
+    await page.getByText("Mais filtros", { exact: true }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Colaborador", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("combobox", {
+        name: "Processo e incidentes",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("combobox", { name: "Contrato", exact: true }),
     ).toBeVisible();
   } finally {
     await db.$client.end({ timeout: 2 });

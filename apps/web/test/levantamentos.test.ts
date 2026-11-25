@@ -1,15 +1,25 @@
 import { expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import {
+  beneficiarioCredito,
+  conta as contaFinanceira,
+  levantamentoFinanceiro,
+  levantamentoFinanceiroRepasse,
   parceriaLevantamento,
   processo,
+  processoVinculo,
   requisicaoPagamento,
   requisicaoPagamentoCliente,
   requisicaoPagamentoEtapa3,
   statusRequisicaoPagamento,
   tipoProcesso,
   tiposRequisicaoPagamento,
+  usuario,
 } from "@curciol/db/schema";
+import {
+  criarContratoTeste,
+  garantirUsuarioTeste,
+} from "../../../packages/db/test/fixtures.ts";
 import {
   fixture,
   parcelas,
@@ -42,7 +52,11 @@ async function pagamentoDeTeste(base: Awaited<ReturnType<typeof fixture>>) {
     .returning();
   const [acao] = await db
     .insert(processo)
-    .values({ escritorioId, tipoProcessoId: tipo.id })
+    .values({
+      escritorioId,
+      tipoProcessoId: tipo.id,
+      numeroOutro: "Incidente de teste",
+    })
     .returning();
   const [reqTipo] = await db
     .insert(tiposRequisicaoPagamento)
@@ -70,7 +84,7 @@ async function pagamentoDeTeste(base: Awaited<ReturnType<typeof fixture>>) {
       statusRequisicaoPagamentoId: status.id,
     })
     .returning();
-  return (
+  const pagamento = (
     await db
       .insert(requisicaoPagamentoEtapa3)
       .values({
@@ -80,6 +94,7 @@ async function pagamentoDeTeste(base: Awaited<ReturnType<typeof fixture>>) {
       })
       .returning()
   )[0];
+  return { ...pagamento, requisicaoId: req.id, tipoProcessoId: tipo.id };
 }
 
 it("07/RN-LEV-001: recusa simulação de pagamento sem depósito lançado", async () => {
@@ -119,6 +134,82 @@ it("07/RN-LEV-001: recusa simulação de pagamento sem depósito lançado", asyn
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+it("07/RN-LEV-031: a ficha respeita o acesso individual ao repasse", async () => {
+  const base = await fixture("ficha-repasse-individual");
+  const {
+    ctx: { db },
+    escritorioId,
+    cliente,
+    profissional,
+  } = base;
+  const pagamento = await pagamentoDeTeste(base);
+  const [beneficiario] = await db
+    .insert(beneficiarioCredito)
+    .values({ escritorioId, nome: "Honorários", regra: "SOMENTE_HONORARIOS" })
+    .returning();
+  const [ficha] = await db
+    .insert(levantamentoFinanceiro)
+    .values({
+      escritorioId,
+      requisicaoPagamentoEtapa3Id: pagamento.id,
+      requisicaoPagamentoId: pagamento.requisicaoId,
+      requisicaoPagamentoClienteId: pagamento.requisicaoPagamentoClienteId,
+      beneficiarioCreditoId: beneficiario.id,
+      regra: beneficiario.regra,
+      pctNf: "0",
+      dataLevantamento: "2026-02-10",
+      brutoDepositado: "100.00",
+      valorMle: "100.00",
+      descontos: "0.00",
+      valorLevantado: "100.00",
+      aa: "100.00",
+      ac: "0.00",
+      ad: "100.00",
+      z: "0.00",
+    })
+    .returning();
+  await db.insert(levantamentoFinanceiroRepasse).values(
+    [profissional.id, cliente.id].map((pessoaId) => ({
+      escritorioId,
+      levantamentoFinanceiroId: ficha.id,
+      pessoaId,
+      percentual: "50",
+      valor: "50.00",
+    })),
+  );
+  await garantirUsuarioTeste(db, 993);
+  await db
+    .update(usuario)
+    .set({ pessoaId: profissional.id })
+    .where(eq(usuario.id, 993n));
+  const sessao = {
+    ...base.ctx,
+    usuario: { ...base.ctx.usuario, id: 993, isAdmin: false },
+    permissoes: new Set(["levantamentos:ver", "repasses:ver"]),
+  };
+  const api = criarApiLevantamentos(async () => sessao);
+  const caminho = [String(pagamento.id), "ficha"];
+  const ler = async () => {
+    const resposta = await api.GET(
+      new Request(
+        origem + "/api/levantamentos/pagamentos/" + caminho.join("/"),
+      ),
+      {
+        params: Promise.resolve({ recurso: "pagamentos", caminho }),
+      },
+    );
+    expect(resposta.status).toBe(200);
+    return (await resposta.json()).repasses.map(
+      ({ pessoa }: { pessoa: string }) => pessoa,
+    );
+  };
+  expect(await ler()).toEqual([profissional.nome]);
+  sessao.permissoes.add("repasses:ver_todos");
+  expect(await ler()).toEqual([profissional.nome, cliente.nome]);
+  sessao.permissoes.delete("repasses:ver");
+  expect(await ler()).toEqual([]);
 });
 
 it("13/RN-SEG-001 07/RN-LEV-030: protege cada rota de ficha, geração e documentos", async () => {
@@ -318,19 +409,46 @@ it("13/RN-SEG-001 07/RN-LEV-031: protege consulta e relatórios de repasse", asy
   try {
     const a = await fixture("repasse-api-a");
     const b = await fixture("repasse-api-b");
+    const incidente = await pagamentoDeTeste(a);
+    const contrato = await criarContratoTeste(a.ctx.db, a.escritorioId);
+    const [principal] = await a.ctx.db
+      .insert(processo)
+      .values({
+        escritorioId: a.escritorioId,
+        tipoProcessoId: incidente.tipoProcessoId,
+        numeroOutro: "Processo principal de teste",
+      })
+      .returning();
+    await a.ctx.db.insert(processoVinculo).values({
+      escritorioId: a.escritorioId,
+      processoPrincipalId: principal.id,
+      processoIncidenteId: incidente.processoFilhoId!,
+    });
     const [conta] = await criarConta(a.ctx, a.dados);
     const [parcela] = await parcelas(a.escritorioId, conta.id);
     await quitarParcelaParcial(a.ctx, conta.id, parcela.id, {
       ...a.dadosBaixa,
       valor: "40.00",
     });
+    await a.ctx.db
+      .update(contaFinanceira)
+      .set({
+        processoId: incidente.processoFilhoId,
+        contratoId: contrato.id,
+      })
+      .where(
+        and(
+          eq(contaFinanceira.escritorioId, a.escritorioId),
+          eq(contaFinanceira.id, conta.id),
+        ),
+      );
     const externo = (await listarRepasses(a.ctx)).itens[0].id;
     let sessao: typeof a.ctx | null = null;
     const api = criarApiLevantamentos(async () => sessao);
-    const path = (caminho: string[]) =>
+    const path = (caminho: string[], busca = "") =>
       api.GET(
         new Request(
-          origem + "/api/levantamentos/repasses/" + caminho.join("/"),
+          origem + "/api/levantamentos/repasses/" + caminho.join("/") + busca,
         ),
         {
           params: Promise.resolve({ recurso: "repasses", caminho }),
@@ -339,6 +457,9 @@ it("13/RN-SEG-001 07/RN-LEV-031: protege consulta e relatórios de repasse", asy
     for (const caminho of [
       [],
       [String(externo)],
+      ["opcoes", "pessoas"],
+      ["opcoes", "contratos"],
+      ["opcoes", "processos"],
       ["relatorio", "pdf"],
       ["relatorio", "xlsx"],
     ]) {
@@ -352,6 +473,23 @@ it("13/RN-SEG-001 07/RN-LEV-031: protege consulta e relatórios de repasse", asy
     expect(await (await path([])).json()).toMatchObject({
       itens: [],
       total: 0,
+    });
+    expect(await (await path(["opcoes", "pessoas"])).json()).toEqual([]);
+    sessao = a.ctx;
+    expect(await (await path(["opcoes", "pessoas"])).json()).toEqual([
+      { id: String(a.profissional.id), nome: a.profissional.nome },
+    ]);
+    expect(await (await path(["opcoes", "contratos"])).json()).toEqual([
+      { id: String(contrato.id), nome: contrato.numero },
+    ]);
+    expect(
+      await (await path(["opcoes", "processos"], "?q=principal")).json(),
+    ).toEqual([{ id: String(principal.id), nome: principal.numeroOutro }]);
+    expect(
+      await (await path([], "?processoId=" + principal.id)).json(),
+    ).toMatchObject({
+      itens: [{ id: String(externo) }],
+      total: 1,
     });
   } finally {
     vi.unstubAllEnvs();

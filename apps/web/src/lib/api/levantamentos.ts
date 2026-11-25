@@ -17,12 +17,15 @@ import {
   dadosRelatorioRepasses,
   lerRepasse,
   listarRepasses,
+  opcoesRepasses,
+  pessoaVisivelNosRepasses,
 } from "@curciol/core/levantamentos/repasses";
 import { temPermissao } from "@curciol/core/autorizacao";
 import type { Contexto, ResolverSessao } from "@curciol/core/contexto";
 import {
   beneficiarioCredito,
   categoriaConta,
+  conta,
   contaCaixa,
   financeiroConfiguracao,
   levantamentoFinanceiroRepasse,
@@ -286,11 +289,21 @@ async function carregarPagamento(
     );
   const t = levantamentoFinanceiroRepasse;
   const escritorioId = BigInt(ctx.escritorioId);
-  const [opcoes, repasses, contasRepasse] = await Promise.all([
+  const verRepasses = Boolean(
+    atual.financeiro && temPermissao(ctx, "repasses:ver"),
+  );
+  const pessoaVisivel = verRepasses
+    ? await pessoaVisivelNosRepasses(ctx)
+    : null;
+  const idsContas = [
+    atual.financeiro?.contaReceberId,
+    atual.financeiro?.contaPagarId,
+  ].filter((id): id is bigint => id != null);
+  const [opcoes, repasses, contasRepasse, contas] = await Promise.all([
     podeGerar && atual.elegivel && !atual.financeiro
       ? opcoesDeLevantamento(ctx)
       : null,
-    atual.financeiro
+    atual.financeiro && pessoaVisivel !== null
       ? ctx.db
           .select({
             id: t.id,
@@ -311,14 +324,28 @@ async function carregarPagamento(
             and(
               eq(t.escritorioId, escritorioId),
               eq(t.levantamentoFinanceiroId, atual.financeiro.id),
+              pessoaVisivel === undefined
+                ? undefined
+                : eq(t.pessoaId, pessoaVisivel),
             ),
           )
           .orderBy(asc(t.ordem), asc(t.id))
       : [],
-    atual.financeiro && temPermissao(ctx, "repasses:ver")
+    atual.financeiro && verRepasses
       ? dadosRelatorioRepasses(ctx, {
           levantamentoId: atual.financeiro.id,
         }).then(({ itens }) => itens)
+      : [],
+    idsContas.length
+      ? ctx.db
+          .select({ id: conta.id, quitada: conta.quitada })
+          .from(conta)
+          .where(
+            and(
+              eq(conta.escritorioId, escritorioId),
+              inArray(conta.id, idsContas),
+            ),
+          )
       : [],
   ]);
   return {
@@ -345,6 +372,7 @@ async function carregarPagamento(
     opcoes,
     repasses,
     contasRepasse,
+    contas,
   };
 }
 
@@ -538,6 +566,23 @@ function rotaDeRepasse(
   resolverSessao?: ResolverSessao,
 ) {
   const [registro, formato] = caminho;
+  if (
+    metodo === "GET" &&
+    caminho.length === 2 &&
+    registro === "opcoes" &&
+    (formato === "pessoas" ||
+      formato === "contratos" ||
+      formato === "processos")
+  ) {
+    return rota(
+      {
+        resolverSessao,
+        permissao: "repasses:ver",
+        entrada: z.strictObject({ q: z.string().trim().max(120).optional() }),
+      },
+      (ctx, { q }) => opcoesRepasses(ctx, formato, q),
+    )(request);
+  }
   if (metodo === "GET" && caminho.length === 0)
     return rota(
       { resolverSessao, permissao: "repasses:ver", entrada: pesquisaRepasses },

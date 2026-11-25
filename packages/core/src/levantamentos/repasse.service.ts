@@ -141,6 +141,8 @@ export function dividirParcelaParaRepasse(
       ),
     );
   }
+  if (valores.some((valor) => valor.compare(zero) < 0))
+    conflitoLevantamento("Não foi possível distribuir os centavos do repasse.");
   return ativos.map(({ pessoaId, percentual }, i) => ({
     pessoaId,
     percentual,
@@ -418,11 +420,11 @@ const textoOrigem = sql<string>`concat_ws(' · ',
     else ${receber.descricao} || case when ${receber.totalParcelas} > 1 then ' - parcela ' || ${pagReceber.parcela} || '/' || ${receber.totalParcelas} else '' end
   end)`;
 
-async function filtroVisibilidadeRepasse(ctx: Contexto) {
+export async function pessoaVisivelNosRepasses(ctx: Contexto) {
   exigir(ctx, "repasses:ver");
   const escritorioId = BigInt(ctx.escritorioId);
   if (temPermissao(ctx, "repasses:ver_todos"))
-    return eq(repasse.escritorioId, escritorioId);
+    return undefined;
   const [vinculo] = await ctx.db
     .select({ pessoaId: pessoa.id })
     .from(usuario)
@@ -434,9 +436,13 @@ async function filtroVisibilidadeRepasse(ctx: Contexto) {
       ),
     )
     .where(eq(usuario.id, BigInt(ctx.usuario.id)));
-  return and(
-    eq(repasse.escritorioId, escritorioId),
-    vinculo ? eq(repasse.pessoaId, vinculo.pessoaId) : sql`false`,
+  return vinculo?.pessoaId ?? null;
+}
+
+async function filtroVisibilidadeRepasse(ctx: Contexto) {
+  const pessoaId = await pessoaVisivelNosRepasses(ctx);
+  return and(eq(repasse.escritorioId, BigInt(ctx.escritorioId)),
+    pessoaId === null ? sql`false` : pessoaId === undefined ? undefined : eq(repasse.pessoaId, pessoaId),
   );
 }
 
@@ -543,10 +549,11 @@ const dadosRepasse = {
   origem: textoOrigem.as("origem"),
   processoId: receber.processoId,
   contratoId: receber.contratoId,
+  contratoNumero: sql<string | null>`${contrato.numero}::text`.as("contrato_numero"),
 };
 
 function contem(
-  campo: typeof pessoa.nome | typeof textoOrigem,
+  campo: typeof pessoa.nome | SQL | typeof textoOrigem,
   valor?: string,
 ) {
   if (!valor?.trim()) return undefined;
@@ -555,7 +562,7 @@ function contem(
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase();
-  return sql`strpos(translate(lower(${campo}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), ${termo}) > 0`;
+  return sql`strpos(translate(lower(normalize(${campo}, NFC)), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), ${termo}) > 0`;
 }
 
 function familiaDoRepasse(escritorioId: bigint, processoId: bigint) {
@@ -667,36 +674,67 @@ export async function lerRepasse(ctx: Contexto, id: bigint) {
   return registro;
 }
 
+export async function opcoesRepasses(
+  ctx: Contexto,
+  tipo: "pessoas" | "contratos" | "processos",
+  busca?: string,
+) {
+  const base = repassesFiltrados(ctx, await filtroRepasses(ctx, {}));
+  if (tipo === "processos") {
+    const esc = BigInt(ctx.escritorioId);
+    const numero = sql<string>`coalesce(${processo.numeroCnjNumero}, ${processo.numeroOutro}, ${processo.id}::text)`;
+    const origens = ctx.db.select({ id: base.processoId }).from(base).where(isNotNull(base.processoId));
+    return ctx.db.select({ id: processo.id, nome: numero }).from(processo).where(and(
+      eq(processo.escritorioId, esc),
+      contem(numero, busca),
+      sql`${processo.id} in (
+        with recursive cadeia(id) as (
+          ${origens}
+          union
+          select v.processo_principal_id from ${processoVinculo} v
+          join cadeia c on v.processo_incidente_id = c.id
+          where v.escritorio_id = ${esc}
+        )
+        select id from cadeia
+      )`,
+    )).orderBy(asc(numero), asc(processo.id)).limit(30);
+  }
+  const id = tipo === "pessoas" ? base.pessoaId : base.contratoId;
+  const nome = tipo === "pessoas" ? base.pessoaNome : base.contratoNumero;
+  return ctx.db.selectDistinct({ id, nome }).from(base).where(and(
+    isNotNull(id), isNotNull(nome), contem(sql`${nome}`, busca),
+  )).orderBy(asc(nome), asc(id)).limit(30);
+}
+
 export async function dadosRelatorioRepasses(
   ctx: Contexto,
   pesquisa: PesquisaRepasses = {},
 ) {
   const base = repassesFiltrados(ctx, await filtroRepasses(ctx, pesquisa));
-  const [itens, grupos, [total]] = await Promise.all([
-    ctx.db
-      .select()
-      .from(base)
-      .orderBy(
-        asc(base.pessoaNome),
-        asc(base.pessoaId),
-        desc(base.recebimento),
-        desc(base.id),
-      ),
-    ctx.db
-      .select({
-        pessoaId: base.pessoaId,
-        nome: base.pessoaNome,
-        ...agregados(base),
-      })
-      .from(base)
-      .groupBy(base.pessoaId, base.pessoaNome)
-      .orderBy(asc(base.pessoaNome), asc(base.pessoaId)),
-    ctx.db.select(agregados(base)).from(base),
-  ]);
+  const itens = await ctx.db.select().from(base).orderBy(
+    asc(base.pessoaNome), asc(base.pessoaId), desc(base.recebimento), desc(base.id),
+  );
+  const totalInicial = () => ({ quantidade: 0, aPagar: zero, pago: zero });
+  const total = totalInicial();
+  const grupos = new Map<bigint, ReturnType<typeof totalInicial> & { pessoaId: bigint; nome: string }>();
+  for (const item of itens) {
+    const grupo = grupos.get(item.pessoaId) ?? {
+      pessoaId: item.pessoaId, nome: item.pessoaNome.normalize("NFC"), ...totalInicial(),
+    };
+    const campo = item.pagamento ? "pago" : "aPagar";
+    grupo[campo] = grupo[campo].plus(item.valor);
+    total[campo] = total[campo].plus(item.valor);
+    grupo.quantidade++;
+    total.quantidade++;
+    grupos.set(item.pessoaId, grupo);
+  }
+  const serializar = <T extends ReturnType<typeof totalInicial>>(dados: T) => ({
+    ...dados, aPagar: dados.aPagar.toString(), pago: dados.pago.toString(),
+  });
   return {
     itens,
-    grupos: grupos.map(formatarTotais),
-    total: formatarTotais(total),
+    grupos: Array.from(grupos.values(), serializar),
+    total: serializar(total),
   };
 }
 

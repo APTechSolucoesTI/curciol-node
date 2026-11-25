@@ -7,7 +7,7 @@ import {
   usuario,
 } from "@curciol/db/schema";
 import { and, eq } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   criarProfissional,
   garantirUsuarioTeste,
@@ -237,7 +237,12 @@ it("07/RN-LEV-031: relatório soma pagos e abertos, e mantém o filtro de pessoa
     ...baixa,
     dataBaixa: "2026-11-18",
   });
+  const consultar = vi.spyOn(ctx.db, "select");
   const dados = await dadosRelatorioRepasses(ctx);
+  const consultas = consultar.mock.calls.length;
+  consultar.mockRestore();
+  // Uma subconsulta Drizzle é composta com o SELECT que carrega o relatório.
+  expect(consultas).toBe(2);
   expect(dados.total).toEqual({
     quantidade: 2,
     aPagar: "80.00",

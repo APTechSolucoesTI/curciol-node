@@ -12,7 +12,7 @@ import {
 } from "@curciol/ui";
 import { Download, ExternalLink } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
 import { dataVisivel } from "../processos/comum";
 import {
@@ -20,7 +20,9 @@ import {
   CampoLev,
   dinheiro,
   SeletorLev,
+  usarLevantamentos,
   usarListaLevantamentos,
+  type Opcao,
 } from "./comum";
 
 type Repasse = {
@@ -46,9 +48,58 @@ const periodos = [
   { id: "pagamento", nome: "Pagamento" },
 ];
 
+function FiltroRepasse({
+  tipo,
+  rotulo,
+  valor,
+  filtrar,
+}: {
+  tipo: "pessoas" | "processos" | "contratos";
+  rotulo: string;
+  valor: string;
+  filtrar: (valor: string) => void;
+}) {
+  const [busca, mudarBusca] = useState("");
+  const [termo, mudarTermo] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => mudarTermo(busca.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [busca]);
+  const consulta = usarLevantamentos<Opcao[]>(
+    "repasses/opcoes/" + tipo + "?q=" + encodeURIComponent(termo),
+  );
+  const opcoes = consulta.dados ?? [];
+  const selecionada =
+    valor && !opcoes.some((opcao) => opcao.id === valor)
+      ? [{ id: valor, nome: "#" + valor }, ...opcoes]
+      : opcoes;
+  return (
+    <div className="grid min-w-0 gap-2">
+      <CampoLev
+        rotulo={"Buscar " + rotulo.toLocaleLowerCase("pt-BR")}
+        type="search"
+        value={busca}
+        onChange={(evento) => mudarBusca(evento.target.value)}
+      />
+      <SeletorLev
+        rotulo={rotulo}
+        opcoes={selecionada}
+        value={valor}
+        onChange={(evento) => filtrar(evento.target.value)}
+      />
+      {consulta.erro ? (
+        <p role="status" className="text-xs text-destructive">
+          Não foi possível carregar as opções.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
   const [busca, mudarBusca] = useState("");
   const [filtros, mudarFiltros] = useState<Record<string, string>>({});
+  const [filtrosAbertos, mudarFiltrosAbertos] = useState(false);
   const [versao, mudarVersao] = useState(0);
   const lista = usarListaLevantamentos<Repasse>(
     "repasses",
@@ -239,36 +290,61 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
                     </Button>
                   )}
                 </div>
-                <details className="rounded-lg border border-border p-2">
+                <details
+                  className="rounded-lg border border-border p-2"
+                  onToggle={(evento) =>
+                    mudarFiltrosAbertos(evento.currentTarget.open)
+                  }
+                >
                   <summary className="cursor-pointer text-sm font-medium">
                     Mais filtros
                   </summary>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                    <SeletorLev
-                      rotulo="Período por"
-                      opcoes={periodos}
-                      value={filtros.periodo ?? "recebimento"}
-                      onChange={(e) => filtrar("periodo", e.target.value)}
-                    />
-                    <CampoLev
-                      rotulo="De"
-                      type="date"
-                      value={filtros.de ?? ""}
-                      onChange={(e) => filtrar("de", e.target.value)}
-                    />
-                    <CampoLev
-                      rotulo="Até"
-                      type="date"
-                      value={filtros.ate ?? ""}
-                      onChange={(e) => filtrar("ate", e.target.value)}
-                    />
-                    <CampoLev
-                      rotulo="Valor exato"
-                      inputMode="decimal"
-                      value={filtros.valor ?? ""}
-                      onChange={(e) => filtrar("valor", e.target.value)}
-                    />
-                  </div>
+                  {filtrosAbertos && (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <FiltroRepasse
+                        tipo="pessoas"
+                        rotulo="Colaborador"
+                        valor={filtros.pessoaId ?? ""}
+                        filtrar={(valor) => filtrar("pessoaId", valor)}
+                      />
+                      <FiltroRepasse
+                        tipo="processos"
+                        rotulo="Processo e incidentes"
+                        valor={filtros.processoId ?? ""}
+                        filtrar={(valor) => filtrar("processoId", valor)}
+                      />
+                      <FiltroRepasse
+                        tipo="contratos"
+                        rotulo="Contrato"
+                        valor={filtros.contratoId ?? ""}
+                        filtrar={(valor) => filtrar("contratoId", valor)}
+                      />
+                      <SeletorLev
+                        rotulo="Período por"
+                        opcoes={periodos}
+                        value={filtros.periodo ?? "recebimento"}
+                        onChange={(e) => filtrar("periodo", e.target.value)}
+                      />
+                      <CampoLev
+                        rotulo="De"
+                        type="date"
+                        value={filtros.de ?? ""}
+                        onChange={(e) => filtrar("de", e.target.value)}
+                      />
+                      <CampoLev
+                        rotulo="Até"
+                        type="date"
+                        value={filtros.ate ?? ""}
+                        onChange={(e) => filtrar("ate", e.target.value)}
+                      />
+                      <CampoLev
+                        rotulo="Valor exato"
+                        inputMode="decimal"
+                        value={filtros.valor ?? ""}
+                        onChange={(e) => filtrar("valor", e.target.value)}
+                      />
+                    </div>
+                  )}
                 </details>
               </div>
             }

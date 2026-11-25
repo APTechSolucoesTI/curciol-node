@@ -24,11 +24,16 @@ import {
   tiposRequisicaoPagamento,
   unidadeIndexador,
 } from "@curciol/db/schema";
-import { and, eq } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { expect, it, vi } from "vitest";
 import { criarContratoTeste, criarPessoa } from "../../db/test/fixtures.ts";
 import { dbTeste as db } from "../../db/test/setup.ts";
 import { alterarVencimentoParcela } from "../src/financeiro/conta.service.ts";
+import {
+  travarConta,
+  type TransacaoFinanceira,
+} from "../src/financeiro/conta.persistencia.ts";
+import { travarCaixas } from "../src/financeiro/conta-caixa.service.ts";
 import {
   desquitarParcela,
   quitarParcela,
@@ -193,6 +198,102 @@ async function preparar(codigo: string) {
     acao,
   };
 }
+
+async function esperarConcorrente(tx: TransacaoFinanceira) {
+  const [conexao] = await tx.execute<{ pid: number }>(
+    sql`select pg_backend_pid() as pid`,
+  );
+  await vi.waitFor(
+    async () => {
+      const [espera] = await db.execute<{ bloqueada: boolean }>(sql`
+      select exists (
+        select 1 from pg_stat_activity
+        where ${conexao.pid} = any(pg_blocking_pids(pid))
+      ) as bloqueada
+    `);
+      expect(espera.bloqueada).toBe(true);
+    },
+    { timeout: 3000 },
+  );
+}
+
+it.each(["desfazer", "gerar"] as const)(
+  "07/RN-LEV-030 07/RN-LEV-040: quitação concorrente com %s preserva as contas e a requisição",
+  async (acao) => {
+    const {
+      ctx,
+      credor,
+      pagamento,
+      principal,
+      escritorioId,
+      entrada,
+      dadosBaixa,
+    } = await preparar("lev-concorrente-" + acao);
+    const ficha = await gerarLevantamento(ctx, pagamento.id, entrada);
+    await desquitarLevantamento(
+      ctx,
+      pagamento.id,
+      "Reabrir para nova quitação",
+    );
+    const contaId = ficha.contaReceberId!;
+    const [parcela] = await parcelas(escritorioId, contaId);
+    const [segundo] = await db
+      .insert(requisicaoPagamentoEtapa3)
+      .values({
+        escritorioId,
+        requisicaoPagamentoClienteId: credor.id,
+        processoFilhoId: pagamento.processoFilhoId,
+        dataDeposito: "2026-01-11",
+        valorBrutoDepositado: pagamento.valorBrutoDepositado,
+        valorMle: pagamento.valorMle,
+      })
+      .returning();
+    let concorrente: Promise<unknown> | undefined;
+    const [quitacao] = await Promise.allSettled([
+      db.transaction(async (tx) => {
+        if (acao === "desfazer") {
+          await travarConta(tx, escritorioId, contaId);
+          concorrente = desfazerLevantamento(ctx, pagamento.id);
+        } else {
+          await travarCaixas(tx, escritorioId, [principal.id]);
+          concorrente = gerarLevantamento(ctx, segundo.id, entrada);
+        }
+        void concorrente.catch(() => {});
+        await esperarConcorrente(tx);
+        return quitarParcela(
+          ctx,
+          contaId,
+          parcela.id,
+          {
+            ...dadosBaixa,
+            contaCaixaId: principal.id,
+          },
+          tx,
+        );
+      }),
+    ]);
+    const [resultado] = await Promise.allSettled([concorrente]);
+    expect(quitacao).toMatchObject({
+      status: "fulfilled",
+      value: { conta: { quitada: true } },
+    });
+    if (acao === "desfazer") {
+      expect(resultado).toMatchObject({
+        status: "rejected",
+        reason: { status: 409 },
+      });
+    } else {
+      expect(resultado).toMatchObject({ status: "fulfilled" });
+    }
+    expect(
+      await db
+        .select()
+        .from(levantamentoFinanceiro)
+        .where(eq(levantamentoFinanceiro.escritorioId, escritorioId)),
+    ).toHaveLength(acao === "desfazer" ? 1 : 2);
+  },
+  12_000,
+);
 
 it("07/RN-LEV-020 07/RN-LEV-030: gera uma única ficha, as parcelas e o saldo numa transação", async () => {
   const {

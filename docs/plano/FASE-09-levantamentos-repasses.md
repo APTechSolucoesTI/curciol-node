@@ -69,5 +69,47 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 - [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-LEV → teste.
+- [x] Tabela RN-LEV → teste.
 - [ ] Merge.
+
+### Cobertura do relatório 07
+
+| Regra | Testes |
+| --- | --- |
+| RN-LEV-001 | [levantamentos.test.ts](../../apps/web/test/levantamentos.test.ts) |
+| RN-LEV-002 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-003 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-004 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-005 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-006 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-007 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts) |
+| RN-LEV-008 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-009 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-010 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-011 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-012 | [levantamentos.test.ts](../../apps/web/test/levantamentos.test.ts), [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts), [parceria-persistencia.test.ts](../../packages/core/test/parceria-persistencia.test.ts) |
+| RN-LEV-013 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-014 | [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts) |
+| RN-LEV-015 | [levantamento-calculo.test.ts](../../packages/core/test/levantamento-calculo.test.ts), [parceria-levantamento.test.ts](../../packages/core/test/parceria-levantamento.test.ts), [parceria-persistencia.test.ts](../../packages/core/test/parceria-persistencia.test.ts) |
+| RN-LEV-016 | [parceria-persistencia.test.ts](../../packages/core/test/parceria-persistencia.test.ts) |
+| RN-LEV-017 | [parceria-persistencia.test.ts](../../packages/core/test/parceria-persistencia.test.ts) |
+| RN-LEV-020 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-021 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-022 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-023 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-024 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-030 | [levantamentos.test.ts](../../apps/web/test/levantamentos.test.ts), [levantamentos.spec.ts](../../e2e/levantamentos.spec.ts), [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-031 | [levantamentos.test.ts](../../apps/web/test/levantamentos.test.ts), [repasse-calculo.test.ts](../../packages/core/test/repasse-calculo.test.ts), [repasse-financeiro.test.ts](../../packages/core/test/repasse-financeiro.test.ts) |
+| RN-LEV-032 | [repasse-financeiro.test.ts](../../packages/core/test/repasse-financeiro.test.ts) |
+| RN-LEV-033 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-034 | [repasse-calculo.test.ts](../../packages/core/test/repasse-calculo.test.ts) |
+| RN-LEV-035 | [repasse-calculo.test.ts](../../packages/core/test/repasse-calculo.test.ts) |
+| RN-LEV-036 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-037 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-038 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-039 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-040 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-041 | [repasse-financeiro.test.ts](../../packages/core/test/repasse-financeiro.test.ts) |
+| RN-LEV-042 | [repasse-calculo.test.ts](../../packages/core/test/repasse-calculo.test.ts), [repasse-financeiro.test.ts](../../packages/core/test/repasse-financeiro.test.ts) |
+| RN-LEV-050 | [levantamentos.spec.ts](../../e2e/levantamentos.spec.ts), [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |
+| RN-LEV-051 | [levantamento-financeiro.test.ts](../../packages/core/test/levantamento-financeiro.test.ts) |

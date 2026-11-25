@@ -198,3 +198,14 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - PEND-038 e PEND-048 a PEND-056 registram as integrações e decisões. A exportação usa XLSX para planilhas. O vínculo de repasses do desfazimento com a tabela real segue na fase 09 em PEND-053.
 
 - O merge `532f128` passou na `main` com lint, typecheck, 436 testes, build e 21 cenários de navegador sobre o build compilado.
+
+## Resumo da fase 09 — Levantamentos, parcerias e repasses
+
+- As sete tarefas entregaram o cálculo, as parcerias por escritório, a geração e o estorno do financeiro, a prestação de contas e os repasses a colaboradores. A requisição liga cada pagamento elegível ao formulário e expõe a ficha depois da geração.
+- O relatório 07 tem 37 regras com teste. A tabela da fase referencia os testes do cálculo, da persistência, dos documentos e dos fluxos de autorização e de navegador.
+- A revisão conferiu os descontos do depósito, a incidência dos honorários sobre o bruto, a diferença de centavos positiva e negativa, os marcos em dias corridos, a ficha histórica, os recebimentos parciais e os dois passos para desfazer. As correções das pessoas provisórias do legado usam o mapa de importação da fase 14 em PEND-060.
+- A revisão reproduziu dois impasses entre a quitação e as operações de geração e desfazimento. A trava da conta precede a da ficha, e a trava do caixa precede a do credor. A quitação e a requisição preservam o estado quando duas operações disputam a mesma conta ou caixa. O rateio de parcela anterior recusa uma cota negativa.
+- Os filtros da lista e do relatório usam o escritório ativo, a visibilidade do colaborador e o mesmo contrato de consulta. Os subtotais e o total do relatório partem das linhas exportadas. A ficha aplica a mesma permissão à divisão nominal, conforme PEND-062.
+- A revisão de segurança conferiu a autorização na API e no serviço, as consultas parametrizadas por escritório, as chaves compostas e o tratamento textual de dados dinâmicos. PDF e DOCX da prestação são gerados em memória. A liberação histórica recebe a pessoa do escritório por configuração e registra a operação em auditoria.
+- A ficha foi inspecionada em desktop claro, tablet escuro e celular escuro. O teste de navegador confere a prévia, o estado das contas geradas, os downloads em PDF e Word, a largura no celular e a abertura dos filtros de repasse.
+- A revisão da branch passou com lint, typecheck, 544 testes, build, 22 E2E e 37 de 37 regras cobertas. A suíte de navegador passou após o teste de Contratos aguardar a mudança de foco entre as abas.

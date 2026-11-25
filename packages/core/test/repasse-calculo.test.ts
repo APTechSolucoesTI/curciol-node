@@ -73,3 +73,13 @@ it("07/RN-LEV-035: corrige a diferença centesimal na cota indicada e preserva d
     ),
   ).toEqual(["33.33", "33.33"]);
 });
+
+it("07/RN-LEV-035: uma diferença de centavos não torna negativa a cota marcada", () => {
+  const profissionais = [1n, 2n, 3n, 4n].map((pessoaId) => ({
+    pessoaId,
+    percentual: "25",
+  }));
+  expect(() => dividirParcelaParaRepasse("0.02", profissionais, 1n)).toThrow(
+    /centavos/i,
+  );
+});

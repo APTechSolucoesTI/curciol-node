@@ -295,15 +295,8 @@ export async function gerarLevantamento(
   const escritorioId = BigInt(ctx.escritorioId);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const pagamento = await lerPagamentoLevantamento(
-        tx,
-        escritorioId,
-        pagamentoId,
-        true,
-      );
-      const atual = await contextoDoLevantamento(tx, escritorioId, pagamento);
-      if (atual.financeiro) conflitoLevantamento(duplicado);
-      const valores = await simular(tx, ctx, atual, entrada);
+      await lerPagamentoLevantamento(tx, escritorioId, pagamentoId);
+      // Baixas também travam o caixa antes de atualizar o credor.
       const caixas = await travarCaixas(tx, escritorioId, [
         entrada.contaCaixaId,
       ]).catch((erro: unknown) => {
@@ -311,6 +304,10 @@ export async function gerarLevantamento(
           invalidoLevantamento("Conta-caixa inválida.");
         throw erro;
       });
+      const pagamento = await lerPagamentoLevantamento(tx, escritorioId, pagamentoId, true);
+      const atual = await contextoDoLevantamento(tx, escritorioId, pagamento);
+      if (atual.financeiro) conflitoLevantamento(duplicado);
+      const valores = await simular(tx, ctx, atual, entrada);
       const caixa = caixas.get(entrada.contaCaixaId);
       if (!caixa?.ativo || caixa.excluidoEm)
         invalidoLevantamento("Conta-caixa inválida.");
@@ -378,7 +375,6 @@ export async function gerarLevantamento(
           desconto: "0.00",
         })
         .where(filtroParcela(escritorioId, receber.parcela.id));
-      await auditarContaBaixa(tx, ctx, receber.conta);
 
       const clienteVencimento = Money.of(valores.z).isZero()
         ? null
@@ -492,7 +488,7 @@ export async function gerarLevantamento(
       }
       await recalcularSaldos(tx, ctx, caixas);
       await gerarRepassesPorRecebimento(tx, ctx, receber.conta, receber.parcela, movimento, true, financeiro.id);
-      await atualizarRequisicao(tx, ctx, atual.credor);
+      await auditarContaBaixa(tx, ctx, receber.conta);
       await registrarAuditoria(tx, ctx, {
         entidade: "levantamento_financeiro",
         entidadeId: financeiro.id,
@@ -518,12 +514,13 @@ async function fichaParaAlteracao(
   tx: TransacaoFinanceira,
   escritorioId: bigint,
   id: bigint,
+  travar: boolean,
 ) {
-  const [financeiro] = await tx
+  const consulta = tx
     .select()
     .from(ficha)
-    .where(escopoFicha(escritorioId, id))
-    .for("update");
+    .where(escopoFicha(escritorioId, id));
+  const [financeiro] = await (travar ? consulta.for("update") : consulta);
   if (!financeiro)
     throw new ErroNegocio(
       "levantamento_nao_encontrado",
@@ -644,16 +641,20 @@ export async function desfazerLevantamento(ctx: Contexto, pagamentoId: bigint) {
   exigirGeracao(ctx);
   const escritorioId = BigInt(ctx.escritorioId);
   await ctx.db.transaction(async (tx) => {
+    const anterior = await fichaParaAlteracao(tx, escritorioId, pagamentoId, false);
+    // A baixa obtém a conta antes da ficha. Preserve a mesma ordem.
+    const receber = anterior.contaReceberId
+      ? await travarConta(tx, escritorioId, anterior.contaReceberId)
+      : null;
     const atual = await lerPagamentoLevantamento(
       tx,
       escritorioId,
       pagamentoId,
       true,
     );
-    const financeiro = await fichaParaAlteracao(tx, escritorioId, pagamentoId);
-    const receber = financeiro.contaReceberId
-      ? await travarConta(tx, escritorioId, financeiro.contaReceberId)
-      : null;
+    const financeiro = await fichaParaAlteracao(tx, escritorioId, pagamentoId, true);
+    if (financeiro.id !== anterior.id || financeiro.contaReceberId !== anterior.contaReceberId)
+      conflitoLevantamento("O financeiro mudou. Recarregue a ficha antes de desfazer.");
     const parcelas = receber ? await obterParcelas(tx, receber) : [];
     const saidas = await travarSaidasDoLevantamento(tx, financeiro);
     if (receber && (await contaTemPagamento(tx, escritorioId, parcelas)))

@@ -200,8 +200,11 @@ test("gera contrato PF, baixa Word e PDF e abre a conta a receber", async ({
         );
       if (original) await page.setViewportSize(original);
     }
-    await page.getByRole("tab", { name: "Dados" }).focus();
+    const dadosTab = page.getByRole("tab", { name: "Dados" });
+    await dadosTab.focus();
+    await aguardar(dadosTab).toBeFocused();
     await page.keyboard.press("ArrowRight");
+    await aguardar(page.getByRole("tab", { name: "Pagamentos" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await aguardar(page.getByRole("tab", { name: "Documentos" })).toBeFocused();
     for (const nome of ["Baixar Word", "Baixar PDF"]) {

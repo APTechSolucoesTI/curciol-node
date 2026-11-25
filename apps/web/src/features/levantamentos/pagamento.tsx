@@ -131,6 +131,7 @@ type ContextoPagamento = {
     vencimento: string | null;
     pagamento: string | null;
   }[];
+  contas: { id: string; quitada: boolean }[];
 };
 
 function Memoria({ valores }: { valores: Valores }) {
@@ -624,6 +625,8 @@ function FichaFinanceira({
   const ficha = atual.financeiro!;
   const [motivo, mudarMotivo] = useState("");
   const prestacao = ficha.regra !== "SOMENTE_HONORARIOS" && ficha.z !== "0.00";
+  const receber = atual.contas.find(({ id }) => id === ficha.contaReceberId);
+  const pagar = atual.contas.find(({ id }) => id === ficha.contaPagarId);
   const pesos =
     ficha.fracaoA != null && ficha.fracaoP != null && ficha.fatorD == null
       ? ([
@@ -769,6 +772,7 @@ function FichaFinanceira({
                 }
               >
                 Conta a receber
+                {receber && (receber.quitada ? " · Quitada" : " · Em aberto")}
               </Link>
             </Button>
           )}
@@ -780,6 +784,7 @@ function FichaFinanceira({
                 }
               >
                 Conta a pagar ao cliente
+                {pagar && (pagar.quitada ? " · Paga" : " · Em aberto")}
               </Link>
             </Button>
           ) : (
