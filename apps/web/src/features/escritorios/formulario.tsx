@@ -19,6 +19,7 @@ import {
 import { useForm } from "react-hook-form";
 import { formatarCnpj, schemaEscritorio } from "@curciol/shared/escritorio";
 import { api, ErroEscritorio, requisitar } from "./dados";
+import { ConfiguracaoApchat } from "../apchat/configuracao";
 
 type Campo = {
   nome: keyof typeof schemaEscritorio.shape;
@@ -62,6 +63,7 @@ type Props = {
   registro?: EscritorioDetalhe;
   podeEditar: boolean;
   podeInativar: boolean;
+  podeConfigurarApchat?: boolean;
   onSalvo: (mensagem: string) => void;
   onFechar: () => void;
   onMutacao: (ativa: boolean) => void;
@@ -71,6 +73,7 @@ export function FormularioEscritorio({
   registro,
   podeEditar,
   podeInativar,
+  podeConfigurarApchat,
   onSalvo,
   onFechar,
   onMutacao,
@@ -303,7 +306,7 @@ export function FormularioEscritorio({
             )}
           </FormSection>
           <FormSection title="Integrações">
-            {Object.entries(integracoes).map(([tipo, rotulo]) => (
+            {Object.entries(integracoes).filter(([tipo]) => !podeConfigurarApchat || tipo !== "apchat").map(([tipo, rotulo]) => (
               <div
                 key={tipo}
                 className="flex flex-wrap items-center gap-2 text-sm"
@@ -317,6 +320,7 @@ export function FormularioEscritorio({
               </div>
             ))}
           </FormSection>
+          {podeConfigurarApchat && <ConfiguracaoApchat escritorioId={registro.id} inicial={registro.integracoes.apchat} />}
         </>
       )}
       <DialogFooter className="mt-0 justify-between">

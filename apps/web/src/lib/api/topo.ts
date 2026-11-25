@@ -1,14 +1,22 @@
 import { createHash } from "node:crypto";
 import type { ResolverSessao } from "@curciol/core/contexto";
+import { consultarTopoApchat } from "@curciol/core/apchat/topo";
 import {
   consultarTopo,
   marcarNotificacaoLida,
 } from "@curciol/core/notificacoes";
 import { rota } from "./rota";
 
-export function criarTopo(resolverSessao?: ResolverSessao) {
+export function criarTopo(
+  resolverSessao?: ResolverSessao,
+  consultarApchat = consultarTopoApchat,
+) {
   return rota({ resolverSessao }, async (ctx, _, request) => {
-    const topo = await consultarTopo(ctx);
+    const [notificacoes, apchat] = await Promise.all([
+      consultarTopo(ctx),
+      consultarApchat(ctx).catch(() => null),
+    ]);
+    const topo = apchat ? { ...notificacoes, apchat } : notificacoes;
     const etag =
       '"' +
       createHash("sha256")

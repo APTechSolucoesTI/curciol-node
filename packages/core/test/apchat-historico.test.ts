@@ -115,7 +115,7 @@ it("08/RN-VI-002: histórico usa os telefones válidos do cliente, filtra ticket
   expect(
     await lerConversaHistoricoApchat(ctx, cliente.id, 44, false, origem),
   ).toMatchObject([{ id: 1, body: "Olá" }]);
-  expect(await abrirTicketApchat(ctx, 44, origem)).toContain("ticketId=44");
+  expect(await abrirTicketApchat(ctx, 44, origem)).toBe("web+apchat://ticket/44");
   vi.stubEnv("APP_ENV", "homologacao");
   expect(
     await listarHistoricoApchat(ctx, cliente.id, {

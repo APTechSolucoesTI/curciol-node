@@ -151,3 +151,22 @@ export function urlTicketApchat(
   base.searchParams.set("ticketId", String(ticketId));
   return base.href;
 }
+
+export function urlAppApchat(
+  tipo: "ticket" | "usuario" | "equipe" | "inicio",
+  identificador?: number,
+) {
+  if (tipo === "inicio") return "web+apchat://inicio";
+  if (!idApchat(identificador))
+    throw new ErroNegocio(
+      "apchat_link_invalido",
+      "Identificador do APChat inválido.",
+      422,
+    );
+  return (
+    "web+apchat://" +
+    (tipo === "ticket" ? "ticket" : "chat/" + tipo) +
+    "/" +
+    identificador
+  );
+}

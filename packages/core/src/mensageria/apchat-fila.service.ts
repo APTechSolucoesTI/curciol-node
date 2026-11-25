@@ -17,6 +17,7 @@ import {
   sincronizarNumeroApchat,
 } from "./apchat-contatos.service.ts";
 import { numerosCanonicos } from "./apchat-numeros.ts";
+import { verificarEntregasApchat } from "./apchat-entregas.service.ts";
 import { ligarAutomaticamenteApchat } from "./apchat-usuarios.service.ts";
 import { normalizarNumeroWhatsapp } from "./mensagem.service.ts";
 
@@ -186,6 +187,7 @@ export async function processarFilaELimparApchat(
     const externo = await carregarIntegracaoContatos(db, escritorioId);
     try {
       if (!externo?.banco || !externo.espelho) continue;
+      processados += await verificarEntregasApchat(db, escritorioId, externo.banco, agora);
       processados += await ligarAutomaticamenteApchat(
         db,
         escritorioId,

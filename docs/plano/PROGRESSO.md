@@ -72,6 +72,7 @@
 | 2026-11-25 | 10.4 | Templates padrão idempotentes, validação e prévia em texto, importação da Meta e envio pelo outbox com consentimento e revalidação da janela de 24 h. Lint, typecheck, 571 testes e build passaram. | feat(mensageria): preparar templates e envios pelo outbox |
 | 2026-11-25 | 10.5 | Confirmação automática, primeira resposta válida entre telefones, lembretes com cancelamento e avisos, e jobs de respostas, contatos e limpeza do webhook. Lint, typecheck, 579 testes e build passaram, incluindo a carga nativa do worker. | feat(agenda): processar confirmações e lembretes do APChat |
 | 2026-11-25 | 10.6 | Sincronização e vínculos de contatos, espelho separado, conciliação, atendentes por servidor e visibilidade de tickets e histórico. Lint, typecheck, 589 testes e build passaram. | feat(apchat): sincronizar contatos e aplicar visibilidade |
+| 2026-11-25 | 10.7 | API, telas e configuração cifrada do APChat. A prévia foi inspecionada em desktop, tablet e celular. Lint, typecheck, 594 testes, build e confirmação por WhatsApp fictício no navegador passaram. | feat(apchat): ligar telas e validar confirmação por WhatsApp |
 
 ## Autorrevisão PRE.1
 
@@ -216,3 +217,11 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - A ficha foi inspecionada em desktop claro, tablet escuro e celular escuro. O teste de navegador confere a prévia, o estado das contas geradas, os downloads em PDF e Word, a largura no celular e a abertura dos filtros de repasse.
 - A revisão da branch passou com lint, typecheck, 544 testes, build, 22 E2E e 37 de 37 regras cobertas. A suíte de navegador passou após o teste de Contratos aguardar a mudança de foco entre as abas.
 - O merge local `3427422` passou na `main` com lint, typecheck, 544 testes, build, 22 E2E e cobertura das 37 regras do relatório 07.
+
+## Revisão da fase 10 em andamento
+
+- A tabela do relatório 08 relaciona 68 regras a testes. O verificador não encontrou regras sem teste ou descartadas.
+- A revisão do fluxo encontrou confirmações e envios pendentes que precisam ser invalidados na troca de cliente, de horário ou de destino. Falta reproduzir esses casos com clientes e números fictícios e testar os lembretes em espera no outbox.
+- A revisão encontrou vínculos de atendentes que dependem do hostname. A edição da integração precisa distinguir a mudança de empresa do APChat no mesmo servidor.
+- A revisão também apontou o processamento de vários envios em uma transação, a releitura do balão sem consultar os eventos recebidos e cenários de autorização que ainda precisam de testes por ação e recurso.
+- Conferir as ações de detalhes, fila e retomada da sincronização de contatos, a abertura da conversa e a troca de número nos contatos sem vínculo e os filtros de origem e situação dos templates antes de concluir a fase.

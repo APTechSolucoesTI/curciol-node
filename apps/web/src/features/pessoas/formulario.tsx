@@ -47,6 +47,7 @@ import {
   EnderecosPessoa,
   RepresentantesPessoa,
 } from "./grades";
+import { HistoricoApchat } from "../apchat/historico";
 
 type Props = {
   secao: SecaoPessoa;
@@ -510,6 +511,7 @@ export function FormularioPessoa({
                 Informações de cadastro
               </TabsTrigger>
             ) : null}
+            {secao === "clientes" && registro?.escritorioId && <TabsTrigger value="whatsapp">Histórico do WhatsApp</TabsTrigger>}
           </TabsList>
           <fieldset disabled={!podeEditar || ocupado} className="min-w-0">
             <TabsContent value="dados" className="space-y-4">
@@ -801,6 +803,9 @@ export function FormularioPessoa({
               </TabsContent>
             )}
           </fieldset>
+          {secao === "clientes" && registro?.escritorioId && <TabsContent value="whatsapp">
+            <HistoricoApchat key={registro.id} escritorioId={registro.escritorioId} clienteId={registro.id} />
+          </TabsContent>}
         </Tabs>
         {(podeEditar || (podeExcluir && registro)) && (
           <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TopoDados } from "@curciol/core/notificacoes";
+import type { TopoApchatDados } from "@curciol/core/apchat/topo";
 import {
   Button,
   EmptyState,
@@ -14,12 +15,14 @@ import { Bell, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cabecalhoCsrf } from "../../lib/csrf-cliente";
+import { BalaoApchat } from "../../features/apchat/topo";
 
-const intervalo = 10_000;
+const intervalo = 5_000;
+type DadosTopo = TopoDados & { apchat?: TopoApchatDados };
 
 export function Sino() {
   const router = useRouter();
-  const [topo, setTopo] = useState<TopoDados | null>(null);
+  const [topo, setTopo] = useState<DadosTopo | null>(null);
   const [oculto, setOculto] = useState(false);
   const [falha, setFalha] = useState(false);
   const [falhaAoMarcar, setFalhaAoMarcar] = useState(false);
@@ -59,7 +62,7 @@ export function Sino() {
         }
         if (resposta.status !== 304) {
           if (!resposta.ok) throw new Error("Falha ao consultar notificações");
-          const dados: TopoDados = await resposta.json();
+          const dados: DadosTopo = await resposta.json();
           if (atual.signal.aborted) return;
           etag = resposta.headers.get("etag");
           setTopo(dados);
@@ -121,81 +124,92 @@ export function Sino() {
     : "Notificações";
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={nome}
-          className="relative"
-        >
-          <Bell aria-hidden="true" />
-          {naoLidas > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -right-1 -top-1 rounded-sm bg-primary-action px-1 text-xs font-semibold text-primary-foreground"
-            >
-              {naoLidas > 99 ? "99+" : naoLidas}
-            </span>
+    <>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={nome}
+            className="relative"
+          >
+            <Bell aria-hidden="true" />
+            {naoLidas > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 rounded-sm bg-primary-action px-1 text-xs font-semibold text-primary-foreground"
+              >
+                {naoLidas > 99 ? "99+" : naoLidas}
+              </span>
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-80">
+          <h2 className="mb-2 text-sm font-semibold">Notificações</h2>
+          {falha && (
+            <ErrorState
+              title="Não foi possível atualizar as notificações"
+              onRetry={() => atualizar.current?.()}
+            />
           )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <h2 className="mb-2 text-sm font-semibold">Notificações</h2>
-        {falha && (
-          <ErrorState
-            title="Não foi possível atualizar as notificações"
-            onRetry={() => atualizar.current?.()}
-          />
-        )}
-        {falhaAoMarcar && (
-          <p role="alert" className="mb-2 text-sm text-destructive-foreground">
-            Não foi possível marcar a notificação como lida.
-          </p>
-        )}
-        {!topo && !falha && <LoadingState label="Carregando notificações" />}
-        {topo?.notificacoes.itens.length === 0 && (
-          <EmptyState title="Nenhuma notificação" />
-        )}
-        {topo && (
-          <ul className="max-h-80 divide-y divide-border overflow-y-auto">
-            {topo.notificacoes.itens.map((item) => (
-              <li key={item.id} className="flex items-start gap-2 py-2">
-                <div className="min-w-0 flex-1 break-words">
-                  <p className="text-sm font-medium">{item.titulo}</p>
-                  {item.mensagem && (
-                    <p className="text-xs text-muted-foreground">
-                      {item.mensagem}
-                    </p>
-                  )}
-                  {item.link && (
+          {falhaAoMarcar && (
+            <p
+              role="alert"
+              className="mb-2 text-sm text-destructive-foreground"
+            >
+              Não foi possível marcar a notificação como lida.
+            </p>
+          )}
+          {!topo && !falha && <LoadingState label="Carregando notificações" />}
+          {topo?.notificacoes.itens.length === 0 && (
+            <EmptyState title="Nenhuma notificação" />
+          )}
+          {topo && (
+            <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+              {topo.notificacoes.itens.map((item) => (
+                <li key={item.id} className="flex items-start gap-2 py-2">
+                  <div className="min-w-0 flex-1 break-words">
+                    <p className="text-sm font-medium">{item.titulo}</p>
+                    {item.mensagem && (
+                      <p className="text-xs text-muted-foreground">
+                        {item.mensagem}
+                      </p>
+                    )}
+                    {item.link && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        disabled={marcando}
+                        onClick={() => void executar(item)}
+                      >
+                        Abrir
+                      </Button>
+                    )}
+                  </div>
+                  {!item.lidaEm && (
                     <Button
-                      variant="link"
-                      size="sm"
+                      variant="ghost"
+                      size="icon"
                       disabled={marcando}
-                      onClick={() => void executar(item)}
+                      aria-label={"Marcar " + item.titulo + " como lida"}
+                      onClick={() => void executar({ ...item, link: null })}
                     >
-                      Abrir
+                      <Check aria-hidden="true" />
                     </Button>
                   )}
-                </div>
-                {!item.lidaEm && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    disabled={marcando}
-                    aria-label={"Marcar " + item.titulo + " como lida"}
-                    onClick={() => void executar({ ...item, link: null })}
-                  >
-                    <Check aria-hidden="true" />
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </PopoverContent>
-    </Popover>
+                </li>
+              ))}
+            </ul>
+          )}
+        </PopoverContent>
+      </Popover>
+      {topo?.apchat && (
+        <BalaoApchat
+          topo={topo.apchat}
+          atualizar={() => atualizar.current?.()}
+        />
+      )}
+    </>
   );
 }

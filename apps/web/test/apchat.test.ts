@@ -1,0 +1,116 @@
+import { randomBytes } from "node:crypto";
+import type { SessaoApi } from "@curciol/core/contexto";
+import { decifrar } from "@curciol/core/cripto";
+import { escritorioIntegracao } from "@curciol/db/schema";
+import { ApchatApiFake } from "@curciol/integrations/apchat";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  criarEscritorio,
+  garantirUsuarioTeste,
+} from "../../../packages/db/test/fixtures.ts";
+import { dbTeste } from "../../../packages/db/test/setup.ts";
+import { criarApiApchat } from "../src/lib/api/apchat.ts";
+
+const base = "http://localhost/api/apchat/";
+const csrf = {
+  origin: "http://localhost",
+  "x-csrf-token": "token-ficticio",
+  cookie: "curciol_csrf=token-ficticio",
+};
+
+beforeEach(() => {
+  vi.stubEnv("APP_URL", "http://localhost");
+  vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+});
+afterEach(() => vi.unstubAllEnvs());
+
+async function sessoes() {
+  const { id } = await criarEscritorio(dbTeste);
+  const outro = await criarEscritorio(dbTeste, { codigo: "outro-apchat" });
+  await garantirUsuarioTeste(dbTeste, 1);
+  const sessao: SessaoApi = {
+    db: dbTeste,
+    escritorioId: Number(id),
+    usuario: { id: 1, nome: "Operador", isAdmin: true, isSocio: false },
+    permissoes: new Set(),
+    csrfToken: "token-ficticio",
+  };
+  return { sessao, id, outro: outro.id };
+}
+
+function chamar(
+  api: ReturnType<typeof criarApiApchat>,
+  id: bigint,
+  recurso: string,
+  caminho: string[] = [],
+  method = "GET",
+  corpo?: object,
+) {
+  return api(
+    new Request(base + id + "/" + recurso + "/" + caminho.join("/"), {
+      method,
+      headers: { ...csrf, "content-type": "application/json" },
+      body: corpo && JSON.stringify(corpo),
+    }),
+    { params: Promise.resolve({ escritorio: String(id), recurso, caminho }) },
+  );
+}
+
+it("protege configurações, templates, contatos, usuários, histórico, tickets e mensagens por sessão e escritório", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const semSessao = criarApiApchat(async () => null);
+  const semPermissao = criarApiApchat(async () => ({
+    ...sessao,
+    usuario: { ...sessao.usuario, isAdmin: false },
+  }));
+  const admin = criarApiApchat(async () => sessao);
+  for (const [recurso, caminho] of [
+    ["configuracao", []],
+    ["templates", []],
+    ["contatos", []],
+    ["usuarios", []],
+    ["historico", ["1"]],
+    ["tickets", ["1"]],
+    ["mensagens", ["1"]],
+  ] as const) {
+    expect((await chamar(semSessao, id, recurso, [...caminho])).status).toBe(
+      401,
+    );
+    expect((await chamar(semPermissao, id, recurso, [...caminho])).status).toBe(
+      403,
+    );
+    expect((await chamar(admin, outro, recurso, [...caminho])).status).toBe(
+      404,
+    );
+  }
+});
+
+it("guarda credenciais cifradas e usa apenas consulta ao testar a conexão", async () => {
+  const { sessao, id } = await sessoes();
+  const fake = new ApchatApiFake();
+  const api = criarApiApchat(async () => sessao, { criarApi: () => fake });
+  const token = "chave-ficticia-da-integracao";
+  const resposta = await chamar(api, id, "configuracao", [], "PUT", {
+    urlApi: "https://apchat.example.test/integracao",
+    token,
+    chaveWebhook: "w".repeat(64),
+    ipsWebhook: ["192.0.2.1"],
+  });
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual({ configurado: true });
+  const [registro] = await dbTeste.select().from(escritorioIntegracao);
+  expect(registro.segredoCifrado.toString()).not.toContain(token);
+  expect(JSON.parse(decifrar(registro.segredoCifrado))).toMatchObject({
+    token,
+    ipsWebhook: ["192.0.2.1"],
+  });
+  expect(await (await chamar(api, id, "configuracao")).json()).toEqual({
+    configurado: true,
+  });
+  const testada = await chamar(api, id, "configuracao", ["testar"], "POST");
+  expect(testada.status).toBe(200);
+  expect(await testada.json()).toEqual({ conectado: true });
+  expect(fake.requisicoes.map(({ caminho }) => caminho)).toEqual([
+    "/showcontact",
+  ]);
+});

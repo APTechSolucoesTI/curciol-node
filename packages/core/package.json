@@ -25,6 +25,8 @@
     "./apchat/vinculos": "./src/mensageria/apchat-vinculos.service.ts",
     "./apchat/usuarios": "./src/mensageria/apchat-usuarios.service.ts",
     "./apchat/historico": "./src/mensageria/apchat-historico.service.ts",
+    "./apchat/configuracao": "./src/mensageria/apchat-configuracao.service.ts",
+    "./apchat/topo": "./src/mensageria/apchat-topo.service.ts",
     "./ambiente": "./src/mensageria/ambiente.ts",
     "./escritorio": "./src/escritorio/escritorio.service.ts",
     "./acesso": "./src/acesso/index.ts",

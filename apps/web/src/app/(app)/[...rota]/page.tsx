@@ -24,6 +24,9 @@ import { PaginaCatalogoContrato } from "../../../features/contratos/catalogos";
 import { podeGerarFinanceiroContrato } from "@curciol/core/contratos/financeiro";
 import { ParceriasLevantamento } from "../../../features/levantamentos/parcerias";
 import { RepassesLevantamento } from "../../../features/levantamentos/repasses";
+import { PaginaTemplatesApchat } from "../../../features/apchat/templates";
+import { PaginaContatosApchat, PaginaSincronizacaoApchat } from "../../../features/apchat/contatos";
+import { PaginaUsuariosApchat } from "../../../features/apchat/usuarios";
 
 export default async function Placeholder({
   params,
@@ -38,6 +41,13 @@ export default async function Placeholder({
   const ctx = await exigirSessaoPagina();
   const pode = (acao: string) => temPermissao(ctx, item.programa + ":" + acao);
   const catalogo = rota.at(-1);
+  if (rota[0] === "configuracoes" && rota[1] === "apchat" && pode("ver")) {
+    const escritorioId = ctx.escritorioId;
+    if (catalogo === "templates") return <PaginaTemplatesApchat escritorioId={escritorioId} acoes={{ criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") }} />;
+    if (catalogo === "contatos-sem-vinculo") return <PaginaContatosApchat escritorioId={escritorioId} editar={pode("editar")} />;
+    if (catalogo === "integracao-contatos") return <PaginaSincronizacaoApchat escritorioId={escritorioId} editar={pode("editar")} />;
+    if (catalogo === "usuarios-das-integracoes" && ctx.usuario.isAdmin) return <PaginaUsuariosApchat escritorioId={escritorioId} />;
+  }
   if (item.programa === "parcerias-levantamento" && pode("ver"))
     return <ParceriasLevantamento acoes={{ criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir"), exportar: pode("exportar") }} />;
   if (item.programa === "repasses" && pode("ver"))

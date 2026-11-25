@@ -1,12 +1,15 @@
 import type { Banco } from "@curciol/db";
 import {
   agendamento,
+  estadoAgendamento,
   mensagem,
   mensagemAgendada,
   mensagemSaida,
   pessoa,
+  templateEscritorio,
 } from "@curciol/db/schema";
-import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { formatarTelefonePessoa } from "@curciol/shared/telefone";
+import { and, asc, eq, inArray, isNull, lte, notExists } from "drizzle-orm";
 import { cifrar, decifrar } from "../cripto.ts";
 import {
   listaDestinosTeste,
@@ -100,6 +103,55 @@ async function consentimentoWhatsapp(
   return lembrete == null || lembrete.situacao === "PENDENTE";
 }
 
+async function registrarLembreteImediato(
+  tx: Transacao,
+  envio: typeof mensagem.$inferSelect,
+  agora: Date,
+) {
+  const { escritorioId, agendamentoId, templateEscritorioId } = envio;
+  if (agendamentoId == null || templateEscritorioId == null) return;
+  const modelo = templateEscritorio;
+  const [reserva] = await tx
+    .select({ estadoAgendaId: agendamento.estadoAgendaId })
+    .from(agendamento)
+    .innerJoin(
+      modelo,
+      and(
+        eq(modelo.escritorioId, escritorioId),
+        eq(modelo.id, templateEscritorioId),
+        eq(modelo.categoria, "LEMBRETE"),
+      ),
+    )
+    .where(
+      and(
+        eq(agendamento.escritorioId, escritorioId),
+        eq(agendamento.id, agendamentoId),
+        notExists(
+          tx
+            .select({ id: mensagemAgendada.id })
+            .from(mensagemAgendada)
+            .where(
+              and(
+                eq(mensagemAgendada.escritorioId, escritorioId),
+                eq(mensagemAgendada.mensagemId, envio.id),
+              ),
+            ),
+        ),
+      ),
+    );
+  if (!reserva) return;
+  const numero = envio.destino.replace(/^55(?=\d{10,11}$)/u, "");
+  await tx.insert(estadoAgendamento).values({
+    escritorioId,
+    agendamentoId,
+    estadoAgendaId: reserva.estadoAgendaId,
+    usuarioId: envio.usuarioId,
+    atribuidoEm: agora,
+    evento: "LEMBRETE_ENVIADO",
+    observacao: "WhatsApp para " + formatarTelefonePessoa(numero),
+  });
+}
+
 export async function enfileirarMensagem(
   tx: Transacao,
   entrada: NovaMensagem,
@@ -131,8 +183,9 @@ export async function enfileirarMensagem(
 export async function despacharMensagens({
   db,
   agora = new Date(),
+  escritorioId,
   ...adaptadores
-}: AdaptadoresSaida & { db: Banco; agora?: Date }) {
+}: AdaptadoresSaida & { db: Banco; agora?: Date; escritorioId?: bigint }) {
   const totais = { enviadas: 0, bloqueadas: 0, falhas: 0 };
   const canais = (["whatsapp", "email"] as const).filter((canal) =>
     Boolean(adaptadores[canal]),
@@ -149,6 +202,9 @@ export async function despacharMensagens({
         and(
           eq(mensagemSaida.status, "pendente"),
           lte(mensagemSaida.proximaTentativaEm, agora),
+          escritorioId == null
+            ? undefined
+            : eq(mensagemSaida.escritorioId, escritorioId),
           bloquearTudo ? undefined : inArray(mensagemSaida.canal, canais),
         ),
       )
@@ -233,7 +289,7 @@ export async function despacharMensagens({
         registro.origemId != null
       ) {
         // PENDENCIA PEND-069: persistir apenas o status e os IDs retornados.
-        await tx
+        const [envio] = await tx
           .update(mensagem)
           .set({
             entrega: "A",
@@ -252,7 +308,9 @@ export async function despacharMensagens({
               eq(mensagem.id, registro.origemId),
               eq(mensagem.tipoMensagem, "WHATSAPP"),
             ),
-          );
+          )
+          .returning();
+        if (envio) await registrarLembreteImediato(tx, envio, agora);
       }
       await tx
         .update(mensagemSaida)

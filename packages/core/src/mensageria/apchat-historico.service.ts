@@ -22,7 +22,7 @@ import {
   idApchat,
   opcaoApchatLigada,
   podeVerTicketApchat,
-  urlTicketApchat,
+  urlAppApchat,
 } from "./apchat-visibilidade.service.ts";
 import { normalizarNumeroWhatsapp } from "./mensagem.service.ts";
 
@@ -356,7 +356,7 @@ export async function abrirTicketApchat(
       if (atendente == null) return null;
       const resultado = await o.banco.conferirTicket(ticketId, atendente);
       return resultado && podeVerTicketApchat(atendente, resultado)
-        ? urlTicketApchat(ticketId, o.urlTela)
+        ? urlAppApchat("ticket", ticketId)
         : null;
     },
     null,
