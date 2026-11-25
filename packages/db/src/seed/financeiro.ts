@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Banco } from "../client.ts";
 import {
   tipoConta,
@@ -8,6 +8,7 @@ import {
   tipoExtrato,
   tipoPagamento,
   categoriaConta,
+  financeiroConfiguracao,
 } from "../schema/financeiro.ts";
 
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
@@ -53,6 +54,7 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
     .values([
       { escritorioId, codigo: "manual", nome: "Manual" },
       { escritorioId, codigo: "atendimento", nome: "Atendimento" },
+      { escritorioId, codigo: "repasse", nome: "Repasse" },
     ])
     .onConflictDoNothing();
   const tipos = await tx
@@ -67,6 +69,8 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
   const atendimento = padroes.find((p) => p.codigo === "atendimento")!;
   const ambos = tipos.find((p) => p.codigo === "ambos")!;
   const receber = tipos.find((p) => p.codigo === "receber")!;
+  const pagar = tipos.find((p) => p.codigo === "pagar")!;
+  const repasse = padroes.find((p) => p.codigo === "repasse")!;
   await tx
     .insert(tipoDocumentoFinanceiro)
     .values([
@@ -84,6 +88,14 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
         tipoContaId: receber.id,
         codigo: "ATD",
         nome: "Atendimento",
+        geraCodigo: true,
+      },
+      {
+        escritorioId,
+        padraoId: repasse.id,
+        tipoContaId: pagar.id,
+        codigo: "REP",
+        nome: "Repasse a colaborador",
         geraCodigo: true,
       },
     ])
@@ -109,6 +121,38 @@ export async function semearFinanceiro(tx: Transacao, escritorioId: bigint) {
         codigo: "receita-servicos",
         nome: "Receita de serviços",
       },
+      {
+        escritorioId,
+        tipoContaId: pagar.id,
+        codigo: "repasses-colaboradores",
+        nome: "Repasses a colaboradores",
+      },
     ])
+    .onConflictDoNothing();
+  const [categoria] = await tx
+    .select({ id: categoriaConta.id })
+    .from(categoriaConta)
+    .where(
+      and(
+        eq(categoriaConta.escritorioId, escritorioId),
+        eq(categoriaConta.codigo, "repasses-colaboradores"),
+      ),
+    );
+  const [documento] = await tx
+    .select({ id: tipoDocumentoFinanceiro.id })
+    .from(tipoDocumentoFinanceiro)
+    .where(
+      and(
+        eq(tipoDocumentoFinanceiro.escritorioId, escritorioId),
+        eq(tipoDocumentoFinanceiro.codigo, "REP"),
+      ),
+    );
+  await tx
+    .insert(financeiroConfiguracao)
+    .values({
+      escritorioId,
+      repasseCategoriaContaId: categoria.id,
+      repasseTipoDocumentoId: documento.id,
+    })
     .onConflictDoNothing();
 }

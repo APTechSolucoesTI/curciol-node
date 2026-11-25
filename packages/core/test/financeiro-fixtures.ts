@@ -1,6 +1,7 @@
 import {
   categoriaConta,
   contaCaixa,
+  financeiroConfiguracao,
   tipoContaCaixa,
   tipoExtrato,
   lancamento,
@@ -82,6 +83,10 @@ export async function preparar(codigo: string) {
       nome: "Boleto",
     })
     .returning();
+  await dbTeste.insert(tipoPagamento).values({ escritorioId, codigo: "transferencia", nome: "Transferência" });
+  await dbTeste.insert(financeiroConfiguracao).values({
+    escritorioId, repasseCategoriaContaId: categoriaPagar.id, repasseTipoDocumentoId: documentoPagar.id,
+  });
   return {
     ctx,
     escritorioId,

@@ -4,6 +4,7 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, inArray } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { exigirContaGeradaEditavel } from "../levantamentos/levantamento-baixas.ts";
 import {
   comPagamentoParcial,
   conflito,
@@ -403,6 +404,7 @@ export async function editarConta(
   return ctx.db.transaction(async (tx) => {
     const atual = await travarConta(tx, escritorioId, contaId);
     const anteriores = await obterParcelas(tx, atual);
+    await exigirContaGeradaEditavel(tx, escritorioId, contaId);
     exigirContaEditavel(atual, anteriores);
     const [tipoAtual] = await tx
       .select({ codigo: tipoConta.codigo })
@@ -513,6 +515,7 @@ export async function editarParcelasEmAberto(
   return ctx.db.transaction(async (tx) => {
     const atual = await travarConta(tx, escritorioId, contaId);
     const anteriores = await obterParcelas(tx, atual);
+    await exigirContaGeradaEditavel(tx, escritorioId, contaId);
     exigirContaEditavel(atual, anteriores);
     if (!entrada.length || entrada.length > 1200)
       invalido("Informe de 1 a 1200 parcelas.");
@@ -563,6 +566,7 @@ export async function cancelarParcelasEmAberto(
   return ctx.db.transaction(async (tx) => {
     const atual = await travarConta(tx, escritorioId, contaId);
     const anteriores = await obterParcelas(tx, atual);
+    await exigirContaGeradaEditavel(tx, escritorioId, contaId);
     exigirContaEditavel(atual, anteriores);
     const abertas = anteriores.filter(parcelaAberta);
     if (abertas.some(comPagamentoParcial))
@@ -622,6 +626,7 @@ export async function alterarVencimentoParcela(
       conflito(
         "Só é possível alterar o vencimento de parcela que ainda não foi quitada.",
       );
+    await exigirContaGeradaEditavel(tx, escritorioId, contaId);
     exigirContaEditavel(atual, parcelas, true);
     const vencimento = normalizarVencimento(entradaVencimento);
     validarVencimentoDaConta(atual, vencimento);

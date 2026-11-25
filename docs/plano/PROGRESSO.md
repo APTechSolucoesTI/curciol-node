@@ -59,6 +59,13 @@
 | 2026-11-23 | 08.5 | Contas a receber solidárias ou por cliente, gerações com saldo, baixa de contrato assinado, preservação dos rateios históricos e desfazimento com auditoria. | feat(contratos): gerar e desfazer o financeiro dos pagamentos |
 | 2026-11-23 | 08.6 | Geração privada de Word e PDF por cliente ou grupo misto, cláusulas numeradas, histórico por autor, invalidação administrativa e proteção de downloads. | feat(documentos): gerar Word e PDF com histórico privado |
 | 2026-11-24 | 08.7 | API e telas de contratos, documentos e catálogos. O cenário de navegador confirmou upload, retomada da conversão, downloads, financeiro de R$ 1.000,00 e vínculo com pré-processo. Lint, typecheck, 428 testes e build passaram. | feat(contratos): entregar API e telas de contratos e documentos |
+| 2026-11-24 | 09.1 | Esquema de levantamentos, repasses e contas do cliente, ficha única por pagamento, chaves por escritório e um destinatário do resíduo por parceria. Lint, typecheck, 438 testes e build passaram. | feat(levantamentos): criar esquema financeiro e de repasses |
+| 2026-11-24 | 09.2 | Cálculo do levantamento e rateio de honorários em centavos. Os 20 casos da planilha, os valores intermediários e a atribuição do resíduo ao participante marcado foram conferidos. Lint, typecheck, 462 testes e build passaram. | feat(levantamentos): calcular honorários e rateios do levantamento |
+| 2026-11-24 | 09.3 | Parcerias por escritório, validando a soma de 100% por período, o destinatário do resíduo, o cálculo em dias corridos e a composição Previdência. Edições preservam os repasses anteriores. Lint, typecheck, 502 testes e build passaram. | feat(levantamentos): validar parcerias e percentuais por período |
+| 2026-11-24 | 09.4 | Geração única por pagamento, contas do cliente pela baixa, proteção de pagamentos conciliados e estorno com histórico. O saldo e o estado da requisição voltam ao desfazer. Lint, typecheck, 517 testes e build passaram. | feat(levantamentos): gerar e reverter financeiro dos pagamentos |
+| 2026-11-24 | 09.5 | Prestação de contas em PDF A4 e DOCX Calibri 11, gerada em memória. O exemplo 14 confirmou AA de R$ 3.634,18 e os dois formatos foram inspecionados com e sem logo. Lint, typecheck, 519 testes e build passaram. | feat(levantamentos): gerar prestação de contas em PDF e Word |
+| 2026-11-24 | 09.6 | Repasses por recebimento, vencimento e estorno, liberação de parcelas anteriores, acesso por colaborador e relatórios PDF/XLSX. A projeção de caixa inclui os repasses em aberto. Lint, typecheck, 536 testes e build passaram. | feat(levantamentos): gerar, liberar e consultar repasses a colaboradores |
+| 2026-11-24 | 09.7 | API, prévia e ficha do levantamento, prestação em PDF e Word, listagens de parcerias e repasses e vínculo pela requisição. Lint, typecheck, 540 testes, build e 22 cenários de navegador passaram. | feat(levantamentos): disponibilizar geração, fichas e relatórios |
 
 ## Autorrevisão PRE.1
 
@@ -189,3 +196,16 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - O navegador percorreu upload de modelo, falha e retomada, downloads, uma conta de R$ 1.000,00 e o vínculo ao pré-processo. A ficha foi inspecionada em desktop claro, tablet escuro e celular claro. O teste confirmou a seleção da aba Documentos pelo teclado.
 - Lint, typecheck, 436 testes, build, 21 cenários de navegador e cobertura RN passaram na branch. Os cenários usaram `CURCIOL_E2E_BUILD=1` para testar o build compilado com o PostgreSQL isolado. A execução em desenvolvimento havia atingido limites durante a compilação sob demanda.
 - PEND-038 e PEND-048 a PEND-056 registram as integrações e decisões. A exportação usa XLSX para planilhas. O vínculo de repasses do desfazimento com a tabela real segue na fase 09 em PEND-053.
+
+- O merge `532f128` passou na `main` com lint, typecheck, 436 testes, build e 21 cenários de navegador sobre o build compilado.
+
+## Resumo da fase 09 — Levantamentos, parcerias e repasses
+
+- As sete tarefas entregaram o cálculo, as parcerias por escritório, a geração e o estorno do financeiro, a prestação de contas e os repasses a colaboradores. A requisição liga cada pagamento elegível ao formulário e expõe a ficha depois da geração.
+- O relatório 07 tem 37 regras com teste. A tabela da fase referencia os testes do cálculo, da persistência, dos documentos e dos fluxos de autorização e de navegador.
+- A revisão conferiu os descontos do depósito, a incidência dos honorários sobre o bruto, a diferença de centavos positiva e negativa, os marcos em dias corridos, a ficha histórica, os recebimentos parciais e os dois passos para desfazer. As correções das pessoas provisórias do legado usam o mapa de importação da fase 14 em PEND-060.
+- A revisão reproduziu dois impasses entre a quitação e as operações de geração e desfazimento. A trava da conta precede a da ficha, e a trava do caixa precede a do credor. A quitação e a requisição preservam o estado quando duas operações disputam a mesma conta ou caixa. O rateio de parcela anterior recusa uma cota negativa.
+- Os filtros da lista e do relatório usam o escritório ativo, a visibilidade do colaborador e o mesmo contrato de consulta. Os subtotais e o total do relatório partem das linhas exportadas. A ficha aplica a mesma permissão à divisão nominal, conforme PEND-062.
+- A revisão de segurança conferiu a autorização na API e no serviço, as consultas parametrizadas por escritório, as chaves compostas e o tratamento textual de dados dinâmicos. PDF e DOCX da prestação são gerados em memória. A liberação histórica recebe a pessoa do escritório por configuração e registra a operação em auditoria.
+- A ficha foi inspecionada em desktop claro, tablet escuro e celular escuro. O teste de navegador confere a prévia, o estado das contas geradas, os downloads em PDF e Word, a largura no celular e a abertura dos filtros de repasse.
+- A revisão da branch passou com lint, typecheck, 544 testes, build, 22 E2E e 37 de 37 regras cobertas. A suíte de navegador passou após o teste de Contratos aguardar a mudança de foco entre as abas.

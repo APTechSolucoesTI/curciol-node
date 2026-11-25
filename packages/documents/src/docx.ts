@@ -13,7 +13,7 @@ function textoXml(texto: string) {
     .replaceAll(">", "&gt;");
 }
 
-function textoWord(texto: string) {
+export function textoWord(texto: string) {
   return texto
     .split(/\r?\n/u)
     .map((linha) => '<w:t xml:space="preserve">' + textoXml(linha) + "</w:t>")

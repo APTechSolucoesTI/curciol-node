@@ -23,6 +23,8 @@ export default async function PaginaRequisicoes({
     <Requisicoes
       processoInicial={processo.data}
       verProcessos={pode("processos:ver")}
+      verLevantamentos={pode("levantamentos:ver")}
+      gerarLevantamentos={pode("levantamentos:gerar") && Boolean(ctx.usuario.isAdmin || ctx.usuario.isSocio || ctx.usuario.isFinanceiro)}
       acoes={{
         ver: true,
         criar: pode("requisicoes-pagamento:criar"),

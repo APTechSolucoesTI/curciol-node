@@ -33,6 +33,9 @@ export async function semearAcesso(
   const codigosComAcoes = programas.filter(({ acoes }) => acoes).map(({ codigo }) => codigo);
   const gruposPorPrograma: Record<string, string[]> = {
     financeiro: ["financeiro"],
+    levantamentos: ["financeiro"],
+    repasses: ["financeiro"],
+    "parcerias-levantamento": ["configuracoes", "financeiro"],
     "agendamentos-financeiro": ["financeiro", "financeiro-agendamento"],
   };
   await db.transaction(async (tx) => {
