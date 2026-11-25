@@ -9,12 +9,15 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
   await semearAcessoDoMenu(dbTeste);
   const originais = await dbTeste.select().from(programa);
   expect(originais.map(({ codigo }) => codigo).sort()).toEqual(
-    ["financeiro", "agendamentos-financeiro", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
+    ["financeiro", "agendamentos-financeiro", "levantamentos", ...[...menuPorHref.values()].map(({ programa }) => programa)].sort(),
   );
   const basicas = ["ver", "criar", "editar", "excluir"];
   const acoesEspeciais: Record<string, string[]> = {
     financeiro: ["desquitar", "descompensar", "excluir"],
     "agendamentos-financeiro": ["ver", "criar", "excluir"],
+    levantamentos: ["ver", "gerar"],
+    repasses: ["ver", "ver_todos", "exportar"],
+    "parcerias-levantamento": [...basicas, "exportar"],
     agendamentos: [...basicas, "exportar"],
     atendimento: [...basicas, "reabrir", "exportar"],
     contratos: [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"],

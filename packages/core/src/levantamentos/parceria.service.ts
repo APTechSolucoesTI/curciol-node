@@ -6,7 +6,7 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { Money } from "@curciol/shared/money";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import { exigir } from "../autorizacao.ts";
 import type { Contexto } from "../contexto.ts";
@@ -564,4 +564,36 @@ export async function excluirParceria(ctx: Contexto, id: bigint) {
       antes: registro,
     });
   });
+}
+
+export async function listarParcerias(
+  ctx: Contexto,
+  consulta: { page?: number; pageSize?: number; q?: string; tipo?: TipoParceria; sort?: string; dir?: "asc" | "desc" } = {},
+) {
+  exigir(ctx, programa + ":ver");
+  const escritorioId = BigInt(ctx.escritorioId);
+  const { page = 1, pageSize = 10, q, tipo } = consulta;
+  const termo = q?.trim().normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+  const filtro = and(
+    eq(parceria.escritorioId, escritorioId),
+    isNull(parceria.excluidoEm),
+    tipo ? eq(parceria.tipo, tipo) : undefined,
+    termo ? sql`strpos(translate(lower(normalize(${parceria.nome}, NFC)), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), ${termo}) > 0` : undefined,
+  );
+  const campo = consulta.sort === "nome" ? parceria.nome
+    : consulta.sort === "tipo" ? parceria.tipo
+    : consulta.sort === "ativo" ? parceria.ativo : parceria.id;
+  const ordem = consulta.dir === "asc" ? asc(campo) : desc(campo);
+  const [itens, [total]] = await Promise.all([
+    ctx.db.select({
+      id: parceria.id, nome: parceria.nome, tipo: parceria.tipo, ativo: parceria.ativo,
+      participantes: count(participantesParceria.id),
+    }).from(parceria).leftJoin(participantesParceria, and(
+      eq(participantesParceria.escritorioId, escritorioId),
+      eq(participantesParceria.parceriaLevantamentoId, parceria.id),
+    )).where(filtro).groupBy(parceria.id).orderBy(ordem, desc(parceria.id))
+      .limit(pageSize).offset((page - 1) * pageSize),
+    ctx.db.select({ total: count() }).from(parceria).where(filtro),
+  ]);
+  return { itens, total: total.total, page, pageSize };
 }

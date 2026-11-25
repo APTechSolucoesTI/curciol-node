@@ -252,7 +252,7 @@ export const menu: MenuGrupo[] = [
           "beneficiarios-do-credito",
           programasFinanceiros["beneficiarios-do-credito"],
         ],
-        ["Parcerias de levantamento", "parcerias-de-levantamento"],
+        ["Parcerias de levantamento", "parcerias-de-levantamento", "parcerias-levantamento"],
         [
           "Configuração do financeiro",
           "configuracao",

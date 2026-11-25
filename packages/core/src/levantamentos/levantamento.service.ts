@@ -54,6 +54,7 @@ import {
   invalidoLevantamento,
   lerPagamentoLevantamento,
   parceriaSugerida,
+  pagamentoElegivel,
 } from "./levantamento-contexto.ts";
 import {
   calcularPercentuaisParceriaGravada,
@@ -156,6 +157,8 @@ async function simular(
   entrada: Simulacao,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
+  if (!pagamentoElegivel(atual.pagamento))
+    invalidoLevantamento("Pagamento sem depósito lançado.");
   const contratoId = entrada.contratoId ?? atual.contratoSugeridoId;
   if (!contratoId || !atual.contratos.some(({ id }) => id === contratoId))
     invalidoLevantamento("Contrato inválido para este pagamento.");
@@ -234,7 +237,7 @@ export function lerContextoLevantamento(
       pagamentoId,
     );
     const atual = await contextoDoLevantamento(tx, escritorioId, pagamento);
-    const selecionado = contratoId ?? atual.contratoSugeridoId;
+    const selecionado = atual.financeiro ? null : contratoId ?? atual.contratoSugeridoId;
     if (
       selecionado !== null &&
       !atual.contratos.some(({ id }) => id === selecionado)
@@ -247,7 +250,7 @@ export function lerContextoLevantamento(
             honorariosSugeridos(tx, escritorioId, selecionado),
             parceriaSugerida(tx, escritorioId, selecionado),
           ]);
-    return { ...atual, pctHonorariosSugerido, parceriaSugeridaId };
+    return { ...atual, pctHonorariosSugerido, parceriaSugeridaId, elegivel: pagamentoElegivel(pagamento.pagamento) };
   });
 }
 

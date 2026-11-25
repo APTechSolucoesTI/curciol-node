@@ -22,6 +22,8 @@ import { AssistenteContrato } from "../../../features/contratos/formulario";
 import { PaginaAvulsos, PaginaContratos } from "../../../features/contratos/pagina";
 import { PaginaCatalogoContrato } from "../../../features/contratos/catalogos";
 import { podeGerarFinanceiroContrato } from "@curciol/core/contratos/financeiro";
+import { ParceriasLevantamento } from "../../../features/levantamentos/parcerias";
+import { RepassesLevantamento } from "../../../features/levantamentos/repasses";
 
 export default async function Placeholder({
   params,
@@ -36,6 +38,10 @@ export default async function Placeholder({
   const ctx = await exigirSessaoPagina();
   const pode = (acao: string) => temPermissao(ctx, item.programa + ":" + acao);
   const catalogo = rota.at(-1);
+  if (item.programa === "parcerias-levantamento" && pode("ver"))
+    return <ParceriasLevantamento acoes={{ criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir"), exportar: pode("exportar") }} />;
+  if (item.programa === "repasses" && pode("ver"))
+    return <RepassesLevantamento exportar={pode("exportar")} />;
   if (rota[0] === "configuracoes" && pode("ver")) {
     const acoes = { criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") };
     switch (catalogo) {
@@ -134,7 +140,7 @@ export default async function Placeholder({
       <ListaFinanceira
         recurso={secao}
         titulo={item.rotulo}
-        contaInicial={secao === "contas-a-receber" && typeof contaId === "string" && /^\d{1,19}$/.test(contaId) ? contaId : undefined}
+        contaInicial={(secao === "contas-a-receber" || secao === "contas-a-pagar") && typeof contaId === "string" && /^\d{1,19}$/.test(contaId) ? contaId : undefined}
         caixaInicial={
           secao === "extrato" && typeof caixaId === "string"
             ? caixaId

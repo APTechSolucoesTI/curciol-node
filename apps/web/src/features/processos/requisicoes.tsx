@@ -73,10 +73,14 @@ export function Requisicoes({
   acoes,
   processoInicial,
   verProcessos,
+  verLevantamentos = false,
+  gerarLevantamentos = false,
 }: {
   acoes: Acoes;
   processoInicial?: string;
   verProcessos: boolean;
+  verLevantamentos?: boolean;
+  gerarLevantamentos?: boolean;
 }) {
   const [painel, abrir] = useState<"nova" | Selecao>();
   const [filtros, filtrar] = useState<Record<string, string>>({
@@ -279,6 +283,8 @@ export function Requisicoes({
                         ficha={dadosCredor}
                         caminho={caminhoCredor}
                         acoes={acoes}
+                        verLevantamentos={verLevantamentos}
+                        gerarLevantamentos={gerarLevantamentos}
                         atualizar={atualizar}
                       />
                     )}
@@ -468,11 +474,15 @@ function DetalheCredor({
   caminho,
   acoes,
   atualizar,
+  verLevantamentos,
+  gerarLevantamentos,
 }: {
   ficha: Ficha;
   caminho: string;
   acoes: Acoes;
   atualizar: () => void;
+  verLevantamentos: boolean;
+  gerarLevantamentos: boolean;
 }) {
   const item = ficha.clientes[0];
   const [edicao, editar] = useState<
@@ -681,6 +691,11 @@ function DetalheCredor({
                   ]}
                 />
                 <div className="flex flex-wrap gap-2">
+                  {verLevantamentos && (pagamento.financeiroGerado || (pagamento.elegivel && gerarLevantamentos)) && (
+                    <Button asChild variant="outline">
+                      <Link href={"/financeiro/levantamentos/" + pagamento.id}>{pagamento.financeiroGerado ? "Ver financeiro" : "Gerar financeiro"}</Link>
+                    </Button>
+                  )}
                   {acoes.editar && (
                     <Button
                       variant="outline"

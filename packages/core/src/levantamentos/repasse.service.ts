@@ -380,6 +380,7 @@ export type PesquisaRepasses = {
   pageSize?: number;
   pessoaId?: bigint;
   contratoId?: bigint;
+  levantamentoId?: bigint;
   processoId?: bigint;
   situacao?: "a_pagar" | "pago";
   periodo?: "recebimento" | "vencimento" | "pagamento";
@@ -388,6 +389,8 @@ export type PesquisaRepasses = {
   q?: string;
   origem?: string;
   valor?: string;
+  sort?: string;
+  dir?: "asc" | "desc";
 };
 const pagar = alias(conta, "repasse_pagar");
 const receber = alias(conta, "repasse_receber");
@@ -578,6 +581,7 @@ async function filtroRepasses(ctx: Contexto, pesquisa: PesquisaRepasses) {
   return and(
     visibilidade,
     isNull(pagar.canceladoEm),
+    pesquisa.levantamentoId ? eq(repasse.levantamentoFinanceiroId, pesquisa.levantamentoId) : undefined,
     pesquisa.pessoaId ? eq(repasse.pessoaId, pesquisa.pessoaId) : undefined,
     pesquisa.contratoId
       ? eq(receber.contratoId, pesquisa.contratoId)
@@ -625,19 +629,25 @@ export async function listarRepasses(
 ) {
   const { page = 1, pageSize = 10 } = pesquisa;
   const base = repassesFiltrados(ctx, await filtroRepasses(ctx, pesquisa));
-  const [itens, [total]] = await Promise.all([
+  const campos = { pessoaNome: base.pessoaNome, recebimento: base.recebimento, vencimento: base.vencimento, pagamento: base.pagamento, valor: base.valor };
+  const campo = campos[pesquisa.sort as keyof typeof campos] ?? base.recebimento;
+  const ordem = pesquisa.dir === "asc" ? asc(campo) : desc(campo);
+  const [itens, [total], porPessoa] = await Promise.all([
     ctx.db
       .select()
       .from(base)
-      .orderBy(desc(base.recebimento), desc(base.id))
+      .orderBy(ordem, desc(base.id))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     ctx.db.select(agregados(base)).from(base),
+    ctx.db.select({ pessoaId: base.pessoaId, nome: base.pessoaNome, ...agregados(base) }).from(base)
+      .groupBy(base.pessoaId, base.pessoaNome).orderBy(asc(base.pessoaNome), asc(base.pessoaId)),
   ]);
   return {
     itens,
     total: total.quantidade,
     resumo: formatarTotais(total),
+    porPessoa: porPessoa.map(formatarTotais),
     page,
     pageSize,
   };

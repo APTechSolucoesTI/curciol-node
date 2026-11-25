@@ -54,6 +54,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import type { Contexto } from "../contexto.ts";
 import { registrarAuditoria } from "../auditoria.ts";
+import { pagamentoElegivel } from "../levantamentos/levantamento-contexto.ts";
 import {
   autorProcessual,
   lerProcesso,
@@ -806,12 +807,16 @@ export async function detalharRequisicao(
         ),
       );
     const pagamentos = await listarPagamentos(tx, credor);
+    const comFinanceiro = await deps.conferirFinanceiro(tx, esc, pagamentos.map(({ id }) => id));
+    const financeiroPorPagamento = new Set(comFinanceiro.map(({ pagamentoId }) => pagamentoId));
     return {
       requisicao,
       tipo,
       clientes,
       expedicao,
-      pagamentos,
+      pagamentos: pagamentos.map((pagamento) => ({
+        ...pagamento, financeiroGerado: financeiroPorPagamento.has(pagamento.id), elegivel: pagamentoElegivel(pagamento),
+      })),
       motivoQuitacao: await motivoDaQuitacao(tx, credor, deps),
     };
   });

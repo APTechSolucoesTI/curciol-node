@@ -19,6 +19,7 @@ const anteriores: Partial<Record<string, string>> = {
   "financeiro.beneficiarios":
     "configuracoes-financeiro-beneficiarios-do-credito",
   "financeiro.configuracao": "configuracoes-financeiro-configuracao",
+  "parcerias-levantamento": "configuracoes-financeiro-parcerias-de-levantamento",
   "dashboard.contas_caixa": "dashboard-contas-caixa",
   "dashboard.contas_receber": "dashboard-contas-a-receber",
   "dashboard.contas_pagar": "dashboard-contas-a-pagar",
@@ -42,6 +43,10 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
           ? [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"]
           : programa === "financeiro.extrato"
           ? [...basicas, "compensar", "exportar"]
+          : programa === "repasses"
+          ? ["ver", "ver_todos", "exportar"]
+          : programa === "parcerias-levantamento"
+          ? [...basicas, "exportar"]
           : programa === "financeiro.contas_receber" ||
               programa === "financeiro.contas_pagar"
             ? [...basicas, "quitar", "compensar"]
@@ -55,6 +60,13 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
       };
     },
   );
+  programas.push({
+    codigo: "levantamentos",
+    nome: "Financeiro dos levantamentos",
+    modulo: "financeiro",
+    codigoAnterior: undefined,
+    acoes: ["ver", "gerar"],
+  });
   programas.push({
     codigo: "financeiro",
     nome: "Estornos e exclusões financeiras",

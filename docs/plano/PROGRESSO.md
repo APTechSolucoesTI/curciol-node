@@ -65,6 +65,7 @@
 | 2026-11-24 | 09.4 | Geração única por pagamento, contas do cliente pela baixa, proteção de pagamentos conciliados e estorno com histórico. O saldo e o estado da requisição voltam ao desfazer. Lint, typecheck, 517 testes e build passaram. | feat(levantamentos): gerar e reverter financeiro dos pagamentos |
 | 2026-11-24 | 09.5 | Prestação de contas em PDF A4 e DOCX Calibri 11, gerada em memória. O exemplo 14 confirmou AA de R$ 3.634,18 e os dois formatos foram inspecionados com e sem logo. Lint, typecheck, 519 testes e build passaram. | feat(levantamentos): gerar prestação de contas em PDF e Word |
 | 2026-11-24 | 09.6 | Repasses por recebimento, vencimento e estorno, liberação de parcelas anteriores, acesso por colaborador e relatórios PDF/XLSX. A projeção de caixa inclui os repasses em aberto. Lint, typecheck, 536 testes e build passaram. | feat(levantamentos): gerar, liberar e consultar repasses a colaboradores |
+| 2026-11-24 | 09.7 | API, prévia e ficha do levantamento, prestação em PDF e Word, listagens de parcerias e repasses e vínculo pela requisição. Lint, typecheck, 540 testes, build e 22 cenários de navegador passaram. | feat(levantamentos): disponibilizar geração, fichas e relatórios |
 
 ## Autorrevisão PRE.1
 

@@ -65,7 +65,8 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 **Testes:** autorização; E2E "levantamento → gerar financeiro → prestação de contas em PDF".
 
-- [ ] Commit.
+- A requisição abre a geração para pagamentos elegíveis e a ficha para os já gerados. A tela simula o financeiro conforme os campos mudam, mostra a memória e as contas e gera a prestação em PDF ou Word. As parcerias e os repasses têm listagens paginadas no servidor, filtros e exportação. O agendamento utiliza o campo de parceria fixa da fase 05.
+- [x] Commit.
 
 ## Revisão da fase
 - [ ] Tabela RN-LEV → teste.

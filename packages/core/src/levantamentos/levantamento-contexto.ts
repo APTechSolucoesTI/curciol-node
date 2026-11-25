@@ -30,6 +30,12 @@ const requisicao = requisicaoPagamento;
 const cliente = alias(pessoa, "levantamento_cliente");
 const entidade = alias(pessoa, "levantamento_devedor");
 
+export function pagamentoElegivel(pagamento: Pick<typeof etapa.$inferSelect, "dataDeposito" | "valorBrutoDepositado" | "valorMle">) {
+  return Boolean(pagamento.dataDeposito) &&
+    Money.of(pagamento.valorBrutoDepositado ?? "0").compare("0") > 0 &&
+    Money.of(pagamento.valorMle ?? "0").compare("0") > 0;
+}
+
 export function invalidoLevantamento(mensagem: string): never {
   throw new ErroNegocio("levantamento_invalido", mensagem, 422);
 }
