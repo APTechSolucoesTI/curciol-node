@@ -6,6 +6,7 @@ import {
   atendimento as atendimentoVinculado,
   convidado,
   especialidade,
+  escritorioIntegracao,
   estadoAgenda,
   estadoAgendamento,
   parceiro,
@@ -14,6 +15,7 @@ import {
   pessoaPapelTipo,
   procedimento,
   procedimentoPreco,
+  templateEscritorio,
   usuario,
   usuarioEscritorio,
 } from "@curciol/db/schema";
@@ -25,9 +27,11 @@ import {
 } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { Money } from "@curciol/shared/money";
-import { and, eq, exists, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { enfileirarWhatsappAgendamento } from "../mensageria/mensagem.service.ts";
+import { cancelarLembretesPendentes } from "../mensageria/lembrete.service.ts";
 import {
   criarDoAgendamento, desfazerConfirmacaoAtendimento, exigirReabertura, mudarCicloDoAgendamento,
 } from "../atendimento/ciclo.service.ts";
@@ -186,8 +190,28 @@ async function gravarHistorico(
   });
 }
 
-async function enfileirarConfirmacao(_tx: Tx, _agendamento: Agendamento) {
-  // PENDENCIA PEND-034: a fase 10 liga a fila no mesmo commit da operação.
+async function enfileirarConfirmacao(tx: Tx, ctx: Contexto, registro: Agendamento) {
+  const { escritorioId } = registro;
+  const [template] = await tx.select({ id: templateEscritorio.id })
+    .from(templateEscritorio)
+    .innerJoin(escritorioIntegracao, and(
+      eq(escritorioIntegracao.escritorioId, escritorioId), eq(escritorioIntegracao.tipo, "apchat"),
+    ))
+    .where(and(
+      eq(templateEscritorio.escritorioId, escritorioId),
+      eq(templateEscritorio.habilitado, true), eq(templateEscritorio.categoria, "CONFIRMACAO"),
+      eq(templateEscritorio.tipoTemplate, "WHATSAPP"), isNull(templateEscritorio.excluidoEm),
+    )).orderBy(asc(templateEscritorio.id)).limit(1);
+  if (!template || registro.dtInicial <= ctx.agora) return;
+  try {
+    await enfileirarWhatsappAgendamento(tx, escritorioId, {
+      agendamentoId: registro.id, templateId: template.id, usuarioId: BigInt(ctx.usuario.id),
+    }, { agora: ctx.agora });
+  } catch (erro) {
+    if (!(erro instanceof ErroNegocio) || ![
+      "whatsapp_sem_autorizacao", "destino_whatsapp", "destino_whatsapp_teste",
+    ].includes(erro.codigo)) throw erro;
+  }
 }
 
 async function resolverProcedimentos(tx: Tx, escritorioId: bigint, itens: readonly Item[]) {
@@ -294,7 +318,7 @@ export async function criarAgendamento(ctx: Contexto, dados: Novo) {
         await tx.insert(agendamentoProcedimento).values(itens.map((item) => ({ ...item, agendamentoId: registro.id })));
       await gravarHistorico(tx, ctx, registro);
       await registrarAuditoria(tx, ctx, { entidade: "agendamento", entidadeId: registro.id, acao: "criar", depois: { ...registro, convidados, procedimentos: itens } });
-      await enfileirarConfirmacao(tx, registro);
+      await enfileirarConfirmacao(tx, ctx, registro);
       criados.push(registro);
     }
     return { criados, pulados };
@@ -444,10 +468,11 @@ export async function alterarEstadoAgendamento(
       estadoAgendaId: destino.id, atualizadoEm: ctx.agora, atualizadoPor: usuarioId,
     }).where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, id))).returning();
     await gravarHistorico(tx, ctx, registro, acao === "cancelar_confirmacao" ? "CONFIRMACAO_CANCELADA" : undefined, observacao);
+    if (transicao.de === "confirmado" && destino.codigo !== "confirmado")
+      await cancelarLembretesPendentes(tx, registro, ctx.agora, "O agendamento não está mais confirmado.");
     await registrarAuditoria(tx, ctx, { entidade: "agendamento", entidadeId: id, acao: "alterar", antes: anterior, depois: registro });
     if (acao === "confirmar") {
       await criarDoAgendamento(tx, ctx, registro);
-      await enfileirarConfirmacao(tx, registro);
     }
     return { ...registro, estado: destino.codigo, atendimentoId: ficha?.id };
   });
@@ -464,6 +489,7 @@ export async function excluirAgendamento(ctx: Contexto, id: bigint) {
     const [registro] = await tx.update(agendamento).set({
       excluidoEm: ctx.agora, atualizadoEm: ctx.agora, atualizadoPor: usuarioId,
     }).where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, id))).returning();
+    await cancelarLembretesPendentes(tx, registro, ctx.agora, "Agendamento excluído.");
     await registrarAuditoria(tx, ctx, { entidade: "agendamento", entidadeId: id, acao: "excluir", antes: anterior, depois: registro });
     return registro;
   });

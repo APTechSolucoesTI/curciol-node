@@ -25,9 +25,11 @@ import {
 } from "./apchat-canal.ts";
 import type { AdaptadorSaida } from "./outbox.ts";
 
+type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
+
 // PENDENCIA PEND-065: a configuração e o envelope cifrado pertencem ao escritório ativo.
 export async function carregarConfiguracaoApchat(
-  db: Banco,
+  db: Banco | Transacao,
   escritorioId: bigint,
 ): Promise<ConfiguracaoApchat | null> {
   const [registro] = await db

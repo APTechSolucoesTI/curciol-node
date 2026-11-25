@@ -2,6 +2,7 @@ import type { Banco } from "@curciol/db";
 import {
   agendamento,
   mensagem,
+  mensagemAgendada,
   mensagemSaida,
   pessoa,
 } from "@curciol/db/schema";
@@ -85,7 +86,18 @@ async function consentimentoWhatsapp(
       ),
     )
     .for("share", { of: pessoa });
-  return cliente?.aceitou === true;
+  if (cliente?.aceitou !== true) return false;
+  const [lembrete] = await tx
+    .select({ situacao: mensagemAgendada.situacao })
+    .from(mensagemAgendada)
+    .where(
+      and(
+        eq(mensagemAgendada.escritorioId, escritorioId),
+        eq(mensagemAgendada.mensagemId, origemId),
+        eq(mensagemAgendada.tipoMensagem, "WHATSAPP"),
+      ),
+    );
+  return lembrete == null || lembrete.situacao === "PENDENTE";
 }
 
 export async function enfileirarMensagem(

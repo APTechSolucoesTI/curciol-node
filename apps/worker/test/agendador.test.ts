@@ -55,6 +55,14 @@ it("registra as buscas diária e semanal com o calendário previsto", async () =
         sobDemanda: true,
       }),
     );
+    for (const [nome, cron] of [
+      ["apchat.vigiar_respostas", "* * * * *"],
+      ["apchat.fila_contatos", "*/5 * * * *"],
+      ["mensagens.agendadas", "* * * * *"],
+      ["mensagens-saida", "* * * * *"],
+    ]) expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ nome, cron, executar: expect.any(Function) }),
+    );
   } finally {
     await agendador.parar();
   }

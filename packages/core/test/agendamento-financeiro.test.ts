@@ -5,10 +5,16 @@ import {
   extrato,
   lancamentoProfissional,
   estadoAgenda,
+  mensagem,
+  notificacao,
   parceriaLevantamento,
   parceriaLevantamentoParticipante,
+  templateEscritorio,
+  usuarioEscritorio,
 } from "@curciol/db/schema";
 import { semearAgenda } from "@curciol/db/seed/agenda";
+import { semearTemplatesPadrao } from "@curciol/db/seed/templates";
+import { ApchatBancoFake } from "@curciol/integrations/apchat";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { criarProfissional } from "../../db/test/fixtures.ts";
@@ -32,6 +38,7 @@ import {
   excluirAgendamento,
 } from "../src/agenda/agendamento.service.ts";
 import { fixture, parcelas, saldo } from "./financeiro-fixtures.ts";
+import { processarRespostasApchat } from "../src/mensageria/respostas-apchat.service.ts";
 
 it("02/RN-AG-065: participante marcado recebe o resíduo mesmo com percentual zero", () => {
   expect(
@@ -42,6 +49,30 @@ it("02/RN-AG-065: participante marcado recebe o resíduo mesmo com percentual ze
       { pessoaId: 4n, percentual: "0", recebeResiduo: true },
     ]).map(({ valor }) => valor),
   ).toEqual(["0.00", "0.00", "0.00", "0.01"]);
+});
+
+it("08/RN-RS-008 02/RN-AG-067: NÃO com financeiro mantém a reserva e notifica a equipe uma vez", async () => {
+  const { ctx, escritorioId, entrada, registro } = await preparar("whatsapp-financeiro");
+  await gerarFinanceiroAgendamento(ctx, entrada);
+  await dbTeste.insert(usuarioEscritorio).values({ escritorioId, usuarioId: BigInt(ctx.usuario.id) });
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  const [template] = await dbTeste.select().from(templateEscritorio).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId), eq(templateEscritorio.chave, "WHATSAPP_CONFIRMACAO_AGENDAMENTO"),
+  ));
+  await dbTeste.insert(mensagem).values({
+    escritorioId, agendamentoId: registro.id, templateEscritorioId: template.id,
+    tipoMensagem: "WHATSAPP", usuarioId: BigInt(ctx.usuario.id), entrega: "A",
+    destino: "5519998765432", enviadoEm: ctx.agora,
+  });
+  const banco = new ApchatBancoFake();
+  banco.programar("conversaDepois", [{ id: 42, body: "Não", fromMe: false, createdAt: new Date(ctx.agora.getTime() + 60_000) }]);
+  const agora = new Date(ctx.agora.getTime() + 120_000);
+  await processarRespostasApchat(dbTeste, escritorioId, banco, { ...ctx, agora });
+  await processarRespostasApchat(dbTeste, escritorioId, banco, { ...ctx, agora });
+  const [atual] = await dbTeste.select().from(agendamento).where(eq(agendamento.id, registro.id));
+  expect(atual.estadoAgendaId).toBe(registro.estadoAgendaId);
+  expect(await dbTeste.select().from(mensagem)).toMatchObject([{ resposta: "NAO", respostaObs: expect.stringContaining("financeiro gerado") }]);
+  expect(await dbTeste.select().from(notificacao)).toMatchObject([{ escritorioId, usuarioId: BigInt(ctx.usuario.id) }]);
 });
 
 async function preparar(codigo: string, criarParceria = true) {

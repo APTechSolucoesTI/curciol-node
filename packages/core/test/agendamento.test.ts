@@ -1,19 +1,30 @@
 import { and, eq } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   agenda,
   agendamento,
   agendamentoProcedimento,
+  atendimento,
   auditoria,
   convidado,
   estadoAgendamento,
+  estadoAgenda,
+  escritorioIntegracao,
+  mensagem,
+  mensagemAgendada,
+  mensagemSaida,
+  notificacao,
+  pessoa,
   parceiro,
   procedimento,
   procedimentoPreco,
+  templateEscritorio,
   usuario,
   usuarioEscritorio,
 } from "../../db/src/schema/index.ts";
 import { semearAgenda } from "../../db/src/seed/agenda.ts";
+import { semearTemplatesPadrao } from "@curciol/db/seed/templates";
+import { ApchatBancoFake } from "@curciol/integrations/apchat";
 import { criarCliente, criarEscritorio, criarProfissional } from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
 import {
@@ -24,6 +35,9 @@ import {
 } from "../src/agenda/agendamento.service.ts";
 import { datasDaRepeticao } from "../src/agenda/repeticao.ts";
 import type { Contexto } from "../src/contexto.ts";
+import { numerosAguardandoApchat, processarRespostasApchat } from "../src/mensageria/respostas-apchat.service.ts";
+import { agendarLembreteWhatsapp, processarLembretesWhatsapp } from "../src/mensageria/lembrete.service.ts";
+import { despacharMensagens } from "../src/mensageria/outbox.ts";
 
 function horario(dia: string, hora = "10") {
   return {
@@ -31,6 +45,66 @@ function horario(dia: string, hora = "10") {
     fim: new Date(dia + "T" + hora + ":30:00-03:00"),
   };
 }
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("02/RN-AG-050: a criação de um agendamento autorizado grava a confirmação e a saída no mesmo escopo", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, dados, escritorioId } = await preparar("confirmacao-apchat");
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  await dbTeste.insert(escritorioIntegracao).values({
+    escritorioId, tipo: "apchat", config: {}, segredoCifrado: Buffer.from("fixture"),
+  });
+  await dbTeste.update(pessoa).set({
+    aceitaReceberMensagensWhatsapp: true, telefone: "(19) 99876-5432",
+  }).where(eq(pessoa.id, dados.clienteId));
+  const { criados: [reserva] } = await criarAgendamento(ctx, dados);
+  const [registro] = await dbTeste.select().from(mensagem).where(eq(mensagem.escritorioId, escritorioId));
+  expect(registro).toMatchObject({ agendamentoId: reserva.id, escritorioId, destino: "5519998765432", entrega: null });
+  const [saida] = await dbTeste.select().from(mensagemSaida).where(eq(mensagemSaida.escritorioId, escritorioId));
+  expect(saida).toMatchObject({ escritorioId, origemId: registro.id, status: "pendente" });
+});
+
+it("02/RN-AG-051 08/RN-LB-001 08/RN-LB-002 08/RN-LB-003: valida, enfileira sem duplicar e cancela lembretes antigos", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, dados, escritorioId } = await preparar("lembrete-apchat");
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  await dbTeste.update(pessoa).set({
+    aceitaReceberMensagensWhatsapp: true, telefone: "(19) 99876-5432",
+  }).where(eq(pessoa.id, dados.clienteId));
+  const { criados: [reserva] } = await criarAgendamento(ctx, dados);
+  const [template] = await dbTeste.select().from(templateEscritorio).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId),
+    eq(templateEscritorio.chave, "WHATSAPP_LEMBRETE_CONSULTA"),
+  ));
+  const enviarEm = new Date("2026-11-23T11:00:00Z");
+  const entrada = { agendamentoId: reserva.id, templateId: template.id, enviarEm };
+  await expect(agendarLembreteWhatsapp(ctx, entrada)).rejects.toMatchObject({ status: 422 });
+  await alterarEstadoAgendamento(ctx, reserva.id, "confirmar");
+  await expect(agendarLembreteWhatsapp(ctx, { ...entrada, enviarEm: reserva.dtInicial })).rejects.toMatchObject({ status: 422 });
+  const lembrete = await agendarLembreteWhatsapp(ctx, entrada);
+  expect(lembrete).toMatchObject({ situacao: "PENDENTE", destino: "5519998765432" });
+  const agora = new Date("2026-11-23T11:00:00Z");
+  const processar = () => processarLembretesWhatsapp({ ...ctx, agora });
+  await processar();
+  await processar();
+  expect(await dbTeste.select().from(mensagemSaida)).toHaveLength(1);
+  await despacharMensagens({ db: dbTeste, agora: new Date("2099-01-01T00:00:00Z"), whatsapp: async () => {} });
+  await processar();
+  const [enviado] = await dbTeste.select().from(mensagemAgendada).where(eq(mensagemAgendada.id, lembrete.id));
+  expect(enviado.situacao).toBe("ENVIADA");
+  const outro = await agendarLembreteWhatsapp(ctx, entrada);
+  await alterarEstadoAgendamento(ctx, reserva.id, "cancelar_confirmacao", { observacao: "Rever horário" });
+  await alterarEstadoAgendamento(ctx, reserva.id, "confirmar");
+  const [cancelado] = await dbTeste.select().from(mensagemAgendada).where(eq(mensagemAgendada.id, outro.id));
+  expect(cancelado.situacao).toBe("CANCELADA");
+  const falhando = await agendarLembreteWhatsapp(ctx, entrada);
+  await dbTeste.update(templateEscritorio).set({ habilitado: false }).where(eq(templateEscritorio.id, template.id));
+  for (let tentativa = 0; tentativa < 6; tentativa++) await processar();
+  const [falhou] = await dbTeste.select().from(mensagemAgendada).where(eq(mensagemAgendada.id, falhando.id));
+  expect(falhou).toMatchObject({ situacao: "FALHOU", tentativas: 5 });
+  expect(await dbTeste.select().from(notificacao)).toMatchObject([{ escritorioId, usuarioId: BigInt(ctx.usuario.id) }]);
+});
 
 async function preparar(codigo: string) {
   const { id: escritorioId } = await criarEscritorio(dbTeste, { codigo });
@@ -69,6 +143,65 @@ it("02/RN-AG-022 02/RN-AG-069: duas criações concorrentes gravam uma marcaçã
   expect(historico[0]).toMatchObject({ agendamentoId: registros[0].id, usuarioId: BigInt(f.ctx.usuario.id) });
   const eventos = await dbTeste.select().from(auditoria).where(eq(auditoria.escritorioId, f.escritorioId));
   expect(eventos).toHaveLength(1);
+});
+
+it("02/RN-AG-052 08/RN-RS-001 08/RN-RS-002 08/RN-RS-003 08/RN-RS-004 08/RN-RS-007 08/RN-RS-010 08/RN-RS-011 08/RN-RS-012: a primeira resposta entre dois contatos cria atendimento uma vez", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, dados, escritorioId } = await preparar("respostas-apchat");
+  const { criados: [reserva] } = await criarAgendamento(ctx, dados);
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  const [template] = await dbTeste.select().from(templateEscritorio).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId),
+    eq(templateEscritorio.chave, "WHATSAPP_CONFIRMACAO_AGENDAMENTO"),
+  ));
+  const numeros = ["5519998765432", "5519998755555"];
+  await dbTeste.update(pessoa).set({ aceitaReceberMensagensWhatsapp: true }).where(eq(pessoa.id, dados.clienteId));
+  await dbTeste.insert(mensagem).values(numeros.map((destino) => ({
+    escritorioId, agendamentoId: reserva.id, templateEscritorioId: template.id,
+    usuarioId: BigInt(ctx.usuario.id), tipoMensagem: "WHATSAPP" as const,
+    destino, entrega: "A" as const, enviadoEm: ctx.agora, template: "Confirma?",
+  })));
+  const [antiga] = await dbTeste.insert(mensagem).values({
+    escritorioId, agendamentoId: reserva.id, templateEscritorioId: template.id,
+    tipoMensagem: "WHATSAPP", destino: numeros[0], entrega: "A",
+    enviadoEm: new Date(ctx.agora.getTime() - 60_000),
+  }).returning();
+  const banco = new ApchatBancoFake();
+  const ler = vi.spyOn(banco, "conversaDepois").mockImplementation(async ([numero]) =>
+    numero === numeros[0]
+      ? [{ id: 25, fromMe: false, body: "não", createdAt: "2026-11-22T15:03:00Z" }]
+      : [{ id: 21, fromMe: false, body: "sim", createdAt: "2026-11-22T15:01:00Z" }],
+  );
+  const agora = new Date("2026-11-22T15:04:00Z");
+  expect(await numerosAguardandoApchat(dbTeste, escritorioId)).toEqual(expect.arrayContaining([numeros[0], "551998765432"]));
+  ler.mockRejectedValueOnce(new Error("Falha fictícia de leitura"));
+  await expect(processarRespostasApchat(dbTeste, escritorioId, banco, { agora, requestId: ctx.requestId })).rejects.toThrow();
+  expect(await dbTeste.select().from(atendimento)).toHaveLength(0);
+  ler.mockClear();
+  await processarRespostasApchat(dbTeste, escritorioId, banco, { agora, requestId: ctx.requestId });
+  await processarRespostasApchat(dbTeste, escritorioId, banco, { agora, requestId: ctx.requestId });
+  expect(ler).toHaveBeenCalledTimes(2);
+  expect(ler).toHaveBeenCalledWith([numeros[0], "551998765432"], ctx.agora.toISOString(), 50);
+  const [estado] = await dbTeste.select({ codigo: estadoAgenda.codigo }).from(agendamento)
+    .innerJoin(estadoAgenda, eq(agendamento.estadoAgendaId, estadoAgenda.id))
+    .where(eq(agendamento.id, reserva.id));
+  expect(estado.codigo).toBe("confirmado");
+  expect(await dbTeste.select().from(atendimento)).toHaveLength(1);
+  const confirmacoes = await dbTeste.select().from(mensagem).where(eq(mensagem.templateEscritorioId, template.id));
+  expect(confirmacoes).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: antiga.id, resposta: "SUBSTITUIDA" }),
+    expect.objectContaining({ destino: numeros[0], resposta: "SUBSTITUIDA" }),
+    expect.objectContaining({ destino: numeros[1], resposta: "SIM", respondidoEm: new Date("2026-11-22T15:01:00Z") }),
+  ]));
+  const [automatica] = await dbTeste.select().from(mensagemSaida).where(eq(mensagemSaida.escritorioId, escritorioId));
+  expect(automatica).toMatchObject({ destino: numeros[1], status: "pendente" });
+  const [foraDaJanela] = await dbTeste.insert(mensagem).values({
+    escritorioId, agendamentoId: reserva.id, templateEscritorioId: template.id,
+    tipoMensagem: "WHATSAPP", destino: numeros[0], entrega: "A", enviadoEm: ctx.agora,
+  }).returning();
+  await processarRespostasApchat(dbTeste, escritorioId, banco, { agora, requestId: ctx.requestId });
+  const [encerrada] = await dbTeste.select().from(mensagem).where(eq(mensagem.id, foraDaJanela.id));
+  expect(encerrada.resposta).toBe("ENCERRADA");
 });
 
 it("02/RN-AG-012 D-04 e D-06: repete as datas livres, relata conflito e leva convidados", async () => {

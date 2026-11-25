@@ -7,6 +7,7 @@ import {
   estadoCivil,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { operacoesLembretesPessoa } from "../mensageria/lembrete.service.ts";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
@@ -354,7 +355,7 @@ export async function salvarPessoa(
         atual.id,
         dados.papel,
         dados.confirmarRetiradaConsentimento,
-        lembretes,
+        lembretes ?? operacoesLembretesPessoa(ctx.agora),
       );
     const contatos = await salvarContatosPessoa(
       tx,

@@ -174,7 +174,7 @@ export const consultasApchat = {
   conversaDepois: `
     with c as (select id from curciol.f_contatos(null, $1::varchar[])),
          t as (select id, arquivado from curciol.f_tickets(null, coalesce((select array_agg(id) from c), '{}')))
-    select m.id, m.body, m."mediaType", m."fromMe", m."createdAt"
+    select m.id, m.body, m."mediaType", m."fromMe", m."createdAt", m."messageId"
     from curciol.f_mensagens(coalesce((select array_agg(id) from t), '{}'), null, $2::timestamptz) m
     join t on t.id = m."ticketId" and t.arquivado = m.arquivada
     where not coalesce(m."isDeleted", false) and m."createdAt" > $2::timestamptz

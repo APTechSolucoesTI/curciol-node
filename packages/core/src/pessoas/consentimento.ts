@@ -19,7 +19,9 @@ export type LembretesPessoa = {
 };
 
 export class ConfirmacaoRetiradaConsentimento extends ErroNegocio {
-  constructor(readonly quantidade: number) {
+  readonly quantidade: number;
+
+  constructor(quantidade: number) {
     super(
       "confirmar_retirada_consentimento",
       quantidade === 1
@@ -29,10 +31,10 @@ export class ConfirmacaoRetiradaConsentimento extends ErroNegocio {
             " lembretes agendados. Deseja cancelar os lembretes e tirar a autorização?",
       409,
     );
+    this.quantidade = quantidade;
   }
 }
 
-// PENDENCIA PEND-023: ligar as operações transacionais ao armazenamento dos lembretes quando o agendamento o criar.
 export async function confirmarRetiradaConsentimento(
   tx: Transacao,
   escritorioId: bigint,

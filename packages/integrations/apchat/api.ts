@@ -49,13 +49,14 @@ export interface ApchatApi {
 }
 
 export class ErroApchat extends Error {
-  constructor(
-    mensagem: string,
-    readonly status: number,
-    readonly metaCode?: string | number,
-  ) {
+  readonly status: number;
+  readonly metaCode?: string | number;
+
+  constructor(mensagem: string, status: number, metaCode?: string | number) {
     super(mensagem);
     this.name = "ErroApchat";
+    this.status = status;
+    this.metaCode = metaCode;
   }
 }
 

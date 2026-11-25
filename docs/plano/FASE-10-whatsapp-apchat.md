@@ -74,7 +74,7 @@ Substituir o stub `enfileirarConfirmacao` da fase 05. Implementar as respostas s
 
 **Testes:** cada RN-RS e RN-LB; os casos de `tests/apchat/*` e `tests/agendamentos/*` citados no relatório.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 10.6 — Contatos, vínculos, conciliação e visibilidade
 As RN-CT, RN-VI e RN-US:

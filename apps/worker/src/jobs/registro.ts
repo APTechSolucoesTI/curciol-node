@@ -2,6 +2,9 @@ import {
   despacharMensagens,
   type AdaptadoresSaida,
 } from "@curciol/core/outbox";
+import { processarFilaELimparApchat } from "@curciol/core/mensageria/fila-contatos";
+import { processarLembretesWhatsapp } from "@curciol/core/mensageria/lembretes";
+import { vigiarRespostasApchat } from "@curciol/core/mensageria/respostas";
 import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
@@ -14,6 +17,33 @@ export function registrarJobs(
   agendador.registrarJob(jobConferirSaldos);
   agendador.registrarJob(jobConverterDocumentos);
   agendador.registrarJob(jobExpurgarConversoes);
+  agendador.registrarJob({
+    nome: "apchat.vigiar_respostas",
+    cron: "* * * * *",
+    sobDemanda: true,
+    async executar(ctx) {
+      const processadas = await vigiarRespostasApchat(ctx);
+      return processadas ? "Respostas processadas: " + processadas : null;
+    },
+  });
+  agendador.registrarJob({
+    nome: "apchat.fila_contatos",
+    cron: "*/5 * * * *",
+    sobDemanda: true,
+    async executar({ db, agora }) {
+      const processados = await processarFilaELimparApchat(db, agora);
+      return processados ? "Contatos processados: " + processados : null;
+    },
+  });
+  agendador.registrarJob({
+    nome: "mensagens.agendadas",
+    cron: "* * * * *",
+    sobDemanda: true,
+    async executar(ctx) {
+      const processados = await processarLembretesWhatsapp(ctx);
+      return processados ? "Lembretes processados: " + processados : null;
+    },
+  });
   for (const [nome, cron] of [
     ["publicacoes.hoje", "0 8,12 * * *"],
     ["publicacoes.sete_dias", "0 7 * * 1"],

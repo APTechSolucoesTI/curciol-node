@@ -36,6 +36,7 @@ import {
 
 type Template = typeof templateEscritorio.$inferSelect;
 const tabela = templateEscritorio;
+type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 const profissional = alias(pessoa, "profissional");
 const dataConsulta = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -54,7 +55,7 @@ export function normalizarNumeroWhatsapp(texto: string): string | undefined {
   return segundo && segundo.length > primeiro.length ? segundo : primeiro;
 }
 
-function escolherDestino(
+export function escolherDestinoWhatsapp(
   telefone: string | null,
   contatos: { telefone: string | null }[],
   destino?: string,
@@ -204,10 +205,11 @@ type EnvioWhatsapp = {
   usuarioId?: bigint;
   destino?: string;
   textoManual?: string;
+  respostaAutomatica?: "CONFIRMADO" | "CANCELAMENTO";
 };
 
 export async function enfileirarWhatsappAgendamento(
-  db: Banco,
+  db: Banco | Transacao,
   escritorioId: bigint,
   entrada: EnvioWhatsapp,
   {
@@ -283,7 +285,18 @@ export async function enfileirarWhatsappAgendamento(
           "whatsapp_sem_autorizacao",
           "O cliente não autorizou receber mensagens.",
         );
-      const categoria = categoriaAgendamento(consulta.estado);
+      const categoria =
+        entrada.respostaAutomatica ?? categoriaAgendamento(consulta.estado);
+      if (
+        entrada.respostaAutomatica &&
+        (entrada.respostaAutomatica === "CONFIRMADO"
+          ? consulta.estado !== "confirmado"
+          : consulta.estado !== "cancelado")
+      )
+        throw negar(
+          "whatsapp_resposta_indisponivel",
+          "O agendamento mudou de estado.",
+        );
       const [template] = await tx
         .select()
         .from(tabela)
@@ -311,11 +324,14 @@ export async function enfileirarWhatsappAgendamento(
             eq(pessoaContato.pessoaId, cliente.id),
           ),
         );
-      const destino = escolherDestino(
-        cliente.telefone,
-        contatos,
-        entrada.destino,
-      );
+      const destino = entrada.respostaAutomatica
+        ? entrada.destino && normalizarNumeroWhatsapp(entrada.destino)
+        : escolherDestinoWhatsapp(cliente.telefone, contatos, entrada.destino);
+      if (!destino || !podeEnviar(destino, "whatsapp"))
+        throw negar(
+          "destino_whatsapp_teste",
+          "O destino do WhatsApp não está autorizado neste ambiente.",
+        );
       const variaveis = {
         cliente: cliente.nome,
         data_inicial: dataConsulta
