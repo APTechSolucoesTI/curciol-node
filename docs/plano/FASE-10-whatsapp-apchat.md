@@ -28,7 +28,8 @@ A configuração do APChat por escritório fica em `escritorio_integracao` (`tip
 
 **Testes:** contrato do fake igual ao da interface; cada endpoint monta o payload do relatório.
 
-- [ ] Commit.
+- Os adaptadores preservam os caminhos, os payloads, os limites de tempo e as retentativas dos contatos. As consultas usam transação somente leitura e conferem a empresa da integração. O worker resolve o APChat pelo escritório da mensagem e reutiliza a chave externa nas tentativas.
+- [x] Commit.
 
 ## Tarefa 10.3 — Webhook
 `apps/web/src/app/api/webhooks/apchat/route.ts`:

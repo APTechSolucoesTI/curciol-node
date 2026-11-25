@@ -13,6 +13,7 @@
     "./notificacoes": "./src/notificacoes/notificacao.service.ts",
     "./preferencias": "./src/preferencias/lista.service.ts",
     "./outbox": "./src/mensageria/outbox.ts",
+    "./apchat": "./src/mensageria/apchat.ts",
     "./ambiente": "./src/mensageria/ambiente.ts",
     "./escritorio": "./src/escritorio/escritorio.service.ts",
     "./acesso": "./src/acesso/index.ts",

@@ -216,7 +216,11 @@ importers:
         specifier: 3.3.0
         version: 3.3.0
 
-  packages/integrations: {}
+  packages/integrations:
+    dependencies:
+      postgres:
+        specifier: ^3.4.0
+        version: 3.4.9
 
   packages/shared:
     dependencies:

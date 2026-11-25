@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { buscarDestinatariosAdmin } from "@curciol/core/acesso/destinatarios-admin";
+import { criarAdaptadorWhatsapp } from "@curciol/core/apchat";
 import { log } from "@curciol/core/log";
 import { criarDb } from "@curciol/db";
 import { criarAgendador } from "./agendador.ts";
@@ -15,12 +16,12 @@ if (!url) throw new Error("DATABASE_URL é obrigatória para iniciar o worker.")
 
 const db = criarDb(url);
 
-// PENDENCIA PEND-011: os adaptadores reais serão ligados nas fases 10 e 11.
 const agendador = criarAgendador({
   db,
   buscarAdmins: () => buscarDestinatariosAdmin(db),
 });
-registrarJobs(agendador);
+// PENDENCIA PEND-011: a fase 11 acrescenta a saída de e-mail.
+registrarJobs(agendador, { whatsapp: criarAdaptadorWhatsapp(db) });
 
 function encerrar() {
   void agendador
