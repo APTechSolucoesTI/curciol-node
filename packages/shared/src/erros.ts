@@ -1,4 +1,14 @@
-export type StatusErroNegocio = 400 | 401 | 403 | 404 | 409 | 410 | 422 | 502;
+export type StatusErroNegocio =
+  | 400
+  | 401
+  | 403
+  | 404
+  | 409
+  | 410
+  | 413
+  | 422
+  | 429
+  | 502;
 
 export class ErroNegocio extends Error {
   readonly codigo: string;

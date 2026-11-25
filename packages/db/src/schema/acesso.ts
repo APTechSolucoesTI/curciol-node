@@ -175,6 +175,12 @@ export const limiteLinkAgendamento = pgTable("limite_link_agendamento", {
   tentativas: integer("tentativas").notNull(),
 }, (t) => [index("limite_link_agendamento_janela_idx").on(t.janela)]);
 
+export const limiteApchatWebhook = pgTable("limite_apchat_webhook", {
+  chave: varchar("chave", { length: 64 }).primaryKey(),
+  janela: timestamp("janela", { withTimezone: true }).notNull(),
+  tentativas: integer("tentativas").notNull(),
+}, (t) => [index("limite_apchat_webhook_janela_idx").on(t.janela)]);
+
 export const tokenUsoUnico = pgTable(
   "token_uso_unico",
   {

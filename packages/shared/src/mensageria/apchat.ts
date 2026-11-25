@@ -41,3 +41,34 @@ export const configCifradaApchat = z.object({
 
 export type ConfiguracaoApchat = z.infer<typeof configPublicaApchat> &
   z.infer<typeof configCifradaApchat>;
+
+const idEvento = z.union([
+  z.string().trim().min(1).max(512),
+  z.int().nonnegative(),
+]);
+const instanteEvento = z.union([
+  z.iso.datetime({ offset: true }).transform((valor) => Date.parse(valor)),
+  z
+    .union([z.int().nonnegative(), z.string().regex(/^\d{1,13}$/u)])
+    .transform(Number)
+    .pipe(z.int().max(9_999_999_999_999))
+    .transform((valor) => (valor >= 1_000_000_000_000 ? valor : valor * 1000)),
+]);
+export const eventoWebhookApchat = z.object({
+  eventId: idEvento.nullish(),
+  timestamp: instanteEvento.nullish(),
+  method: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((metodo) => metodo.slice(0, 60)),
+  ticket: z.object({ id: z.unknown().optional() }).nullish(),
+  msg: z
+    .object({
+      id: idEvento.nullish(),
+      fromMe: z.union([z.boolean(), z.int(), z.string()]).nullish(),
+      timestamp: instanteEvento.nullish(),
+    })
+    .nullish(),
+});
+export type EventoWebhookApchat = z.infer<typeof eventoWebhookApchat>;

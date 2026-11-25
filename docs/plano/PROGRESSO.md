@@ -68,6 +68,7 @@
 | 2026-11-24 | 09.7 | API, prévia e ficha do levantamento, prestação em PDF e Word, listagens de parcerias e repasses e vínculo pela requisição. Lint, typecheck, 540 testes, build e 22 cenários de navegador passaram. | feat(levantamentos): disponibilizar geração, fichas e relatórios |
 | 2026-11-25 | 10.1 | 14 tabelas de mensageria, templates e APChat com auditoria, referências por escritório, índices de FK, fila de até 24 tentativas e deduplicação do webhook. Lint, typecheck, 547 testes e build passaram. | feat(mensageria): criar esquema de WhatsApp e APChat |
 | 2026-11-25 | 10.2 | Adaptadores HTTP e leitura do APChat, fakes, configuração cifrada por escritório e saída WhatsApp do worker com chave estável. Consultas conferidas em PostgreSQL local com funções fictícias. Lint, typecheck, 557 testes e build passaram. | feat(apchat): implementar adaptadores e ligar a saída WhatsApp |
+| 2026-11-25 | 10.3 | Webhook APChat autenticado por chave e IP, com limite de 300 requisições por minuto e 1 MiB por corpo. Registra metadados idempotentes por escritório e valida instantes recebidos na janela de cinco minutos. Lint, typecheck, 562 testes e build passaram. | feat(apchat): autenticar e deduplicar webhook de eventos |
 
 ## Autorrevisão PRE.1
 

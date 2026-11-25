@@ -43,7 +43,7 @@ A configuração do APChat por escritório fica em `escritorio_integracao` (`tip
 
 **Testes:** chave errada → 401; IP fora da lista → 403; o mesmo evento duas vezes → processado uma vez; cada tipo de evento tem o efeito do relatório.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 10.4 — Templates e envio
 `template.service.ts` e `mensagem.service.ts`:
