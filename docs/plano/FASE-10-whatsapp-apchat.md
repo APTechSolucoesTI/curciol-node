@@ -57,7 +57,7 @@ A configuração do APChat por escritório fica em `escritorio_integracao` (`tip
 
 **Testes:** cada RN-TPL, RN-BT e RN-META; fora da janela de 24 h → texto sem botões; canal não oficial → nada sai com botão.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 10.5 — Confirmações, respostas e lembretes
 Substituir o stub `enfileirarConfirmacao` da fase 05. Implementar as respostas sim/não, com a **primeira resposta válida** vencendo, inclusive com dois números (08-12.6), e o efeito no estado do agendamento (relatório 02).

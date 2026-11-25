@@ -1,6 +1,11 @@
 import type { Banco } from "@curciol/db";
-import { mensagemSaida } from "@curciol/db/schema";
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import {
+  agendamento,
+  mensagem,
+  mensagemSaida,
+  pessoa,
+} from "@curciol/db/schema";
+import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { cifrar, decifrar } from "../cripto.ts";
 import {
   listaDestinosTeste,
@@ -11,7 +16,7 @@ import {
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
 type NovaMensagem = {
-  escritorioId: number;
+  escritorioId: number | bigint;
   canal: CanalMensagem;
   destino: string;
   payload: Record<string, unknown>;
@@ -23,7 +28,15 @@ type EntradaEnvio = Pick<
   typeof mensagemSaida.$inferSelect,
   "destino" | "payload" | "escritorioId"
 > & { idempotencyKey: string };
-export type AdaptadorSaida = (entrada: EntradaEnvio) => Promise<void>;
+type EntregaWhatsapp = {
+  status: number;
+  mensagemId: string | null;
+  ticketId: bigint | null;
+  textoSemBotoes?: string;
+};
+export type AdaptadorSaida = (
+  entrada: EntradaEnvio,
+) => Promise<void | EntregaWhatsapp>;
 export type AdaptadoresSaida = Partial<Record<CanalMensagem, AdaptadorSaida>>;
 
 const atrasoEmMinutos = [1, 5, 15, 60];
@@ -34,6 +47,45 @@ function abrirPayload({
   if (typeof conteudo !== "string")
     throw new Error("Conteúdo cifrado ausente.");
   return JSON.parse(decifrar(Buffer.from(conteudo, "base64")));
+}
+
+async function consentimentoWhatsapp(
+  tx: Transacao,
+  escritorioId: bigint,
+  origemId: bigint,
+) {
+  const [origem] = await tx
+    .select({ agendamentoId: mensagem.agendamentoId })
+    .from(mensagem)
+    .where(
+      and(
+        eq(mensagem.escritorioId, escritorioId),
+        eq(mensagem.id, origemId),
+        eq(mensagem.tipoMensagem, "WHATSAPP"),
+      ),
+    );
+  if (!origem) return false;
+  if (origem.agendamentoId == null) return true;
+  const [cliente] = await tx
+    .select({ aceitou: pessoa.aceitaReceberMensagensWhatsapp })
+    .from(agendamento)
+    .innerJoin(
+      pessoa,
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        eq(pessoa.id, agendamento.clienteId),
+        isNull(pessoa.excluidoEm),
+      ),
+    )
+    .where(
+      and(
+        eq(agendamento.escritorioId, escritorioId),
+        eq(agendamento.id, origem.agendamentoId),
+        isNull(agendamento.excluidoEm),
+      ),
+    )
+    .for("share", { of: pessoa });
+  return cliente?.aceitou === true;
 }
 
 export async function enfileirarMensagem(
@@ -108,14 +160,36 @@ export async function despacharMensagens({
 
       const enviar = adaptadores[registro.canal];
       if (!enviar) continue;
+      if (
+        registro.canal === "whatsapp" &&
+        registro.origemTipo === "mensagem" &&
+        registro.origemId != null &&
+        !(await consentimentoWhatsapp(
+          tx,
+          registro.escritorioId,
+          registro.origemId,
+        ))
+      ) {
+        await tx
+          .update(mensagemSaida)
+          .set({
+            status: "falhou",
+            erro: "O envio perdeu a autorização do cliente.",
+            atualizadoEm: agora,
+          })
+          .where(escopo);
+        totais.falhas++;
+        continue;
+      }
       const tentativas = registro.tentativas + 1;
       await tx
         .update(mensagemSaida)
         .set({ status: "enviando", tentativas, atualizadoEm: agora })
         .where(escopo);
+      let entrega: void | EntregaWhatsapp;
       try {
         // PENDENCIA PEND-010: os adaptadores reais devem usar esta chave quando o provedor aceitar deduplicação.
-        await enviar({
+        entrega = await enviar({
           escritorioId: registro.escritorioId,
           destino: registro.destino,
           payload: registro.payloadCifrado
@@ -141,6 +215,33 @@ export async function despacharMensagens({
         continue;
       }
 
+      if (
+        entrega &&
+        registro.origemTipo === "mensagem" &&
+        registro.origemId != null
+      ) {
+        // PENDENCIA PEND-069: persistir apenas o status e os IDs retornados.
+        await tx
+          .update(mensagem)
+          .set({
+            entrega: "A",
+            enviadoEm: agora,
+            apchatMensagemId: entrega.mensagemId,
+            apchatTicketId: entrega.ticketId,
+            retorno: JSON.stringify({ status: entrega.status }),
+            atualizadoEm: agora,
+            ...(entrega.textoSemBotoes !== undefined && {
+              template: entrega.textoSemBotoes,
+            }),
+          })
+          .where(
+            and(
+              eq(mensagem.escritorioId, registro.escritorioId),
+              eq(mensagem.id, registro.origemId),
+              eq(mensagem.tipoMensagem, "WHATSAPP"),
+            ),
+          );
+      }
       await tx
         .update(mensagemSaida)
         .set({

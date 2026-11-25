@@ -1,9 +1,20 @@
-import { grupo, grupoPrograma, programa } from "@curciol/db/schema";
+import { grupo, grupoPrograma, programa, templateEscritorio } from "@curciol/db/schema";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { dbTeste } from "../../../packages/db/test/setup";
+import { criarEscritorio } from "../../../packages/db/test/fixtures";
 import { menuPorHref } from "../src/components/layout/menu";
 import { semearAcessoDoMenu } from "../src/lib/seed-acesso";
+
+it("01/RN-PES-090: o seed de acesso inicializa também os templates padrão dos escritórios", async () => {
+  const { id } = await criarEscritorio(dbTeste);
+  await semearAcessoDoMenu(dbTeste);
+  await semearAcessoDoMenu(dbTeste);
+  const templates = await dbTeste.select().from(templateEscritorio)
+    .where(eq(templateEscritorio.escritorioId, id));
+  expect(templates).toHaveLength(6);
+  expect(templates.every(({ readonly, habilitado }) => readonly && habilitado)).toBe(true);
+});
 
 it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações especiais", async () => {
   await semearAcessoDoMenu(dbTeste);

@@ -1,5 +1,6 @@
 export * from "./api.ts";
 export * from "./banco.ts";
+export * from "./meta.ts";
 export { ApchatApiFake, ApchatBancoFake } from "./fake.ts";
 export type {
   PedidoApchat,

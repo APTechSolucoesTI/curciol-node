@@ -2,7 +2,7 @@ import { request as requisitarHttp } from "node:http";
 import { request as requisitarHttps } from "node:https";
 
 export type PedidoApchat = {
-  metodo: "POST";
+  metodo: "POST" | "GET";
   cabecalhos: Record<string, string>;
   corpo: string;
   tempoConexaoMs: number;
@@ -23,7 +23,9 @@ export const transporteApchat: TransporteApchat = (url, pedido) => {
       method: pedido.metodo,
       headers: {
         ...pedido.cabecalhos,
-        "Content-Length": String(Buffer.byteLength(pedido.corpo)),
+        ...(pedido.metodo === "POST" && {
+          "Content-Length": String(Buffer.byteLength(pedido.corpo)),
+        }),
       },
     });
     const conexao = setTimeout(

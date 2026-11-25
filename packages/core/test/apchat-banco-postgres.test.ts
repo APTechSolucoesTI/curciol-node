@@ -136,6 +136,30 @@ it("executa as consultas do APChat com funções fictícias do PostgreSQL isolad
           await banco.conversaDepois(numeros, "2026-11-25T13:00:00Z"),
         ).toMatchObject([{ body: "Sim" }]);
         expect(await banco.ultimoTicket(numeros, 14)).toBe(42);
+        const recebido = "2026-11-25T13:02:00Z";
+        const antes = "2026-11-24T13:02:00Z";
+        expect(
+          await banco.mensagemClienteRecente(numeros, 14, antes, recebido),
+        ).toBe(true);
+        expect(
+          await banco.mensagemClienteRecente(numeros, 15, antes, recebido),
+        ).toBe(false);
+        expect(
+          await banco.mensagemClienteRecente(
+            numeros,
+            14,
+            recebido,
+            "2026-11-26T13:02:00Z",
+          ),
+        ).toBe(false);
+        expect(
+          await banco.mensagemClienteRecente(
+            numeros,
+            14,
+            antes,
+            "2026-11-25T13:01:59Z",
+          ),
+        ).toBe(false);
         expect(await banco.wabaDaIntegracao()).toMatchObject({ canal_id: 14 });
         expect(await banco.configuracoes()).toEqual({});
         expect(await banco.carteiras([17])).toEqual(new Map([[17, [9]]]));

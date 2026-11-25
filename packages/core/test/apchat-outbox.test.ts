@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { escritorioIntegracao } from "@curciol/db/schema";
-import { ApchatApiFake } from "@curciol/integrations/apchat";
+import { escritorioIntegracao, mensagem } from "@curciol/db/schema";
+import { ApchatApiFake, ApchatBancoFake } from "@curciol/integrations/apchat";
 import { afterEach, expect, it, vi } from "vitest";
 import { criarEscritorio } from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
@@ -74,4 +74,98 @@ it("08/RN-WA-013: a saída WhatsApp resolve a configuração cifrada por escrit�
   expect(
     fake.requisicoes.slice(1).map(({ dados }) => dados.externalKey),
   ).toEqual(["curciol-mensagem-25", "curciol-mensagem-25"]);
+});
+
+it("08/RN-BT-005 08/RN-BT-006 08/RN-WA-013: revalida a janela no despacho e confirma entrega no histórico", async () => {
+  vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+  vi.stubEnv("APP_ENV", "producao");
+  const { id: escritorioId } = await criarEscritorio(dbTeste);
+  await dbTeste.insert(escritorioIntegracao).values({
+    escritorioId,
+    tipo: "apchat",
+    config: { urlApi: "https://api.example.test/integracao" },
+    segredoCifrado: cifrar(JSON.stringify({ token: "ficticio" })),
+  });
+  const [registro] = await dbTeste
+    .insert(mensagem)
+    .values({
+      escritorioId,
+      tipoMensagem: "WHATSAPP",
+      destino: "5511999990000",
+      template: "Olá\n\n[Sim]  [Não]",
+    })
+    .returning();
+  await dbTeste.transaction((tx) =>
+    enfileirarMensagem(tx, {
+      escritorioId: Number(escritorioId),
+      canal: "whatsapp",
+      destino: registro.destino,
+      origem: { tipo: "mensagem", id: registro.id },
+      payload: {
+        tipo: "botoes",
+        mensagemId: String(registro.id),
+        texto: "Olá",
+        botoes: ["Sim", "Não"],
+        ticketId: 42,
+      },
+    }),
+  );
+  const api = new ApchatApiFake();
+  api.programar({
+    status: 200,
+    corpo: JSON.stringify({
+      data: { messageId: "wamid.ficticio", ticketId: 42 },
+    }),
+  });
+  const banco = new ApchatBancoFake();
+  banco.programar("wabaDaIntegracao", [{ canal_id: 70, tipo: "waba" }]);
+  banco.programar("ultimoTicket", [{ id: 42 }]);
+  banco.programar("mensagemClienteRecente", []);
+  const whatsapp = criarAdaptadorWhatsapp(
+    dbTeste,
+    () => api,
+    () => banco,
+  );
+  await expect(
+    despacharMensagens({ db: dbTeste, whatsapp }),
+  ).resolves.toMatchObject({ enviadas: 1 });
+  expect(api.requisicoes[0]).toMatchObject({
+    caminho: "",
+    dados: { body: "Olá" },
+  });
+  const [atual] = await dbTeste.select().from(mensagem);
+  expect(atual).toMatchObject({
+    template: "Olá",
+    entrega: "A",
+    apchatMensagemId: "wamid.ficticio",
+    apchatTicketId: 42n,
+  });
+  banco.programar("wabaDaIntegracao", [
+    {
+      canal_id: 70,
+      tipo: "waba",
+      waba_id: "12345",
+      token: "ficticio",
+    },
+  ]);
+  await dbTeste.transaction((tx) =>
+    enfileirarMensagem(tx, {
+      escritorioId,
+      canal: "whatsapp",
+      destino: registro.destino,
+      payload: {
+        tipo: "template",
+        wabaId: "12345",
+        textoSemBotoes: "Consulta",
+        template: { name: "consulta", language: { code: "pt_BR" } },
+      },
+    }),
+  );
+  await expect(
+    despacharMensagens({ db: dbTeste, whatsapp }),
+  ).resolves.toMatchObject({ enviadas: 1 });
+  expect(api.requisicoes[1]).toMatchObject({
+    caminho: "",
+    dados: { body: "Consulta" },
+  });
 });

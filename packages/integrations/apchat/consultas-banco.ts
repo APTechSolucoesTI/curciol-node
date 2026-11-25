@@ -183,6 +183,17 @@ export const consultasApchat = {
     with c as (select id from curciol.f_contatos(null, $1::varchar[]))
     select id from curciol.f_tickets(null, coalesce((select array_agg(id) from c), '{}'))
     where "whatsappId" = $2::int order by arquivado, "updatedAt" desc, id desc limit 1`,
+  mensagemClienteRecente: `
+    with c as (select id from curciol.f_contatos(null, $1::varchar[])),
+         t as (select id, arquivado from curciol.f_tickets(null, coalesce((select array_agg(id) from c), '{}'))
+           where "whatsappId" = $2::int)
+    select exists(
+      select 1
+      from curciol.f_mensagens(coalesce((select array_agg(id) from t), '{}'), null, $3::timestamptz) m
+      join t on t.id = m."ticketId" and t.arquivado = m.arquivada
+      where m."fromMe" = false and not coalesce(m."isDeleted", false)
+        and m."createdAt" > $3::timestamptz and m."createdAt" <= $4::timestamptz
+    ) as recente`,
   wabaDaIntegracao:
     "select canal_id, canal, tipo, waba_id, token, versao from curciol.f_waba($1::uuid)",
   configuracoes: "select curciol.f_configuracoes() as config",

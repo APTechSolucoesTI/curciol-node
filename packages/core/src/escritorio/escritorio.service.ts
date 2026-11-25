@@ -6,6 +6,7 @@ import {
 } from "@curciol/db/schema";
 import { semearAgenda } from "@curciol/db/seed/agenda";
 import { semearFinanceiro } from "@curciol/db/seed/financeiro";
+import { semearTemplatesPadrao } from "@curciol/db/seed/templates";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, isNull } from "drizzle-orm";
 import {
@@ -180,11 +181,11 @@ export async function criarEscritorio(ctx: Contexto, dados: DadosEscritorio) {
     if (!novo) throw codigoEmUso();
     await semearFinanceiro(tx, novo.id);
     await semearAgenda(tx, novo.id);
+    await semearTemplatesPadrao(tx, novo.id);
 
     await tx
       .insert(usuarioEscritorio)
       .values({ escritorioId: novo.id, usuarioId: BigInt(ctx.usuario.id) });
-    // PENDENCIA PEND-013: inicializar os templates padrão na fase 10.
     await registrarAuditoria(
       tx,
       { ...ctx, escritorioId: novo.id },

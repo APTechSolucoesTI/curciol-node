@@ -4,6 +4,7 @@ import { escritorio } from "@curciol/db/schema";
 import { semearAcesso } from "@curciol/db/seed/acesso";
 import { semearAgenda } from "@curciol/db/seed/agenda";
 import { semearFinanceiro } from "@curciol/db/seed/financeiro";
+import { semearTemplatesPadrao } from "@curciol/db/seed/templates";
 import { menuPorHref } from "../components/layout/menu.ts";
 
 const anteriores: Partial<Record<string, string>> = {
@@ -90,5 +91,6 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
     await db.transaction(async (tx) => {
       await semearFinanceiro(tx, id);
       await semearAgenda(tx, id);
+      await semearTemplatesPadrao(tx, id);
     });
 }

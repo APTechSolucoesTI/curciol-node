@@ -13,6 +13,8 @@ export const payloadSaidaWhatsapp = z.union([
   z.strictObject({
     tipo: z.literal("template"),
     mensagemId: identificadorMensagem,
+    wabaId: z.string().regex(/^\d{1,64}$/u),
+    textoSemBotoes: z.string().trim().min(1).optional(),
     template: z.strictObject({
       name: z.string().min(1),
       language: z.strictObject({ code: z.string().min(1) }),

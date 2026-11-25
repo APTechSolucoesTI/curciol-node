@@ -107,6 +107,12 @@ export interface ApchatBanco {
     numeros: readonly string[],
     canal: number,
   ): Promise<number | null>;
+  mensagemClienteRecente(
+    numeros: readonly string[],
+    canal: number,
+    desde: string,
+    ate: string,
+  ): Promise<boolean>;
   wabaDaIntegracao(): Promise<WabaApchat | null>;
   configuracoes(): Promise<LinhaApchat>;
   carteiras(contatos: readonly number[]): Promise<Map<number, number[]>>;
@@ -382,6 +388,21 @@ export class ApchatBancoPostgres implements ApchatBanco {
       this.#integracaoId,
     ]);
     return registro ?? null;
+  }
+
+  async mensagemClienteRecente(
+    numeros: readonly string[],
+    canal: number,
+    desde: string,
+    ate: string,
+  ) {
+    if (!numeros.length || !Number.isSafeInteger(canal) || canal <= 0)
+      return false;
+    const [registro] = await this.#ler<{ recente: boolean }>(
+      "mensagemClienteRecente",
+      [numeros, canal, desde, ate],
+    );
+    return registro?.recente === true;
   }
 
   async configuracoes() {
