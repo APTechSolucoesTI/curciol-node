@@ -66,6 +66,7 @@
 | 2026-11-24 | 09.5 | Prestação de contas em PDF A4 e DOCX Calibri 11, gerada em memória. O exemplo 14 confirmou AA de R$ 3.634,18 e os dois formatos foram inspecionados com e sem logo. Lint, typecheck, 519 testes e build passaram. | feat(levantamentos): gerar prestação de contas em PDF e Word |
 | 2026-11-24 | 09.6 | Repasses por recebimento, vencimento e estorno, liberação de parcelas anteriores, acesso por colaborador e relatórios PDF/XLSX. A projeção de caixa inclui os repasses em aberto. Lint, typecheck, 536 testes e build passaram. | feat(levantamentos): gerar, liberar e consultar repasses a colaboradores |
 | 2026-11-24 | 09.7 | API, prévia e ficha do levantamento, prestação em PDF e Word, listagens de parcerias e repasses e vínculo pela requisição. Lint, typecheck, 540 testes, build e 22 cenários de navegador passaram. | feat(levantamentos): disponibilizar geração, fichas e relatórios |
+| 2026-11-25 | 10.1 | 14 tabelas de mensageria, templates e APChat com auditoria, referências por escritório, índices de FK, fila de até 24 tentativas e deduplicação do webhook. Lint, typecheck, 547 testes e build passaram. | feat(mensageria): criar esquema de WhatsApp e APChat |
 
 ## Autorrevisão PRE.1
 

@@ -14,7 +14,8 @@
 
 A configuração do APChat por escritório fica em `escritorio_integracao` (`tipo='apchat'`), com o token, a chave do webhook e os IPs cifrados.
 
-- [ ] Commit.
+- As migrações 0025, 0026 e 0027 criam as 14 tabelas, os índices que cobrem as chaves estrangeiras e a auditoria do webhook. Os testes confirmam as categorias legadas, o escopo dos vínculos, o máximo de 24 tentativas e a unicidade por evento e escritório.
+- [x] Commit.
 
 ## Tarefa 10.2 — Adaptador APChat
 `packages/integrations/apchat/`:
