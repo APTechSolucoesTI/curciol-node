@@ -209,3 +209,4 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - A revisão de segurança conferiu a autorização na API e no serviço, as consultas parametrizadas por escritório, as chaves compostas e o tratamento textual de dados dinâmicos. PDF e DOCX da prestação são gerados em memória. A liberação histórica recebe a pessoa do escritório por configuração e registra a operação em auditoria.
 - A ficha foi inspecionada em desktop claro, tablet escuro e celular escuro. O teste de navegador confere a prévia, o estado das contas geradas, os downloads em PDF e Word, a largura no celular e a abertura dos filtros de repasse.
 - A revisão da branch passou com lint, typecheck, 544 testes, build, 22 E2E e 37 de 37 regras cobertas. A suíte de navegador passou após o teste de Contratos aguardar a mudança de foco entre as abas.
+- O merge local `3427422` passou na `main` com lint, typecheck, 544 testes, build, 22 E2E e cobertura das 37 regras do relatório 07.

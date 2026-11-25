@@ -70,7 +70,7 @@ As colunas de valor do levantamento (`z`, `aa`, `ac`, `ad` e as demais do relat�
 
 ## Revisão da fase
 - [x] Tabela RN-LEV → teste.
-- [ ] Merge.
+- [x] Merge.
 
 ### Cobertura do relatório 07
 
