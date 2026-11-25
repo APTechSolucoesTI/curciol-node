@@ -8,6 +8,7 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { operacoesLembretesPessoa } from "../mensageria/lembrete.service.ts";
+import { atualizarTrocasApchat, sincronizarPessoaApchat } from "../mensageria/apchat-contatos.service.ts";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
@@ -147,7 +148,8 @@ export async function salvarPessoa(
     eq(pessoa.escritorioId, escritorioId),
     isNull(pessoa.excluidoEm),
   );
-  return ctx.db.transaction(async (tx) => {
+  let mudancasApchat: { anterior: string; novo?: string; idAntigo?: bigint | null }[] = [];
+  const resultado = await ctx.db.transaction<ResultadoPessoa>(async (tx) => {
     const [encontrada] =
       dados.id === undefined
         ? []
@@ -364,6 +366,10 @@ export async function salvarPessoa(
       anterior,
       dados,
     );
+    mudancasApchat = contatos.removidos.map(({ numero, idapchat }) => ({
+      anterior: numero, idAntigo: idapchat,
+      novo: contatos.trocas.find(({ anterior }) => anterior === numero)?.novo,
+    }));
     await registrarAuditoria(tx, ctx, {
       entidade: "pessoa",
       entidadeId: atual.id,
@@ -379,4 +385,22 @@ export async function salvarPessoa(
       ...(contatos.trocas.length ? { trocasTelefone: contatos.trocas } : {}),
     };
   });
+  if ("conflito" in resultado) return resultado;
+  try {
+    const sincronizacao = await sincronizarPessoaApchat(ctx.db, escritorioId, resultado.pessoaId, {
+      agora: ctx.agora, usuarioId: BigInt(ctx.usuario.id),
+    });
+    await atualizarTrocasApchat(ctx.db, escritorioId, resultado.pessoaId, mudancasApchat, ctx.agora);
+    if (!sincronizacao?.problemas) return resultado;
+    return {
+      ...resultado,
+      avisosContato: [...(resultado.avisosContato ?? []),
+        "A atualização de " + sincronizacao.problemas + " contato(s) no APChat ficou na fila."],
+    };
+  } catch {
+    return {
+      ...resultado,
+      avisosContato: [...(resultado.avisosContato ?? []), "O cadastro foi salvo. Não foi possível atualizar os contatos no APChat."],
+    };
+  }
 }

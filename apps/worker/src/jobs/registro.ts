@@ -30,8 +30,8 @@ export function registrarJobs(
     nome: "apchat.fila_contatos",
     cron: "*/5 * * * *",
     sobDemanda: true,
-    async executar({ db, agora }) {
-      const processados = await processarFilaELimparApchat(db, agora);
+    async executar({ db, agora, requestId }) {
+      const processados = await processarFilaELimparApchat(db, agora, requestId);
       return processados ? "Contatos processados: " + processados : null;
     },
   });

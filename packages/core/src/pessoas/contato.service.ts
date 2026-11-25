@@ -712,6 +712,13 @@ export async function salvarContatosPessoa(
     donoDe,
   );
   const completa = await incorporarRepresentantes(tx, atual, grade);
+  const removidos = anteriores.flatMap((item) => {
+    const numero = normalizarTelefonePessoa(item.telefone);
+    if (!numero || completa.some(({ telefone }) =>
+      telefone && mesmoTelefoneComNonoDigito(numero, telefone),
+    )) return [];
+    return [{ numero, idapchat: item.idapchat }];
+  });
   const trocas = await prepararTrocas(
     tx,
     ctx,
@@ -730,7 +737,7 @@ export async function salvarContatosPessoa(
   const telefone = principal?.telefone ?? null;
   const email = principal?.email ?? null;
   if (telefone === atual.telefone && email === atual.email)
-    return { pessoa: atual, aviso, trocas };
+    return { pessoa: atual, aviso, trocas, removidos };
   const [pessoaAtual] = await tx
     .update(pessoa)
     .set({ telefone, email })
@@ -738,7 +745,7 @@ export async function salvarContatosPessoa(
       and(eq(pessoa.id, atual.id), eq(pessoa.escritorioId, atual.escritorioId)),
     )
     .returning();
-  return { pessoa: pessoaAtual, aviso, trocas };
+  return { pessoa: pessoaAtual, aviso, trocas, removidos };
 }
 
 export function filtroTelefonePessoa(

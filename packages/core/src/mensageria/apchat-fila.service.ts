@@ -5,79 +5,64 @@ import {
   escritorio,
   escritorioIntegracao,
   limiteApchatWebhook,
-  pessoa,
-  pessoaContato,
 } from "@curciol/db/schema";
-import { ApchatApiHttp } from "@curciol/integrations/apchat";
 import { and, asc, eq, isNull, lt, lte } from "drizzle-orm";
 import { buscarDestinatariosAdmin } from "../acesso/destinatarios-admin.ts";
 import { notificar } from "../notificacoes/notificacao.service.ts";
-import { carregarConfiguracaoApchat } from "./apchat.ts";
+import {
+  bloquearNumerosApchat,
+  carregarIntegracaoContatos,
+  conciliarContatosApchat,
+  processarTrocaContatoApchat,
+  sincronizarNumeroApchat,
+} from "./apchat-contatos.service.ts";
+import { numerosCanonicos } from "./apchat-numeros.ts";
+import { ligarAutomaticamenteApchat } from "./apchat-usuarios.service.ts";
 import { normalizarNumeroWhatsapp } from "./mensagem.service.ts";
 
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 type Item = typeof apchatFila.$inferSelect;
-type Operacao = (tx: Transacao, item: Item) => Promise<void>;
+type Operacao = (tx: Transacao, item: Item, agora: Date) => Promise<void>;
 const fila = apchatFila;
 
-async function sincronizarContato(tx: Transacao, item: Item) {
+async function sincronizarContato(tx: Transacao, item: Item, agora: Date) {
   if (process.env.APP_ENV !== "producao") return;
   const { escritorioId, pessoaId } = item;
   if (pessoaId == null) return;
-  const [cadastro] = await tx
-    .select({
-      nome: pessoa.nome,
-      email: pessoa.email,
-      telefone: pessoa.telefone,
-    })
-    .from(pessoa)
-    .where(
-      and(
-        eq(pessoa.escritorioId, escritorioId),
-        eq(pessoa.id, pessoaId),
-        isNull(pessoa.excluidoEm),
-      ),
-    );
-  if (!cadastro) return;
-  const contatos = await tx
-    .select()
-    .from(pessoaContato)
-    .where(
-      and(
-        eq(pessoaContato.escritorioId, escritorioId),
-        eq(pessoaContato.pessoaId, pessoaId),
-      ),
-    );
   const numero = normalizarNumeroWhatsapp(item.numero);
-  const contato = contatos.find(
-    ({ telefone }) => normalizarNumeroWhatsapp(telefone ?? "") === numero,
-  );
-  if (
-    !numero ||
-    (!contato && normalizarNumeroWhatsapp(cadastro.telefone ?? "") !== numero)
-  )
-    return;
-  const config = await carregarConfiguracaoApchat(tx, escritorioId);
-  if (!config) return;
-  // PENDENCIA PEND-066: a transferência com espelhamento é ligada na tarefa 10.6.
-  if (item.motivo === "TRANSFERENCIA")
-    throw new Error("Transferência de contato indisponível.");
-  const api = new ApchatApiHttp({ url: config.urlApi, token: config.token });
-  const existente = await api.mostrarContato(numero);
-  const dados = {
-    number: numero,
-    name: contato?.nome?.trim() || cadastro.nome,
-    email: contato?.email || cadastro.email || undefined,
-  };
-  if (existente.situacao === "OK") {
-    const atualizado = await api.atualizarContato(dados);
-    if (atualizado.situacao !== "OK")
-      throw new Error("Não foi possível atualizar o contato no APChat.");
-  } else if (existente.situacao === "NAO_ENCONTRADO") {
-    const criado = await api.criarContato(dados);
-    if (criado.situacao !== "OK" && criado.situacao !== "JA_EXISTE")
-      throw new Error("Não foi possível criar o contato no APChat.");
-  } else throw new Error("Não foi possível consultar o contato no APChat.");
+  if (!numero) return;
+  const externo = await carregarIntegracaoContatos(tx, escritorioId);
+  if (!externo) return;
+  try {
+    if (item.motivo === "TRANSFERENCIA") {
+      const anterior = normalizarNumeroWhatsapp(item.numeroAntigo ?? "");
+      if (
+        anterior &&
+        !(await processarTrocaContatoApchat(
+          tx,
+          escritorioId,
+          anterior,
+          anterior === numero ? undefined : numero,
+          externo,
+        ))
+      )
+        throw new Error("Transferência de contato ainda indisponível.");
+      return;
+    }
+    const resultado = await sincronizarNumeroApchat(
+      tx,
+      escritorioId,
+      pessoaId,
+      numero,
+      externo,
+      agora,
+      "FILA",
+    );
+    if (resultado.situacao === "ERRO" || resultado.situacao === "PENDENTE")
+      throw new Error("Não foi possível sincronizar o contato no APChat.");
+  } finally {
+    await externo.fechar();
+  }
 }
 
 export async function executarFilaContatosApchat(
@@ -87,7 +72,11 @@ export async function executarFilaContatosApchat(
   executar: Operacao = sincronizarContato,
 ) {
   const candidatos = await db
-    .select({ id: fila.id })
+    .select({
+      id: fila.id,
+      numero: fila.numero,
+      numeroAntigo: fila.numeroAntigo,
+    })
     .from(fila)
     .where(
       and(
@@ -101,8 +90,9 @@ export async function executarFilaContatosApchat(
   const admins = candidatos.length
     ? (await buscarDestinatariosAdmin(db, escritorioId))[0]
     : undefined;
-  for (const { id } of candidatos)
+  for (const { id, numero, numeroAntigo } of candidatos)
     await db.transaction(async (tx) => {
+      await bloquearNumerosApchat(tx, numerosCanonicos([numero, numeroAntigo]));
       const escopo = and(
         eq(fila.escritorioId, escritorioId),
         eq(fila.id, id),
@@ -116,7 +106,7 @@ export async function executarFilaContatosApchat(
         .for("update", { skipLocked: true });
       if (!item) return;
       try {
-        await tx.transaction((sub) => executar(sub, item));
+        await tx.transaction((sub) => executar(sub, item, agora));
         await tx.delete(fila).where(escopo);
       } catch {
         const tentativas = item.tentativas + 1;
@@ -165,7 +155,11 @@ export async function escritoriosComApchat(db: Banco) {
   return escritorios.map(({ id }) => id);
 }
 
-export async function processarFilaELimparApchat(db: Banco, agora: Date) {
+export async function processarFilaELimparApchat(
+  db: Banco,
+  agora: Date,
+  requestId = "apchat.fila_contatos",
+) {
   const retencao = new Date(agora.getTime() - 3 * 24 * 60 * 60_000);
   const escritorios = await db
     .select({ id: escritorio.id })
@@ -188,5 +182,25 @@ export async function processarFilaELimparApchat(db: Banco, agora: Date) {
   await db
     .delete(limiteApchatWebhook)
     .where(lt(limiteApchatWebhook.janela, retencao));
+  for (const escritorioId of await escritoriosComApchat(db)) {
+    const externo = await carregarIntegracaoContatos(db, escritorioId);
+    try {
+      if (!externo?.banco || !externo.espelho) continue;
+      processados += await ligarAutomaticamenteApchat(
+        db,
+        escritorioId,
+        externo.servidor,
+        externo.banco,
+        agora,
+      );
+      const conciliacao = await conciliarContatosApchat(
+        { db, escritorioId, agora, requestId },
+        { ...externo, banco: externo.banco, espelho: externo.espelho },
+      );
+      processados += conciliacao.vinculados + conciliacao.variantes;
+    } finally {
+      await externo?.fechar();
+    }
+  }
   return processados;
 }

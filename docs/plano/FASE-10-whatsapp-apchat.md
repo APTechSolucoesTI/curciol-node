@@ -87,7 +87,7 @@ As RN-CT, RN-VI e RN-US:
 
 **Testes:** cada RN.
 
-- [ ] Commit.
+- [x] Commit.
 
 ## Tarefa 10.7 — API e telas
 **Telas** (relatório §3.1–3.7):

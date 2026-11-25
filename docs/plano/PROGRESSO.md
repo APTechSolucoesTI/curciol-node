@@ -71,6 +71,7 @@
 | 2026-11-25 | 10.3 | Webhook APChat autenticado por chave e IP, com limite de 300 requisições por minuto e 1 MiB por corpo. Registra metadados idempotentes por escritório e valida instantes recebidos na janela de cinco minutos. Lint, typecheck, 562 testes e build passaram. | feat(apchat): autenticar e deduplicar webhook de eventos |
 | 2026-11-25 | 10.4 | Templates padrão idempotentes, validação e prévia em texto, importação da Meta e envio pelo outbox com consentimento e revalidação da janela de 24 h. Lint, typecheck, 571 testes e build passaram. | feat(mensageria): preparar templates e envios pelo outbox |
 | 2026-11-25 | 10.5 | Confirmação automática, primeira resposta válida entre telefones, lembretes com cancelamento e avisos, e jobs de respostas, contatos e limpeza do webhook. Lint, typecheck, 579 testes e build passaram, incluindo a carga nativa do worker. | feat(agenda): processar confirmações e lembretes do APChat |
+| 2026-11-25 | 10.6 | Sincronização e vínculos de contatos, espelho separado, conciliação, atendentes por servidor e visibilidade de tickets e histórico. Lint, typecheck, 589 testes e build passaram. | feat(apchat): sincronizar contatos e aplicar visibilidade |
 
 ## Autorrevisão PRE.1
 

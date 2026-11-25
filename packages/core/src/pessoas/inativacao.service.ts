@@ -20,6 +20,8 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, exists, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { log } from "../log.ts";
+import { atualizarTrocasApchat } from "../mensageria/apchat-contatos.service.ts";
 import { bloquearContatosDoEscritorio } from "./contato.service.ts";
 import type { PapelPessoa } from "./vinculos.service.ts";
 
@@ -30,7 +32,8 @@ export async function inativarPessoa(
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   const escopo = and(eq(pessoa.id, id), eq(pessoa.escritorioId, escritorioId));
-  return ctx.db.transaction(async (tx) => {
+  let removidos: { anterior: string; idAntigo: bigint | null }[] = [];
+  const resultado = await ctx.db.transaction(async (tx) => {
     const [atual] = await tx.select().from(pessoa).where(escopo).for("update");
     if (!atual)
       throw new ErroNegocio(
@@ -192,6 +195,9 @@ export async function inativarPessoa(
     }
 
     await bloquearContatosDoEscritorio(tx, escritorioId);
+    const contatos = await tx.select({ telefone: pessoaContato.telefone, idapchat: pessoaContato.idapchat }).from(pessoaContato)
+      .where(and(eq(pessoaContato.escritorioId, escritorioId), eq(pessoaContato.pessoaId, id)));
+    removidos = contatos.flatMap(({ telefone, idapchat }) => telefone ? [{ anterior: telefone, idAntigo: idapchat }] : []);
     await tx
       .update(pessoaContato)
       .set({
@@ -242,6 +248,11 @@ export async function inativarPessoa(
     });
     return { inativada: true, usos };
   });
+  if (resultado.inativada)
+    await atualizarTrocasApchat(ctx.db, escritorioId, id, removidos, ctx.agora).catch(() =>
+      log.warn({ escritorioId: String(escritorioId), requestId: ctx.requestId }, "Falha ao desligar contatos inativados no APChat"),
+    );
+  return resultado;
 }
 
 export async function inativarClassificacaoContraparte(

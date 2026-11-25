@@ -32,6 +32,7 @@ export const payloadSaidaWhatsapp = z.union([
 
 export const configPublicaApchat = z.object({
   urlApi: z.url({ protocol: /^https?$/u }),
+  urlTela: z.url({ protocol: /^https$/u }).optional(),
 });
 
 export const configCifradaApchat = z.object({
@@ -39,6 +40,7 @@ export const configCifradaApchat = z.object({
   chaveWebhook: z.string().min(32).optional(),
   ipsWebhook: z.array(z.string().min(1)).optional(),
   urlBanco: z.string().min(1).optional(),
+  historicoSomenteNumeros: z.array(z.string().min(1)).optional(),
 });
 
 export type ConfiguracaoApchat = z.infer<typeof configPublicaApchat> &
