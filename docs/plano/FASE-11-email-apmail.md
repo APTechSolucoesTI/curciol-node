@@ -18,7 +18,10 @@
 - envio: `email_envio`, com `status` (`enviado`, `falhou` ou `rejeitado`), as tentativas e o erro, ligada ao `mensagem_saida`;
 - APMail: `apmail_usuario`, `apmail_conversa`, `apmail_conversa_email`, `apmail_mensagem`, `apmail_sincronizacao`, todas com `escritorio_id`.
 
-- [ ] Commit.
+- As migrações 0031 e 0032 criam as tabelas, registram as versões das assinaturas e preservam os templates existentes com o modo padrão. O histórico de tentativas fica vinculado à saída e ao destinatário, com chaves do mesmo escritório.
+- O APMail tem chaves por escritório e índices para consulta por caixa, participantes e ordem cronológica. As credenciais SMTP ficam em `escritorio_integracao`. O serviço de envio e os adaptadores começam nas próximas tarefas.
+
+- [x] Commit.
 
 ## Tarefa 11.2 — Envio SMTP
 - `packages/integrations/smtp/` (nodemailer + fake).

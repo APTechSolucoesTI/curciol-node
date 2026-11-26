@@ -83,6 +83,7 @@
 | 2026-11-26 | Revisão 10 | Cadastro a partir da conversa de contato sem vínculo, com papéis autorizados, preenchimento inicial e retorno à conversa após salvar. Lint, typecheck, 611 testes, build, 27 E2E e verificador das 68 RN passaram. | feat(apchat): abrir cadastro pela conversa do contato |
 | 2026-11-26 | Revisão 10 | Criação de templates de resposta no editor, com variáveis, seleção automática e preservação do rascunho. Lint, typecheck, 612 testes, build, 28 E2E e verificador das 68 RN passaram. | feat(apchat): criar templates de resposta pelo editor |
 | 2026-11-26 | Revisão 10 | Confirmação para ignorar contatos na conversa e na listagem, com cancelamento, recuperação de falha e restauração. Lint, typecheck, 613 testes, build, 29 E2E e verificador das 68 RN passaram. | fix(apchat): confirmar antes de ignorar contatos |
+| 2026-11-26 | 11.1 | Esquema SMTP e APMail, assinatura por remetente com histórico, tentativas de envio e índices de consulta por escritório. Migrações 0031 e 0032, lint, typecheck, 617 testes e build passaram. | feat(email): criar esquema de e-mail e APMail |
 
 ## Autorrevisão PRE.1
 

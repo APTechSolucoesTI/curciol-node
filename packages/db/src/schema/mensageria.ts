@@ -23,6 +23,7 @@ import {
 } from "./_comum.ts";
 import { usuario } from "./acesso.ts";
 import { agendamento } from "./agenda.ts";
+import { emailAssinatura, emailAssinaturaVersao } from "./email.ts";
 import { pessoa } from "./pessoas.ts";
 import { arquivo, escritorio } from "./plataforma.ts";
 
@@ -81,8 +82,25 @@ export const templateEscritorio = pgTable(
     ignorarMaiusculas: boolean("ignorar_maiusculas").default(true).notNull(),
     templateConfirmadoId: id("template_confirmado_id"),
     templateCanceladoId: id("template_cancelado_id"),
-    assinaturaModo: varchar("assinatura_modo", { length: 20 }),
+    assinaturaModo: varchar("assinatura_modo", {
+      length: 20,
+      enum: ["PADRAO", "OUTRA", "NENHUMA"],
+    })
+      .default("PADRAO")
+      .notNull(),
     assinaturaId: id("assinatura_id"),
+    botaoConfirmarTexto: varchar("botao_confirmar_texto", {
+      length: 60,
+    }).default("Confirmar presença"),
+    botaoConfirmarCor: varchar("botao_confirmar_cor", { length: 7 }).default(
+      "#2e7d32",
+    ),
+    botaoCancelarTexto: varchar("botao_cancelar_texto", { length: 60 }).default(
+      "Cancelar agendamento",
+    ),
+    botaoCancelarCor: varchar("botao_cancelar_cor", { length: 7 }).default(
+      "#c62828",
+    ),
     origem: varchar("origem", { length: 10, enum: ["CURCIOL", "META"] })
       .default("CURCIOL")
       .notNull(),
@@ -129,6 +147,17 @@ export const templateEscritorio = pgTable(
       t.escritorioId,
       t.templateCanceladoId,
     ),
+    referenciaLocal(
+      "template_assinatura_local_fk",
+      t,
+      t.assinaturaId,
+      emailAssinatura,
+    ),
+    index("template_assinatura_local_idx").on(t.escritorioId, t.assinaturaId),
+    check(
+      "template_assinatura_modo_ck",
+      sql`${t.assinaturaModo} in ('PADRAO', 'OUTRA', 'NENHUMA')`,
+    ),
     check("template_canal_ck", sql`${t.tipoTemplate} in ('WHATSAPP', 'EMAIL')`),
     check(
       "template_categoria_ck",
@@ -173,6 +202,13 @@ export const mensagem = pgTable(
   },
   (t) => [
     unique("mensagem_local_id_uk").on(t.escritorioId, t.id),
+    referenciaLocal(
+      "mensagem_assinatura_local_fk",
+      t,
+      t.assinaturaId,
+      emailAssinaturaVersao,
+    ),
+    index("mensagem_assinatura_local_idx").on(t.escritorioId, t.assinaturaId),
     index("mensagem_usuario_idx").on(t.usuarioId),
     index("mensagem_template_local_idx").on(
       t.escritorioId,
@@ -241,6 +277,16 @@ export const mensagemAgendada = pgTable(
   },
   (t) => [
     unique("mensagem_agendada_id_uk").on(t.escritorioId, t.id),
+    referenciaLocal(
+      "mensagem_agendada_assinatura_local_fk",
+      t,
+      t.assinaturaId,
+      emailAssinaturaVersao,
+    ),
+    index("mensagem_agendada_assinatura_local_idx").on(
+      t.escritorioId,
+      t.assinaturaId,
+    ),
     index("mensagem_agendada_usuario_idx").on(t.usuarioId),
     index("mensagem_agendada_template_local_idx").on(
       t.escritorioId,
