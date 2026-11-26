@@ -135,7 +135,7 @@ O verificador encontrou testes para as 68 regras, sem descartes.
 | RN-CT-010 | [apchat-contatos.test.ts](../../packages/core/test/apchat-contatos.test.ts) |
 | RN-CT-011 | [apchat-contatos.test.ts](../../packages/core/test/apchat-contatos.test.ts), [apchat-fila.test.ts](../../packages/core/test/apchat-fila.test.ts) |
 | RN-CT-012 | [apchat-contatos.test.ts](../../packages/core/test/apchat-contatos.test.ts) |
-| RN-CT-013 | [apchat-contatos.test.ts](../../packages/core/test/apchat-contatos.test.ts) |
+| RN-CT-013 | [apchat-contatos.test.ts](../../packages/core/test/apchat-contatos.test.ts), [apchat.test.ts](../../apps/web/test/apchat.test.ts), [apchat.spec.ts](../../e2e/apchat.spec.ts) |
 | RN-EN-001 | [apchat-entregas.test.ts](../../packages/core/test/apchat-entregas.test.ts) |
 | RN-EN-002 | [apchat-entregas.test.ts](../../packages/core/test/apchat-entregas.test.ts) |
 | RN-LB-001 | [agendamento.test.ts](../../packages/core/test/agendamento.test.ts) |
@@ -163,7 +163,7 @@ O verificador encontrou testes para as 68 regras, sem descartes.
 | RN-TPL-001 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
 | RN-TPL-002 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
 | RN-TPL-003 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
-| RN-TPL-004 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
+| RN-TPL-004 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts), [apchat.test.ts](../../apps/web/test/apchat.test.ts), [apchat.spec.ts](../../e2e/apchat.spec.ts) |
 | RN-US-001 | [apchat-usuarios.test.ts](../../packages/core/test/apchat-usuarios.test.ts) |
 | RN-VI-001 | [topo.test.ts](../../apps/web/test/topo.test.ts), [apchat-visibilidade.test.ts](../../packages/core/test/apchat-visibilidade.test.ts) |
 | RN-VI-002 | [apchat-historico.test.ts](../../packages/core/test/apchat-historico.test.ts) |
@@ -177,7 +177,7 @@ O verificador encontrou testes para as 68 regras, sem descartes.
 | RN-WA-008 | [mensagem-whatsapp.test.ts](../../packages/core/test/mensagem-whatsapp.test.ts) |
 | RN-WA-009 | [apchat-banco.test.ts](../../packages/core/test/apchat-banco.test.ts), [mensagem-whatsapp.test.ts](../../packages/core/test/mensagem-whatsapp.test.ts) |
 | RN-WA-010 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
-| RN-WA-011 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts) |
+| RN-WA-011 | [template-mensageria.test.ts](../../packages/core/test/template-mensageria.test.ts), [apchat.spec.ts](../../e2e/apchat.spec.ts) |
 | RN-WA-012 | [apchat-api.test.ts](../../packages/core/test/apchat-api.test.ts), [mensagem-whatsapp.test.ts](../../packages/core/test/mensagem-whatsapp.test.ts) |
 | RN-WA-013 | [apchat-outbox.test.ts](../../packages/core/test/apchat-outbox.test.ts), [mensagem-whatsapp.test.ts](../../packages/core/test/mensagem-whatsapp.test.ts) |
 | RN-WA-014 | [mensagem-whatsapp.test.ts](../../packages/core/test/mensagem-whatsapp.test.ts) |
