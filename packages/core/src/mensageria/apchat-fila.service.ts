@@ -45,6 +45,7 @@ async function sincronizarContato(tx: Transacao, item: Item, agora: Date) {
           anterior,
           anterior === numero ? undefined : numero,
           externo,
+          item.contatoAntigoId == null ? null : Number(item.contatoAntigoId),
         ))
       )
         throw new Error("Transferência de contato ainda indisponível.");

@@ -4,8 +4,12 @@ export const consultasApchat = {
     select id, name, number, email, cpf, "firstName", "lastName", "businessName", "birthdayDate"
     from curciol.f_contatos(null, $1::varchar[]) where not "isGroup"`,
   contato: `
-    select id, name, number, email, "createdAt"
-    from curciol.f_contatos(array[$1::int])`,
+    select c.id, c.name, c.number, c.email, c."createdAt", t.id as "ticketId"
+    from curciol.f_contatos(array[$1::int]) c
+    left join lateral (
+      select id from curciol.f_tickets(null, array[c.id]::int[])
+      where not arquivado order by "updatedAt" desc, id desc limit 1
+    ) t on true where not coalesce(c."isGroup", false)`,
   listar: `
     with filtrados as (
       select c.id, c.name, c.number, c.pushname, c."createdAt" as criado_em,
@@ -54,11 +58,11 @@ export const consultasApchat = {
            (select count(*)::int from filtrados) as total
     from pagina`,
   conversa: `
-    with m as (
-      select * from curciol.f_mensagens(null, array[$1::int])
-      order by "createdAt" desc, id desc limit $2::int
-    ), t as (
-      select * from curciol.f_tickets(coalesce((select array_agg(distinct "ticketId") from m), '{}'))
+    with t as (select * from curciol.f_tickets(null, array[$1::int])),
+    m as (
+      select msg.* from curciol.f_mensagens(coalesce((select array_agg(distinct id) from t), '{}')) msg
+      join t on t.id = msg."ticketId" and t.arquivado = msg.arquivada
+      order by msg."createdAt" desc, msg.id desc limit $2::int
     )
     select m.id, m.body, m."mediaType", m."fileName", m."fromMe", m."isDeleted", m."ticketId", m."createdAt", m.arquivada,
            a.name as atendente, t.status as ticket_status, f.queue as fila, m.ack, w.name as canal

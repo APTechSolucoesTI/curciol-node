@@ -20,8 +20,10 @@ import {
 } from "@curciol/core/apchat/usuarios";
 import {
   ignorarContatoApchat,
+  lerConversaContatoApchat,
   listarContatosApchat,
   restaurarContatoApchat,
+  ticketRecenteDoContatoApchat,
   vincularContatoApchat,
 } from "@curciol/core/apchat/vinculos";
 import { abrirTopoApchat } from "@curciol/core/apchat/topo";
@@ -389,6 +391,41 @@ async function contatos(
       .orderBy(asc(pessoa.nome), asc(pessoa.id))
       .limit(20);
   }
+  if (
+    request.method === "GET" &&
+    recurso === "pessoas" &&
+    caminho.length === 2
+  ) {
+    exigir(ctx, programas.contatos + ":editar");
+    const pessoaId = id(acao);
+    const [cadastro] = await ctx.db
+      .select({ id: pessoa.id })
+      .from(pessoa)
+      .where(
+        and(
+          eq(pessoa.escritorioId, escritorioId),
+          eq(pessoa.id, pessoaId),
+          isNull(pessoa.excluidoEm),
+        ),
+      );
+    if (!cadastro) throw inexistente();
+    return ctx.db
+      .select({
+        id: pessoaContato.id,
+        nome: pessoaContato.nome,
+        telefone: pessoaContato.telefone,
+      })
+      .from(pessoaContato)
+      .where(
+        and(
+          eq(pessoaContato.escritorioId, escritorioId),
+          eq(pessoaContato.pessoaId, pessoaId),
+          isNull(pessoaContato.representanteId),
+          isNotNull(pessoaContato.telefone),
+        ),
+      )
+      .orderBy(desc(pessoaContato.principal), asc(pessoaContato.id));
+  }
   if (request.method === "GET" && !caminho.length) {
     const filtros = validar(
       consultaContatos,
@@ -410,6 +447,21 @@ async function contatos(
   }
   if (request.method === "DELETE" && acao === "ignorar" && caminho.length === 2)
     return restaurarContatoApchat(ctx, idRemoto(recurso));
+  if (request.method === "GET" && caminho.length === 1)
+    return comApchat(ctx, dependencias, ({ banco }) =>
+      lerConversaContatoApchat(ctx, idRemoto(recurso), banco),
+    );
+  if (request.method === "GET" && acao === "abrir" && caminho.length === 2)
+    return comApchat(ctx, dependencias, async ({ banco, servidor }) => {
+      const ticketId = await ticketRecenteDoContatoApchat(
+        ctx,
+        idRemoto(recurso),
+        banco,
+      );
+      return {
+        url: await abrirTicketApchat(ctx, ticketId, { banco, servidor }),
+      };
+    });
   if (request.method === "POST" && caminho.length === 2) {
     const contatoId = idRemoto(recurso);
     if (acao === "ignorar")
@@ -422,11 +474,27 @@ async function contatos(
         z.strictObject({
           pessoaId: idSchema,
           nome: z.string().max(180).optional(),
+          descricao: z.string().max(255).optional(),
           principal: z.boolean().optional(),
         }),
       );
       return comApchat(ctx, dependencias, ({ banco }) =>
         vincularContatoApchat(ctx, pessoaId, contatoId, dados, banco),
+      );
+    }
+    if (acao === "trocar") {
+      const { pessoaId, ...troca } = await json(
+        request,
+        z.strictObject({
+          pessoaId: idSchema,
+          contatoLocalId: idSchema,
+          confirmado: z.boolean(),
+          anterior: z.string().max(30).optional(),
+          novo: z.string().max(30).optional(),
+        }),
+      );
+      return comApchat(ctx, dependencias, ({ banco }) =>
+        vincularContatoApchat(ctx, pessoaId, contatoId, { troca }, banco),
       );
     }
   }

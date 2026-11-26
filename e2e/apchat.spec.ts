@@ -31,6 +31,134 @@ import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
 
+test("08/RN-CT-013: abre a conversa e confirma a troca de telefone", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const { unidade } = await prepararConta(page);
+  const raiz = "/api/apchat/" + unidade.id + "/contatos";
+  const postagens: boolean[] = [];
+  await page.route(
+    (url) => url.pathname === raiz || url.pathname.startsWith(raiz + "/"),
+    async (route) => {
+      const rota = new URL(route.request().url()).pathname.slice(raiz.length);
+      switch (rota) {
+        case "/90":
+          await route.fulfill({
+            json: {
+              contato: {
+                nome: "Contato fictício",
+                numero: "5519998765433",
+                criadoEm: "2026-11-24T14:00:00Z",
+              },
+              cadastros: [],
+              possuiTelefone: true,
+              ticketId: null,
+              mensagens: [
+                {
+                  id: "10",
+                  texto: "Mensagem fictícia arquivada.",
+                  nossa: false,
+                  data: "2026-11-24T14:00:00Z",
+                  arquivada: true,
+                },
+              ],
+            },
+          });
+          break;
+        case "/pessoas":
+          await route.fulfill({
+            json: [{ id: "32", nome: "Titular de teste" }],
+          });
+          break;
+        case "/pessoas/32":
+          await route.fulfill({
+            json: [
+              { id: "33", nome: "Telefone atual", telefone: "19998765432" },
+            ],
+          });
+          break;
+        case "/90/trocar": {
+          const { confirmado, pessoaId, contatoLocalId } = route
+            .request()
+            .postDataJSON();
+          expect([pessoaId, contatoLocalId]).toEqual(["32", "33"]);
+          postagens.push(confirmado);
+          if (confirmado)
+            await route.fulfill({ json: { numero: "5519998765433" } });
+          else
+            await route.fulfill({
+              status: 409,
+              json: {
+                erro: {
+                  codigo: "confirmar_troca_telefone",
+                  mensagem: "Confirme a troca de número.",
+                },
+              },
+            });
+          break;
+        }
+        default:
+          await route.fulfill({
+            json: {
+              itens: [
+                { id: 90, name: "Contato fictício", number: "5519998765433" },
+              ],
+              total: 1,
+              page: 1,
+              pageSize: 10,
+            },
+          });
+      }
+    },
+  );
+  await page.goto("/configuracoes/apchat/contatos-sem-vinculo");
+  await page
+    .getByRole("button", { name: "Visualizar Contato fictício" })
+    .press("Enter");
+  const conversa = page.getByRole("dialog", { name: "Conversa do APChat" });
+  await expect(
+    conversa.getByText("Mensagem fictícia arquivada."),
+  ).toBeVisible();
+  if (process.env.CURCIOL_VISUAL_APCHAT === "1") {
+    for (const width of [1280, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width < 1000)
+        await page.emulateMedia({
+          colorScheme: "dark",
+          reducedMotion: "reduce",
+        });
+      expect(
+        await conversa.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("conversa-" + width + ".png"),
+      });
+    }
+  }
+  await conversa
+    .getByRole("button", { name: "Trocar número de um contato" })
+    .click();
+  const trocar = page.getByRole("dialog", { name: "Trocar número" });
+  await trocar
+    .getByRole("searchbox", { name: "Buscar cadastro" })
+    .fill("Titular");
+  await trocar.getByLabel("Pessoa").selectOption("32");
+  await trocar.getByLabel("Contato que recebe este número").selectOption("33");
+  await trocar
+    .getByRole("button", { name: "Trocar número", exact: true })
+    .click();
+  await trocar.getByRole("button", { name: "Confirmar a troca" }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Confirmar a troca" })
+    .click();
+  await expect(
+    page.getByText("Número trocado.", { exact: true }),
+  ).toBeVisible();
+  expect(postagens).toEqual([false, true]);
+});
+
 test("08/RN-CT-010: retoma a sincronização após recarregar a página", async ({
   page,
 }, info) => {

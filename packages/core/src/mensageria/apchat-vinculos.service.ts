@@ -15,12 +15,13 @@ import {
   salvarContatosPessoa,
 } from "../pessoas/contato.service.ts";
 import {
+  enfileirarContatoApchat,
   contatosDoNumero,
   propagarIdentificador,
   sincronizarPessoaApchat,
 } from "./apchat-contatos.service.ts";
 import { numerosCanonicos, variantesLocais } from "./apchat-numeros.ts";
-import { idApchat } from "./apchat-visibilidade.service.ts";
+import { idApchat, opcaoApchatLigada } from "./apchat-visibilidade.service.ts";
 import { normalizarNumeroWhatsapp } from "./mensagem.service.ts";
 
 const ignorados = apchatContatoIgnorado;
@@ -136,11 +137,86 @@ export function restaurarContatoApchat(ctx: Contexto, id: number) {
   });
 }
 
+export async function lerConversaContatoApchat(
+  ctx: Contexto,
+  id: number,
+  banco: Pick<ApchatBanco, "contato" | "conversa">,
+) {
+  exigir(ctx, programacao + ":ver");
+  const contato = await banco.contato(id);
+  if (!contato || contato.id !== id) throw semContato();
+  const escritorioId = BigInt(ctx.escritorioId);
+  const numero = normalizarNumeroWhatsapp(contato.number ?? "");
+  const [conversa, locais] = await Promise.all([
+    banco.conversa(id, 3000),
+    numero ? contatosDoNumero(ctx.db, escritorioId, numero) : [],
+  ]);
+  return {
+    contato: {
+      id,
+      nome: contato.name,
+      numero: contato.number,
+      criadoEm: contato.createdAt ?? null,
+    },
+    cadastros: [
+      ...new Map(
+        locais.map(({ cadastro }) => [
+          cadastro.id,
+          {
+            id: cadastro.id,
+            nome: cadastro.nome,
+          },
+        ]),
+      ).values(),
+    ],
+    possuiTelefone: Boolean(numero),
+    ticketId: idApchat(contato.ticketId),
+    mensagens: conversa
+      .filter((item) => !opcaoApchatLigada(item.isDeleted))
+      .map((item) => ({
+        id: String(item.id),
+        texto: item.fileName ? "[Arquivo]" : item.body?.trim() || "[Arquivo]",
+        nossa: item.fromMe,
+        data: item.createdAt,
+        arquivada: opcaoApchatLigada(item.arquivada),
+        atendente: typeof item.atendente === "string" ? item.atendente : null,
+      })),
+  };
+}
+
+export async function ticketRecenteDoContatoApchat(
+  ctx: Contexto,
+  id: number,
+  banco: Pick<ApchatBanco, "contato">,
+) {
+  exigir(ctx, programacao + ":ver");
+  const contato = await banco.contato(id);
+  if (!contato || contato.id !== id) throw semContato();
+  const ticket = idApchat(contato.ticketId);
+  if (ticket == null)
+    throw new ErroNegocio(
+      "apchat_ticket_nao_encontrado",
+      "O contato não possui um atendimento disponível.",
+      404,
+    );
+  return ticket;
+}
+
 export async function vincularContatoApchat(
   ctx: Contexto,
   pessoaId: bigint,
   contatoId: number,
-  entrada: { nome?: string; principal?: boolean },
+  entrada: {
+    nome?: string;
+    principal?: boolean;
+    descricao?: string;
+    troca?: {
+      contatoLocalId: bigint;
+      confirmado: boolean;
+      anterior?: string;
+      novo?: string;
+    };
+  },
   banco: Pick<ApchatBanco, "contato">,
 ) {
   exigir(ctx, programacao + ":editar");
@@ -155,7 +231,7 @@ export async function vincularContatoApchat(
       422,
     );
   const escritorioId = BigInt(ctx.escritorioId);
-  await ctx.db.transaction(async (tx) => {
+  const transferenciaPendente = await ctx.db.transaction(async (tx) => {
     const [registro] = await tx
       .select()
       .from(pessoa)
@@ -198,8 +274,41 @@ export async function vincularContatoApchat(
     const existente = grade.find(
       ({ telefone }) => normalizarNumeroWhatsapp(telefone ?? "") === numero,
     );
+    const alvo = entrada.troca
+      ? grade.find(
+          ({ id, telefone, representanteId }) =>
+            id === entrada.troca?.contatoLocalId &&
+            representanteId == null &&
+            normalizarNumeroWhatsapp(telefone ?? ""),
+        )
+      : undefined;
+    if (entrada.troca && !alvo)
+      throw new ErroNegocio(
+        "contato_nao_encontrado",
+        "Telefone do cadastro não encontrado.",
+        404,
+      );
+    if (
+      alvo &&
+      entrada.troca?.confirmado &&
+      (normalizarNumeroWhatsapp(entrada.troca.anterior ?? "") !==
+        normalizarNumeroWhatsapp(alvo.telefone ?? "") ||
+        normalizarNumeroWhatsapp(entrada.troca.novo ?? "") !== numero)
+    )
+      throw new ErroNegocio(
+        "apchat_telefone_alterado",
+        "Um dos telefones mudou. Confira os números e confirme novamente.",
+        409,
+      );
+    if (alvo && existente && existente.id !== alvo.id)
+      throw new ErroNegocio(
+        "telefone_duplicado",
+        "Já existe um contato com este telefone no cadastro.",
+        409,
+      );
+    const atual = alvo ?? existente;
     const registros = grade
-      .filter(({ id }) => id !== existente?.id)
+      .filter(({ id }) => id !== atual?.id)
       .map((item) => ({
         ...item,
         principal: entrada.principal ? false : item.principal,
@@ -208,20 +317,20 @@ export async function vincularContatoApchat(
       entrada.nome?.trim().toUpperCase() ||
       (entrada.principal
         ? registro.nome
-        : existente?.nome || referencia?.contato.nome || contato.name);
+        : atual?.nome || referencia?.contato.nome || contato.name);
     const novo = {
-      id: existente?.id,
+      id: atual?.id,
       nome,
-      principal: entrada.principal ?? existente?.principal ?? false,
+      principal: entrada.principal ?? atual?.principal ?? false,
       telefone: numero.slice(2),
-      descricao: existente?.descricao,
-      email: existente?.email,
+      descricao: entrada.descricao ?? atual?.descricao,
+      email: atual?.email,
       confirmarNome: "manter" as const,
     };
-    await salvarContatosPessoa(tx, ctx, registro, registro, {
+    const alteracao = await salvarContatosPessoa(tx, ctx, registro, registro, {
       contatos: [...registros, novo],
       escolhaEmailPrincipal: "manter",
-      confirmarTrocaTelefone: true,
+      confirmarTrocaTelefone: entrada.troca?.confirmado ?? true,
     });
     await propagarIdentificador(tx, escritorioId, numero, contatoId);
     await tx
@@ -238,15 +347,49 @@ export async function vincularContatoApchat(
       acao: "alterar",
       depois: { pessoaId, principal: novo.principal },
     });
+    if (process.env.APP_ENV !== "producao" || !alvo) return false;
+    const numeroAntigo = normalizarNumeroWhatsapp(alvo.telefone ?? "");
+    if (!numeroAntigo || numeroAntigo === numero || !alteracao.trocas.length)
+      return false;
+    await enfileirarContatoApchat(
+      tx,
+      escritorioId,
+      pessoaId,
+      numero,
+      ctx.agora,
+      {
+        numeroAntigo,
+        idAntigo: idApchat(alvo.idapchat?.toString()),
+      },
+    );
+    return true;
   });
+  let aviso: string | undefined;
   try {
-    await sincronizarPessoaApchat(ctx.db, escritorioId, pessoaId, {
-      agora: ctx.agora,
-      usuarioId: BigInt(ctx.usuario.id),
-      origem: "CONTATOS_SEM_VINCULO",
-    });
+    const sincronizacao = await sincronizarPessoaApchat(
+      ctx.db,
+      escritorioId,
+      pessoaId,
+      {
+        agora: ctx.agora,
+        usuarioId: BigInt(ctx.usuario.id),
+        origem: "CONTATOS_SEM_VINCULO",
+      },
+    );
+    if (sincronizacao?.problemas)
+      aviso = "A atualização de contatos no APChat ficou na fila.";
   } catch {
-    // O vínculo local já foi confirmado.
+    aviso =
+      "O cadastro foi atualizado. Não foi possível conferir a sincronização com o APChat.";
   }
-  return { pessoaId, contatoId, numero };
+  return {
+    pessoaId,
+    contatoId,
+    numero,
+    aviso:
+      aviso ??
+      (transferenciaPendente
+        ? "A transferência do histórico ficou na fila do APChat."
+        : undefined),
+  };
 }

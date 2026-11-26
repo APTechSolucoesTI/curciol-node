@@ -78,6 +78,7 @@
 | 2026-11-26 | Revisão 10 | Atualização dos tickets do balão por evento do escritório ou impressão digital, índice da migração 0030 e preferência do próprio atendente. Lint, typecheck, 605 testes, build, 23 E2E e verificador das 68 RN passaram. | fix(apchat): atualizar o balão pelos eventos do escritório |
 | 2026-11-26 | Revisão 10 | Filtros de origem, habilitação e categoria vazia, prévia de WhatsApp atualizada durante a edição e proteção dos templates de somente leitura. Lint, typecheck, 607 testes, build, 23 E2E e verificador das 68 RN passaram. | fix(apchat): completar filtros e prévia dos templates |
 | 2026-11-26 | Revisão 10 | Situação por telefone ativo, fila, detalhe e retomada da sincronização de contatos. Lint, typecheck, 608 testes, build, 24 E2E e verificador das 68 RN passaram. | feat(apchat): detalhar e retomar sincronização de contatos |
+| 2026-11-26 | Revisão 10 | Conversa dos contatos sem vínculo, abertura do ticket pelo app e troca de telefone com confirmação e transferência em fila. Lint, typecheck, 609 testes, build, 25 E2E e verificador das 68 RN passaram. | feat(apchat): abrir conversas e confirmar troca de telefone |
 
 ## Autorrevisão PRE.1
 
@@ -232,4 +233,5 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - Na consulta periódica, o balão relê os tickets ao identificar um evento com ticket do escritório, uma mudança na impressão digital do APChat ou 60 segundos desde a última leitura. O índice parcial da migração 0030 atende à consulta do último evento. A preferência de abertos usa o vínculo do próprio atendente. A revisão ainda precisa ampliar os testes de mutação e de registro de outro escritório sob o caminho da unidade ativa.
 - Os templates têm filtros por origem, habilitação e categoria vazia. A prévia aberta acompanha a edição, cancela consultas obsoletas e devolve o foco ao ser ocultada. A API recusa a exclusão dos templates protegidos, inclusive por administradores.
 - A integração de contatos mostra situação, fila e histórico por escritório. A sincronização percorre lotes de até 100 cadastros e guarda, na sessão do navegador, o último lote confirmado por usuário e escritório.
-- Ainda faltam as exportações e os filtros individuais da integração de contatos, a abertura da conversa e troca de número nos contatos sem vínculo e a criação de templates de resposta diretamente no editor.
+- A lista de contatos sem vínculo abre a conversa em leitura, incluindo mensagens arquivadas e cópias WABA sem contato na mensagem. A troca confere os dois telefones da confirmação e registra a transferência do histórico na fila junto da alteração do cadastro. O link abre o ticket recente elegível pelo protocolo do app e revalida a visibilidade pelo vínculo do atendente.
+- Ainda faltam as exportações e os filtros individuais de contatos, a criação de cadastro a partir do contato sem vínculo e a criação de templates de resposta diretamente no editor.

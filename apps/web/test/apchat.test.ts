@@ -9,7 +9,7 @@ import {
   pessoaContato,
   templateEscritorio,
 } from "@curciol/db/schema";
-import { ApchatApiFake } from "@curciol/integrations/apchat";
+import { ApchatApiFake, ApchatBancoFake } from "@curciol/integrations/apchat";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -32,6 +32,141 @@ beforeEach(() => {
   vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("08/RN-CT-013 13/RN-SEG-001: lê conversa fictícia e troca apenas o telefone selecionado após confirmação", async () => {
+  vi.stubEnv("APP_ENV", "desenvolvimento");
+  const { sessao, id, outro } = await sessoes();
+  const local = await criarPessoa(dbTeste, id);
+  const alheia = await criarPessoa(dbTeste, outro);
+  const [antigo, alheio] = await dbTeste
+    .insert(pessoaContato)
+    .values([
+      {
+        escritorioId: id,
+        pessoaId: local.id,
+        nome: "Telefone anterior",
+        telefone: "19998765432",
+      },
+      {
+        escritorioId: outro,
+        pessoaId: alheia.id,
+        nome: "Telefone alheio",
+        telefone: "19998765434",
+      },
+    ])
+    .returning();
+  const banco = new ApchatBancoFake();
+  banco.programar("contato", [
+    { id: 90, name: "Contato remoto", number: "5519998765433" },
+  ]);
+  banco.programar("conversa", [
+    {
+      id: 3,
+      body: "Mensagem fictícia",
+      fromMe: false,
+      createdAt: "2026-11-26T12:00:00Z",
+      ticketId: 8,
+      arquivada: true,
+    },
+  ]);
+  const abrir = async () => ({
+    banco,
+    api: new ApchatApiFake(),
+    espelho: undefined,
+    servidor: "apchat.example.test",
+    fechar: async () => {},
+  });
+  const admin = criarApiApchat(async () => sessao, { abrir });
+  const semSessao = criarApiApchat(async () => null, { abrir });
+  const operador = criarApiApchat(
+    async () => ({
+      ...sessao,
+      usuario: { ...sessao.usuario, isAdmin: false },
+      permissoes: new Set(["configuracoes-apchat-contatos-sem-vinculo:ver"]),
+    }),
+    { abrir },
+  );
+  expect((await chamar(semSessao, id, "contatos", ["90"])).status).toBe(401);
+  const semPermissao = criarApiApchat(
+    async () => ({
+      ...sessao,
+      usuario: { ...sessao.usuario, isAdmin: false },
+    }),
+    { abrir },
+  );
+  expect((await chamar(semPermissao, id, "contatos", ["90"])).status).toBe(403);
+  expect((await chamar(operador, outro, "contatos", ["90"])).status).toBe(404);
+  expect(
+    await (await chamar(operador, id, "contatos", ["90"])).json(),
+  ).toMatchObject({
+    contato: { id: 90, nome: "Contato remoto" },
+    mensagens: [{ id: "3", texto: "Mensagem fictícia", arquivada: true }],
+  });
+  expect(
+    (await chamar(semSessao, id, "contatos", ["90", "abrir"])).status,
+  ).toBe(401);
+  expect(
+    (await chamar(semPermissao, id, "contatos", ["90", "abrir"])).status,
+  ).toBe(403);
+  expect((await chamar(operador, id, "contatos", ["90", "abrir"])).status).toBe(
+    404,
+  );
+  expect(
+    (await chamar(semSessao, id, "contatos", ["pessoas", String(local.id)]))
+      .status,
+  ).toBe(401);
+  expect(
+    (await chamar(operador, id, "contatos", ["pessoas", String(local.id)]))
+      .status,
+  ).toBe(403);
+  expect(
+    (await chamar(admin, id, "contatos", ["pessoas", String(alheia.id)]))
+      .status,
+  ).toBe(404);
+  expect(
+    await (
+      await chamar(admin, id, "contatos", ["pessoas", String(local.id)])
+    ).json(),
+  ).toMatchObject([{ id: String(antigo.id) }]);
+  const trocar = (handler = admin, contatoId = antigo.id, confirmado = false) =>
+    chamar(handler, id, "contatos", ["90", "trocar"], "POST", {
+      pessoaId: String(local.id),
+      contatoLocalId: String(contatoId),
+      confirmado,
+      ...(confirmado && { anterior: "19998765432", novo: "5519998765433" }),
+    });
+  expect((await trocar(operador)).status).toBe(403);
+  expect((await trocar(semSessao)).status).toBe(401);
+  expect((await trocar(admin, alheio.id, true)).status).toBe(404);
+  expect((await trocar()).status).toBe(409);
+  banco.programar("contato", [
+    { id: 90, name: "Contato remoto", number: "5519998765435" },
+  ]);
+  expect((await trocar(admin, antigo.id, true)).status).toBe(409);
+  banco.programar("contato", [
+    { id: 90, name: "Contato remoto", number: "5519998765433" },
+  ]);
+  vi.stubEnv("APP_ENV", "producao");
+  expect((await trocar(admin, antigo.id, true)).status).toBe(200);
+  const [atual] = await dbTeste
+    .select()
+    .from(pessoaContato)
+    .where(eq(pessoaContato.id, antigo.id));
+  expect(atual).toMatchObject({ telefone: "19998765433", idapchat: 90n });
+  expect(
+    await dbTeste
+      .select()
+      .from(apchatFila)
+      .where(eq(apchatFila.escritorioId, id)),
+  ).toMatchObject([
+    {
+      motivo: "TRANSFERENCIA",
+      numero: "5519998765433",
+      numeroAntigo: "5519998765432",
+      encerradoEm: null,
+    },
+  ]);
+});
 
 it("08/RN-CT-010 13/RN-SEG-001: consulta fila e detalhes de sincronização no próprio escritório", async () => {
   const { sessao, id, outro } = await sessoes();
@@ -428,6 +563,14 @@ it("preserva preferências e desvincula atendentes ao trocar a origem no mesmo s
         .where(eq(apchatUsuario.escritorioId, escritorioId))
     )[0];
   expect(await ler(id)).toMatchObject({ apchatUsuarioId: 42n });
+  await dbTeste.insert(apchatFila).values(
+    [id, outro].map((escritorioId) => ({
+      escritorioId,
+      motivo: "TRANSFERENCIA" as const,
+      numero: "5519998765432",
+      numeroAntigo: "5519998765433",
+    })),
+  );
   expect(
     (
       await chamar(api, id, "configuracao", [], "PUT", {
@@ -443,4 +586,11 @@ it("preserva preferências e desvincula atendentes ao trocar a origem no mesmo s
     mostrarAbertos: true,
   });
   expect(await ler(outro)).toMatchObject({ apchatUsuarioId: 42n });
+  const lerFila = (escritorioId: bigint) =>
+    dbTeste
+      .select()
+      .from(apchatFila)
+      .where(eq(apchatFila.escritorioId, escritorioId));
+  expect(await lerFila(id)).toMatchObject([{ encerradoEm: expect.any(Date) }]);
+  expect(await lerFila(outro)).toMatchObject([{ encerradoEm: null }]);
 });

@@ -24,7 +24,7 @@ import {
 import { Eye, Link2, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { requisitar } from "../../lib/api-cliente";
+import { ErroApi, requisitar } from "../../lib/api-cliente";
 import {
   apiApchat,
   consultaInicial,
@@ -58,50 +58,94 @@ function FormularioVinculo({
   contato,
   fechar,
   onSalvo,
+  modo = "vincular",
 }: {
   url: string;
   contato: Contato;
   fechar: () => void;
-  onSalvo: () => void;
+  onSalvo: (aviso?: string) => void;
+  modo?: "vincular" | "trocar";
 }) {
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState("");
   const prefixo = useId();
-  const { register, formState, handleSubmit, setValue } = useForm<{
+  type CamposVinculo = {
     pessoaId: string;
+    contatoLocalId: string;
     nome: string;
+    descricao: string;
     principal: boolean;
+  };
+  const { register, formState, handleSubmit, setValue, watch } =
+    useForm<CamposVinculo>();
+  type NumerosTroca = { anterior: string; novo: string };
+  const [pendente, confirmar] = useState<{
+    dados: CamposVinculo;
+    numeros: NumerosTroca;
   }>();
+  const pessoaId = watch("pessoaId");
+  const telefones = usarApchat<
+    { id: string; nome: string | null; telefone: string }[]
+  >(modo === "trocar" && pessoaId ? url + "/pessoas/" + pessoaId : null);
   const pessoas = usarApchat<Pessoa[]>(
     busca.trim().length >= 2
       ? url + "/pessoas?q=" + encodeURIComponent(busca.trim())
       : null,
   );
-  async function concluir(dados: {
-    pessoaId: string;
-    nome: string;
-    principal: boolean;
-  }) {
+  async function concluir(dados: CamposVinculo, numeros?: NumerosTroca) {
     setErro("");
     try {
-      await enviarApchat(url + "/" + contato.id + "/vincular", "POST", {
-        pessoaId: dados.pessoaId,
-        nome: dados.nome || undefined,
-        principal: dados.principal,
-      });
-      onSalvo();
+      const { aviso } = await enviarApchat<{ aviso?: string }>(
+        url + "/" + contato.id + "/" + modo,
+        "POST",
+        modo === "trocar"
+          ? {
+              pessoaId: dados.pessoaId,
+              contatoLocalId: dados.contatoLocalId,
+              confirmado: Boolean(numeros),
+              ...numeros,
+            }
+          : {
+              pessoaId: dados.pessoaId,
+              nome: dados.nome || undefined,
+              descricao: dados.descricao || undefined,
+              principal: dados.principal,
+            },
+      );
+      onSalvo(aviso);
     } catch (falha) {
+      if (
+        falha instanceof ErroApi &&
+        falha.codigo === "confirmar_troca_telefone"
+      ) {
+        const atual = telefones.dados?.find(
+          ({ id }) => id === dados.contatoLocalId,
+        );
+        if (atual?.telefone && contato.number) {
+          confirmar({
+            dados,
+            numeros: { anterior: atual.telefone, novo: contato.number },
+          });
+          return;
+        }
+      }
+      confirmar(undefined);
       setErro(erroApchat(falha));
     }
   }
   return (
-    <form className="space-y-3" onSubmit={handleSubmit(concluir)}>
+    <form
+      className="space-y-3"
+      onSubmit={handleSubmit((dados) => concluir(dados))}
+    >
       <SearchInput
         label="Buscar cadastro"
         placeholder="Buscar por nome ou telefone…"
         onSearch={(valor) => {
           setBusca(valor);
           setValue("pessoaId", "");
+          setValue("contatoLocalId", "");
+          confirmar(undefined);
         }}
       />
       <div className="space-y-1">
@@ -111,7 +155,12 @@ function FormularioVinculo({
           className={select}
           required
           disabled={pessoas.carregando}
-          {...register("pessoaId")}
+          {...register("pessoaId", {
+            onChange: () => {
+              setValue("contatoLocalId", "");
+              confirmar(undefined);
+            },
+          })}
         >
           <option value="">Selecione a pessoa</option>
           {busca.trim().length >= 2 &&
@@ -131,14 +180,60 @@ function FormularioVinculo({
             Nenhuma pessoa encontrada.
           </p>
         )}
-      <div className="space-y-1">
-        <Label htmlFor={prefixo + "nome"}>Nome do contato</Label>
-        <Input id={prefixo + "nome"} maxLength={180} {...register("nome")} />
-      </div>
-      <label className="flex min-h-10 items-center gap-2 text-sm">
-        <input type="checkbox" {...register("principal")} /> Usar como telefone
-        principal
-      </label>
+      {modo === "trocar" ? (
+        <div className="space-y-1">
+          <Label htmlFor={prefixo + "telefone"}>
+            Contato que recebe este número
+          </Label>
+          <select
+            id={prefixo + "telefone"}
+            className={select}
+            required
+            disabled={!pessoaId || telefones.carregando}
+            {...register("contatoLocalId", {
+              onChange: () => confirmar(undefined),
+            })}
+          >
+            <option value="">Selecione o telefone atual</option>
+            {pessoaId &&
+              !telefones.carregando &&
+              telefones.dados?.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nome} · {item.telefone}
+                </option>
+              ))}
+          </select>
+          <EstadoApchat {...telefones} />
+          {pessoaId && telefones.dados?.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Nenhum contato com telefone.
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="space-y-1">
+            <Label htmlFor={prefixo + "nome"}>Nome do contato</Label>
+            <Input
+              id={prefixo + "nome"}
+              maxLength={180}
+              {...register("nome")}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={prefixo + "descricao"}>Descrição do contato</Label>
+            <Input
+              id={prefixo + "descricao"}
+              maxLength={255}
+              {...register("descricao")}
+            />
+          </div>
+          <label className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" {...register("principal")} /> Usar como
+            telefone principal
+          </label>
+        </>
+      )}
       {erro && (
         <p role="alert" className="text-sm text-destructive">
           {erro}
@@ -148,11 +243,158 @@ function FormularioVinculo({
         <Button type="button" variant="outline" onClick={fechar}>
           Cancelar
         </Button>
-        <Button disabled={formState.isSubmitting} type="submit">
-          Vincular contato
-        </Button>
+        {pendente ? (
+          <ConfirmDialog
+            trigger={<Button type="button">Confirmar a troca</Button>}
+            title="Trocar o telefone do cadastro?"
+            description={`Substituir ${pendente.numeros.anterior} por ${pendente.numeros.novo}. Se o telefone anterior deixar de ser usado, a transferência do histórico será processada pela fila.`}
+            confirmLabel="Confirmar a troca"
+            onConfirm={() => concluir(pendente.dados, pendente.numeros)}
+          />
+        ) : (
+          <Button disabled={formState.isSubmitting} type="submit">
+            {modo === "trocar" ? "Trocar número" : "Vincular contato"}
+          </Button>
+        )}
       </DialogFooter>
     </form>
+  );
+}
+
+function ConversaContato({
+  url,
+  editar,
+  acao,
+}: {
+  url: string;
+  editar: boolean;
+  acao: (modo: "vincular" | "trocar") => void;
+}) {
+  const estado = usarApchat<{
+    contato: {
+      nome: string | null;
+      numero: string | null;
+      criadoEm: string | null;
+    };
+    possuiTelefone: boolean;
+    cadastros: { id: string; nome: string }[];
+    ticketId: number | null;
+    mensagens: {
+      id: string;
+      texto: string;
+      nossa: boolean;
+      data: string;
+      arquivada: boolean;
+      atendente: string | null;
+    }[];
+  }>(url);
+  const [erro, setErro] = useState("");
+  const [abrindo, setAbrindo] = useState(false);
+  if (!estado.dados) return <EstadoApchat {...estado} />;
+  const { contato, cadastros, possuiTelefone, mensagens, ticketId } =
+    estado.dados;
+  async function abrir() {
+    setAbrindo(true);
+    setErro("");
+    try {
+      const { url: link } = await requisitar<{ url: string }>(url + "/abrir");
+      if (!/^web\+apchat:\/\/ticket\/\d+$/u.test(link))
+        throw new Error("O link do APChat está indisponível.");
+      window.location.href = link;
+    } catch (falha) {
+      setErro(erroApchat(falha));
+    } finally {
+      setAbrindo(false);
+    }
+  }
+  return (
+    <div className="space-y-4 text-sm">
+      <p>
+        {[
+          contato.nome,
+          contato.numero,
+          contato.criadoEm ? formatarDataApchat(contato.criadoEm) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <section className="space-y-2">
+        <h3 className="font-semibold">Cadastros com este telefone</h3>
+        {cadastros.length ? (
+          <ul>
+            {cadastros.map((cadastro) => (
+              <li key={cadastro.id}>{cadastro.nome}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground">
+            Nenhum cadastro com este telefone.
+          </p>
+        )}
+      </section>
+      <div className="flex flex-wrap gap-2">
+        {editar && possuiTelefone && (
+          <>
+            <Button variant="outline" onClick={() => acao("vincular")}>
+              Vincular a um cadastro
+            </Button>
+            <Button variant="outline" onClick={() => acao("trocar")}>
+              Trocar número de um contato
+            </Button>
+          </>
+        )}
+        {ticketId && (
+          <Button
+            variant="outline"
+            disabled={abrindo}
+            onClick={() => void abrir()}
+          >
+            Abrir no APChat
+          </Button>
+        )}
+      </div>
+      {!possuiTelefone && (
+        <p className="text-muted-foreground">
+          O contato precisa de um telefone válido para ser vinculado.
+        </p>
+      )}
+      {erro && (
+        <p role="alert" className="text-destructive">
+          {erro}
+        </p>
+      )}
+      <section>
+        <h3 className="font-semibold">Mensagens</h3>
+        {mensagens.length ? (
+          <ul className="mt-2 max-h-80 space-y-2 overflow-y-auto p-1">
+            {mensagens.map((item) => (
+              <li
+                key={item.id}
+                className={
+                  "max-w-[90%] rounded-lg border p-2 " +
+                  (item.nossa
+                    ? "ml-auto bg-accent text-accent-foreground"
+                    : "bg-muted")
+                }
+              >
+                <p className="whitespace-pre-wrap break-words">{item.texto}</p>
+                <p className="mt-1 text-xs opacity-80">
+                  {[
+                    item.atendente ?? (item.nossa ? "Atendimento" : "Contato"),
+                    formatarDataApchat(item.data),
+                    item.arquivada ? "Arquivada" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Nenhuma mensagem na conversa" />
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -168,6 +410,9 @@ export function PaginaContatosApchat({
   const [q, setBusca] = useState("");
   const [situacao, setSituacao] = useState("SEM_VINCULO");
   const [contato, setContato] = useState<Contato>();
+  const [modo, setModo] = useState<"conversa" | "vincular" | "trocar">(
+    "conversa",
+  );
   const [mensagem, setMensagem] = useState("");
   const [erroAcao, setErroAcao] = useState("");
   const [mutacao, setMutacao] = useState<number>();
@@ -204,19 +449,33 @@ export function PaginaContatosApchat({
       id: "acoes",
       header: "Ações",
       enableSorting: false,
-      cell: ({ row }) =>
-        editar && (
-          <div className="flex flex-wrap items-center gap-1">
-            {situacao !== "IGNORADOS" && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={"Vincular " + (row.original.name ?? "contato")}
-                onClick={() => setContato(row.original)}
-              >
-                <Link2 aria-hidden="true" />
-              </Button>
-            )}
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={"Visualizar " + (row.original.name ?? "contato")}
+            onClick={() => {
+              setModo("conversa");
+              setContato(row.original);
+            }}
+          >
+            <Eye aria-hidden="true" />
+          </Button>
+          {editar && situacao !== "IGNORADOS" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={"Vincular " + (row.original.name ?? "contato")}
+              onClick={() => {
+                setModo("vincular");
+                setContato(row.original);
+              }}
+            >
+              <Link2 aria-hidden="true" />
+            </Button>
+          )}
+          {editar && (
             <Button
               size="sm"
               variant="ghost"
@@ -232,8 +491,9 @@ export function PaginaContatosApchat({
                   ? "Restaurar"
                   : "Ignorar"}
             </Button>
-          </div>
-        ),
+          )}
+        </div>
+      ),
     },
     {
       id: "name",
@@ -316,22 +576,43 @@ export function PaginaContatosApchat({
           if (!aberto) setContato(undefined);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent
+          className={modo === "conversa" ? "sm:max-w-3xl" : undefined}
+        >
           <DialogHeader>
-            <DialogTitle>Vincular contato</DialogTitle>
+            <DialogTitle>
+              {modo === "conversa"
+                ? "Conversa do APChat"
+                : modo === "trocar"
+                  ? "Trocar número"
+                  : "Vincular contato"}
+            </DialogTitle>
             <DialogDescription>
-              {[contato?.name, contato?.number].filter(Boolean).join(" · ")}
+              {modo === "conversa"
+                ? "Histórico de mensagens em leitura."
+                : [contato?.name, contato?.number].filter(Boolean).join(" · ")}
             </DialogDescription>
           </DialogHeader>
-          {contato && (
+          {contato && modo === "conversa" && (
+            <ConversaContato
+              url={url + "/" + contato.id}
+              editar={editar && situacao !== "IGNORADOS"}
+              acao={setModo}
+            />
+          )}
+          {contato && modo !== "conversa" && (
             <FormularioVinculo
+              key={modo}
+              modo={modo}
               contato={contato}
               url={url}
               fechar={() => setContato(undefined)}
-              onSalvo={() => {
+              onSalvo={(aviso) => {
                 setContato(undefined);
                 estado.atualizar();
-                setMensagem("Contato vinculado.");
+                const texto =
+                  modo === "trocar" ? "Número trocado." : "Contato vinculado.";
+                setMensagem(aviso ? texto + " " + aviso : texto);
               }}
             />
           )}
@@ -387,6 +668,12 @@ const dataSincronizacao = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
 });
+function formatarDataApchat(valor: string) {
+  const data = new Date(valor);
+  return Number.isFinite(data.getTime())
+    ? dataSincronizacao.format(data)
+    : null;
+}
 type DetalheSincronizacao = {
   pessoa: RegistroSincronizacao;
   preparado: Record<string, string> | null;

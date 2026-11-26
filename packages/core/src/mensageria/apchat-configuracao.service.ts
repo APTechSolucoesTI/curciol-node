@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   apchatUsuario,
+  apchatFila,
   escritorio,
   escritorioIntegracao,
 } from "@curciol/db/schema";
@@ -116,7 +117,7 @@ export async function salvarConfiguracaoApchat(
       (anterior?.urlApi !== urlApi ||
         anterior?.token !== token ||
         anterior?.urlBanco !== urlBanco);
-    if (mudouOrigem)
+    if (mudouOrigem) {
       await tx
         .update(apchatUsuario)
         .set({
@@ -125,6 +126,21 @@ export async function salvarConfiguracaoApchat(
           atualizadoEm: ctx.agora,
         })
         .where(eq(apchatUsuario.escritorioId, escritorioId));
+      await tx
+        .update(apchatFila)
+        .set({
+          encerradoEm: ctx.agora,
+          atualizadoEm: ctx.agora,
+          ultimoErro: "A origem do APChat mudou.",
+        })
+        .where(
+          and(
+            eq(apchatFila.escritorioId, escritorioId),
+            eq(apchatFila.motivo, "TRANSFERENCIA"),
+            isNull(apchatFila.encerradoEm),
+          ),
+        );
+    }
     await registrarAuditoria(tx, ctx, {
       entidade: "escritorio_integracao",
       entidadeId: escritorioId,

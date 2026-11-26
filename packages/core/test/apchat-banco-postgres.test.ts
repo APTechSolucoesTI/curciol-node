@@ -92,7 +92,7 @@ it("executa as consultas do APChat com funções fictícias do PostgreSQL isolad
       });
       const numeros = ["5519998765432"];
       try {
-        expect(await banco.contato(17)).toMatchObject({ id: 17 });
+        expect(await banco.contato(17)).toMatchObject({ id: 17, ticketId: 42 });
         expect(await banco.contatosPorNumeros(numeros)).toHaveLength(1);
         expect(
           await banco.listar({
@@ -163,6 +163,13 @@ it("executa as consultas do APChat com funções fictícias do PostgreSQL isolad
         expect(await banco.wabaDaIntegracao()).toMatchObject({ canal_id: 14 });
         expect(await banco.configuracoes()).toEqual({});
         expect(await banco.carteiras([17])).toEqual(new Map([[17, [9]]]));
+        await tx`insert into curciol.mensagens_mock
+          (id, body, "fromMe", "ticketId", "contactId", "createdAt", arquivada)
+          values ('copia-waba', 'Cópia sem contato', false, 42, null, '2026-11-25T13:03:00Z', false)`;
+        expect(await banco.conversa(17)).toMatchObject([
+          { body: "Sim" },
+          { body: "Cópia sem contato" },
+        ]);
       } catch (falha) {
         throw erroSql ?? falha;
       }

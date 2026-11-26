@@ -316,16 +316,25 @@ it("08/RN-CT-009: só transfere histórico quando o telefone antigo deixa os cad
     transferir: vi.fn(async () => ""),
     fechar: vi.fn(async () => {}),
   };
-  const trocar = () =>
+  const trocar = (idAntigo?: number) =>
     dbTeste.transaction((tx) =>
-      processarTrocaContatoApchat(tx, escritorioId, antigo, novo, {
-        banco,
-        espelho,
-      }),
+      processarTrocaContatoApchat(
+        tx,
+        escritorioId,
+        antigo,
+        novo,
+        {
+          banco,
+          espelho,
+        },
+        idAntigo,
+      ),
     );
   await expect(trocar()).resolves.toBe(true);
   expect(espelho.transferir).not.toHaveBeenCalled();
   await dbTeste.delete(pessoaContato).where(eq(pessoaContato.telefone, antigo));
-  await expect(trocar()).resolves.toBe(true);
+  await expect(trocar(43)).resolves.toBe(true);
+  expect(espelho.transferir).not.toHaveBeenCalled();
+  await expect(trocar(42)).resolves.toBe(true);
   expect(espelho.transferir).toHaveBeenCalledExactlyOnceWith(42, 44);
 });

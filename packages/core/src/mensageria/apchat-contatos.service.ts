@@ -537,6 +537,7 @@ export async function processarTrocaContatoApchat(
   numeroAntigo: string,
   numeroNovo: string | undefined,
   dependencias: Pick<Dependencias, "banco" | "espelho">,
+  idAntigo?: number | null,
 ) {
   if (
     numeroNovo === numeroAntigo ||
@@ -549,7 +550,7 @@ export async function processarTrocaContatoApchat(
     await banco.contatosPorNumeros(variantesNumeroApchat(numeroAntigo)),
     numeroAntigo,
   );
-  if (!antigo) return true;
+  if (!antigo || (idAntigo != null && antigo.id !== idAntigo)) return true;
   if (!numeroNovo) {
     await espelho.desligar(antigo.id);
     return true;
@@ -872,9 +873,8 @@ export async function lerDetalheSincronizacaoApchat(
   const [referencia] = numero
     ? await contatosDoNumero(db, escritorioId, numero)
     : [];
-  const preparado = referencia && numero
-    ? corpoDoContato(referencia, numero, agora)
-    : null;
+  const preparado =
+    referencia && numero ? corpoDoContato(referencia, numero, agora) : null;
   const externo = preparado
     ? await carregarIntegracaoContatos(db, escritorioId).catch(() => null)
     : null;
