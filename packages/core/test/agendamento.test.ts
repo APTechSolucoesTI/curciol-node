@@ -37,7 +37,8 @@ import { datasDaRepeticao } from "../src/agenda/repeticao.ts";
 import type { Contexto } from "../src/contexto.ts";
 import { numerosAguardandoApchat, processarRespostasApchat } from "../src/mensageria/respostas-apchat.service.ts";
 import { agendarLembreteWhatsapp, processarLembretesWhatsapp } from "../src/mensageria/lembrete.service.ts";
-import { despacharMensagens } from "../src/mensageria/outbox.ts";
+import { despacharMensagens, enfileirarMensagem } from "../src/mensageria/outbox.ts";
+import { enfileirarWhatsappAgendamento } from "../src/mensageria/mensagem.service.ts";
 
 function horario(dia: string, hora = "10") {
   return {
@@ -139,7 +140,9 @@ it("02/RN-AG-051 08/RN-LB-001 08/RN-LB-002 08/RN-LB-003: valida, enfileira sem d
   await processar();
   await processar();
   expect(await dbTeste.select().from(mensagemSaida)).toHaveLength(1);
-  await despacharMensagens({ db: dbTeste, agora: new Date("2099-01-01T00:00:00Z"), whatsapp: async () => {} });
+  await dbTeste.update(mensagemSaida).set({ proximaTentativaEm: agora })
+    .where(eq(mensagemSaida.escritorioId, escritorioId));
+  await despacharMensagens({ db: dbTeste, escritorioId, agora, whatsapp: async () => {} });
   await processar();
   const [enviado] = await dbTeste.select().from(mensagemAgendada).where(eq(mensagemAgendada.id, lembrete.id));
   expect(enviado.situacao).toBe("ENVIADA");
@@ -178,6 +181,124 @@ async function preparar(codigo: string) {
   const dados = { agendaId: principal.id, clienteId: cliente.id, ...horario("2026-11-23") };
   return { ctx, escritorioId, dados, principal, segundaAgenda };
 }
+
+async function prepararLembreteWhatsapp(codigo: string) {
+  const { ctx, dados, escritorioId } = await preparar(codigo);
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  await dbTeste.update(pessoa).set({
+    aceitaReceberMensagensWhatsapp: true, telefone: "(19) 99876-5432",
+  }).where(eq(pessoa.id, dados.clienteId));
+  const { criados: [reserva] } = await criarAgendamento(ctx, dados);
+  await alterarEstadoAgendamento(ctx, reserva.id, "confirmar");
+  const [template] = await dbTeste.select().from(templateEscritorio).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId),
+    eq(templateEscritorio.chave, "WHATSAPP_LEMBRETE_CONSULTA"),
+  ));
+  return {
+    ctx, dados, escritorioId, reserva,
+    entrada: { agendamentoId: reserva.id, templateId: template.id,
+      enviarEm: new Date("2026-11-23T11:00:00Z") },
+  };
+}
+
+it("08/RN-LB-002: saídas em retentativa não atrasam lembretes prontos para a fila", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, escritorioId, entrada } = await prepararLembreteWhatsapp("apchat-lote-lembrete");
+  const antigo = await agendarLembreteWhatsapp(ctx, entrada);
+  await processarLembretesWhatsapp({ ...ctx, escritorioId, agora: entrada.enviarEm });
+  const [enfileirado] = await dbTeste.select().from(mensagemAgendada)
+    .where(and(eq(mensagemAgendada.escritorioId, escritorioId), eq(mensagemAgendada.id, antigo.id)));
+  expect(enfileirado.mensagemId).not.toBeNull();
+  const novo = await agendarLembreteWhatsapp(ctx, {
+    ...entrada, enviarEm: new Date("2026-11-23T11:01:00Z"),
+  });
+  await dbTeste.insert(mensagemAgendada).values(Array.from({ length: 49 }, () => ({
+    escritorioId, agendamentoId: entrada.agendamentoId,
+    mensagemId: enfileirado.mensagemId, tipoMensagem: "WHATSAPP" as const,
+    destino: antigo.destino, texto: antigo.texto, enviarEm: entrada.enviarEm,
+  })));
+  await processarLembretesWhatsapp({ ...ctx, escritorioId, agora: novo.enviarEm });
+  const [pronto] = await dbTeste.select().from(mensagemAgendada)
+    .where(and(eq(mensagemAgendada.escritorioId, escritorioId), eq(mensagemAgendada.id, novo.id)));
+  expect(pronto.mensagemId).not.toBeNull();
+});
+
+it.each(["horário passou", "telefone mudou", "agendamento foi reagendado"])(
+  "08/RN-LB-002: não despacha lembrete enfileirado quando %s",
+  async (caso) => {
+    vi.stubEnv("APP_ENV", "producao");
+    const { ctx, dados, escritorioId, entrada, reserva } = await prepararLembreteWhatsapp("apchat-lembrete-vencido");
+    await agendarLembreteWhatsapp(ctx, entrada);
+    await processarLembretesWhatsapp({ ...ctx, escritorioId, agora: entrada.enviarEm });
+    if (caso === "telefone mudou")
+      await dbTeste.update(pessoa).set({ telefone: "(19) 99875-5555" })
+        .where(and(eq(pessoa.escritorioId, escritorioId), eq(pessoa.id, dados.clienteId)));
+    if (caso === "agendamento foi reagendado")
+      await editarAgendamento({ ...ctx, agora: entrada.enviarEm }, reserva.id, horario("2026-11-23", "11"));
+    const agora = caso === "horário passou"
+      ? new Date("2026-11-23T13:01:00Z")
+      : new Date("2026-11-23T11:02:00Z");
+    await dbTeste.update(mensagemSaida).set({ proximaTentativaEm: agora })
+      .where(eq(mensagemSaida.escritorioId, escritorioId));
+    const whatsapp = vi.fn(async () => {});
+    await despacharMensagens({ db: dbTeste, escritorioId, agora, whatsapp });
+    expect(whatsapp).not.toHaveBeenCalled();
+    const [saida] = await dbTeste.select().from(mensagemSaida)
+      .where(eq(mensagemSaida.escritorioId, escritorioId));
+    expect(saida.status).toBe("falhou");
+  },
+);
+
+it("08/RN-LB-002: mantém o agendamento estável durante a confirmação do envio", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, escritorioId, entrada, reserva } = await prepararLembreteWhatsapp("apchat-trava-envio");
+  await enfileirarWhatsappAgendamento(dbTeste, escritorioId, {
+    agendamentoId: entrada.agendamentoId,
+    templateId: entrada.templateId,
+    usuarioId: BigInt(ctx.usuario.id),
+  }, { agora: entrada.enviarEm });
+  await dbTeste.update(mensagemSaida).set({ proximaTentativaEm: entrada.enviarEm })
+    .where(eq(mensagemSaida.escritorioId, escritorioId));
+  const concorrente = vi.fn(async () => dbTeste.transaction((tx) => tx
+    .select({ id: agendamento.id })
+    .from(agendamento)
+    .where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, reserva.id)))
+    .for("update", { skipLocked: true })));
+  let livres: Awaited<ReturnType<typeof concorrente>> = [];
+  const whatsapp = async () => {
+    livres = await concorrente();
+    return { status: 200, mensagemId: "ficticia", ticketId: 42n };
+  };
+  await expect(despacharMensagens({ db: dbTeste, escritorioId, agora: entrada.enviarEm, whatsapp }))
+    .resolves.toMatchObject({ enviadas: 1 });
+  expect(concorrente).toHaveBeenCalledOnce();
+  expect(livres).toEqual([]);
+});
+
+it("08/RN-LB-002: revalida a hora quando um envio anterior demora", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, escritorioId, entrada, reserva } = await prepararLembreteWhatsapp("apchat-tempo-lote");
+  await agendarLembreteWhatsapp(ctx, entrada);
+  await processarLembretesWhatsapp({ ...ctx, escritorioId, agora: entrada.enviarEm });
+  const agora = new Date(reserva.dtInicial.getTime() - 1_000);
+  await dbTeste.update(mensagemSaida).set({ proximaTentativaEm: agora })
+    .where(eq(mensagemSaida.escritorioId, escritorioId));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(agora.getTime() - 1_000));
+    await dbTeste.transaction((tx) => enfileirarMensagem(tx, {
+      escritorioId, canal: "email", destino: "operador@example.test", payload: {},
+    }));
+    vi.setSystemTime(agora);
+    const email = vi.fn(async () => { vi.setSystemTime(reserva.dtInicial); });
+    const whatsapp = vi.fn(async () => {});
+    await despacharMensagens({ db: dbTeste, escritorioId, agora, email, whatsapp });
+    expect(email).toHaveBeenCalledOnce();
+    expect(whatsapp).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("02/RN-AG-022 02/RN-AG-069: duas criações concorrentes gravam uma marcação, um histórico e uma auditoria", async () => {
   const f = await preparar("agendamento-concorrente");

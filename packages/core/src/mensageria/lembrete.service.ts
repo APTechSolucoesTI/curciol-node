@@ -14,7 +14,7 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { formatarBR, horaEmSP } from "@curciol/shared/datas";
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, notExists } from "drizzle-orm";
 import type { Contexto, ContextoPublico } from "../contexto.ts";
 import { notificar } from "../notificacoes/notificacao.service.ts";
 import type { LembretesPessoa } from "../pessoas/consentimento.ts";
@@ -550,6 +550,27 @@ export async function processarLembretesWhatsapp({
     );
   let processados = 0;
   for (const { id } of oficinas) {
+    const aguardandoSaida = db
+      .select({ id: mensagemSaida.id })
+      .from(mensagemSaida)
+      .innerJoin(
+        agendamento,
+        and(
+          eq(agendamento.escritorioId, id),
+          eq(agendamento.id, lembretes.agendamentoId),
+          isNull(agendamento.excluidoEm),
+          gt(agendamento.dtInicial, agora),
+        ),
+      )
+      .where(
+        and(
+          eq(mensagemSaida.escritorioId, id),
+          eq(mensagemSaida.origemTipo, "mensagem"),
+          eq(mensagemSaida.origemId, lembretes.mensagemId),
+          eq(mensagemSaida.canal, "whatsapp"),
+          inArray(mensagemSaida.status, ["pendente", "enviando"]),
+        ),
+      );
     const candidatos = await db
       .select()
       .from(lembretes)
@@ -559,6 +580,7 @@ export async function processarLembretesWhatsapp({
           eq(lembretes.tipoMensagem, "WHATSAPP"),
           eq(lembretes.situacao, "PENDENTE"),
           lte(lembretes.enviarEm, agora),
+          notExists(aguardandoSaida),
         ),
       )
       .orderBy(asc(lembretes.enviarEm), asc(lembretes.id))

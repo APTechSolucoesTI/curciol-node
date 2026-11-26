@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { mensagemSaida } from "@curciol/db/schema";
+import { mensagem, mensagemSaida } from "@curciol/db/schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { criarEscritorio } from "../../db/test/fixtures";
 import { dbTeste } from "../../db/test/setup";
@@ -45,6 +45,58 @@ it("13/RN-PERF-006: dois despachantes em paralelo não enviam duas vezes", async
   ]);
   expect(email).toHaveBeenCalledTimes(1);
   expect((await consultar(mensagem)).status).toBe("enviado");
+});
+
+it("13/RN-PERF-006: uma falha de persistência preserva os envios concluídos antes dela", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const primeira = await criarMensagem();
+  const { escritorioId } = primeira;
+  const [origem] = await dbTeste
+    .insert(mensagem)
+    .values({
+      escritorioId,
+      tipoMensagem: "WHATSAPP",
+      destino: "5511999990000",
+    })
+    .returning({ id: mensagem.id });
+  const segunda = await dbTeste.transaction((tx) =>
+    enfileirarMensagem(tx, {
+      escritorioId,
+      canal: "whatsapp",
+      destino: "5511999990000",
+      origem: { tipo: "mensagem", id: origem.id },
+      payload: { texto: "Mensagem fictícia" },
+    }),
+  );
+  const email = vi.fn(async () => {});
+  const whatsapp = vi.fn(async () => ({
+    status: 200,
+    mensagemId: "ficticia",
+    ticketId: 9223372036854775808n,
+  }));
+  await expect(
+    despacharMensagens({ db: dbTeste, escritorioId, email, whatsapp }),
+  ).rejects.toThrow();
+  expect(email).toHaveBeenCalledTimes(1);
+  expect(whatsapp).toHaveBeenCalledTimes(1);
+  expect(await consultar(primeira)).toMatchObject({
+    status: "enviado",
+    tentativas: 1,
+  });
+  expect(await consultar({ id: segunda, escritorioId })).toMatchObject({
+    status: "pendente",
+    tentativas: 0,
+  });
+  const aceito = vi.fn(async () => ({
+    status: 200,
+    mensagemId: "ficticia",
+    ticketId: 42n,
+  }));
+  await expect(
+    despacharMensagens({ db: dbTeste, escritorioId, email, whatsapp: aceito }),
+  ).resolves.toMatchObject({ enviadas: 1 });
+  expect(email).toHaveBeenCalledTimes(1);
+  expect(aceito.mock.calls).toHaveLength(1);
 });
 
 it("08/RN-AMB-001 e 11/RN-INF-001: só produção explícita permite qualquer destino", () => {

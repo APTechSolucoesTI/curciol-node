@@ -31,7 +31,7 @@ import { and, asc, eq, exists, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
 import {
-  encerrarWhatsappDoClienteAnterior,
+  encerrarWhatsappDoAgendamento,
   enfileirarWhatsappAgendamento,
 } from "../mensageria/mensagem.service.ts";
 import { cancelarLembretesPendentes } from "../mensageria/lembrete.service.ts";
@@ -399,8 +399,13 @@ export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao
       observacao: dados.observacao === undefined ? anterior.observacao : dados.observacao,
       atualizadoPor: usuarioId, atualizadoEm: ctx.agora,
     }).where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, id))).returning();
-    if (clienteId !== anterior.clienteId)
-      await encerrarWhatsappDoClienteAnterior(tx, escritorioId, id, ctx.agora);
+    if (clienteId !== anterior.clienteId || mudouHorario || mudouAgenda)
+      await encerrarWhatsappDoAgendamento(
+        tx, escritorioId, id, ctx.agora,
+        clienteId !== anterior.clienteId
+          ? "O cliente do agendamento mudou."
+          : "O horário ou a agenda do agendamento mudou.",
+      );
     if (mudouConvidados) {
       await tx.delete(convidado).where(and(eq(convidado.escritorioId, escritorioId), eq(convidado.agendamentoId, id)));
       await incluirConvidados(tx, registro, convidados);

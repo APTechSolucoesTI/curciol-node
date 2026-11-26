@@ -9,11 +9,7 @@ import {
   pessoaContato,
   templateEscritorio,
 } from "@curciol/db/schema";
-import {
-  contaWaba,
-  variantesNumeroApchat,
-  type ApchatBanco,
-} from "@curciol/integrations/apchat";
+import { contaWaba, type ApchatBanco } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, exists, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -26,6 +22,7 @@ import {
   type LeituraCanal,
 } from "./apchat-canal.ts";
 import { enfileirarMensagem } from "./outbox.ts";
+import { normalizarNumeroWhatsapp } from "./numero-whatsapp.ts";
 import { montarTemplateMeta } from "./template-meta.service.ts";
 import {
   linhasTemplate,
@@ -47,11 +44,12 @@ const dataConsulta = new Intl.DateTimeFormat("pt-BR", {
 const negar = (codigo: string, texto: string) =>
   new ErroNegocio(codigo, texto, 422);
 
-export async function encerrarWhatsappDoClienteAnterior(
+export async function encerrarWhatsappDoAgendamento(
   tx: Transacao,
   escritorioId: bigint,
   agendamentoId: bigint,
   agora: Date,
+  motivo: string,
 ) {
   const confirmacao = tx
     .select({ id: tabela.id })
@@ -67,7 +65,7 @@ export async function encerrarWhatsappDoClienteAnterior(
     .update(mensagem)
     .set({
       resposta: "ENCERRADA",
-      respostaObs: "O cliente do agendamento mudou.",
+      respostaObs: motivo,
       respondidoEm: agora,
       atualizadoEm: agora,
     })
@@ -82,13 +80,7 @@ export async function encerrarWhatsappDoClienteAnterior(
     );
 }
 
-export function normalizarNumeroWhatsapp(texto: string): string | undefined {
-  let digitos = texto.replace(/\D/gu, "").replace(/^0+/u, "");
-  if (/^55\d{10,11}$/u.test(digitos)) digitos = digitos.slice(2);
-  if (!/^[1-9]{2}(?:\d{8}|9\d{8})$/u.test(digitos)) return;
-  const [primeiro, segundo] = variantesNumeroApchat("55" + digitos);
-  return segundo && segundo.length > primeiro.length ? segundo : primeiro;
-}
+export { normalizarNumeroWhatsapp };
 
 export function escolherDestinoWhatsapp(
   telefone: string | null,
