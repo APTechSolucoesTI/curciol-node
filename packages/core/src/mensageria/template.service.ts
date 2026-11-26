@@ -344,8 +344,9 @@ export function excluirTemplate(
 ) {
   return db.transaction(async (tx) => {
     await bloquearTemplates(tx, escritorioId);
-    await lerTemplate(tx, escritorioId, id);
+    const atual = await lerTemplate(tx, escritorioId, id);
     await protegerResposta(tx, escritorioId, id);
+    if (atual.readonly) throw invalido("Esse template não pode ser apagado.");
     await tx
       .update(tabela)
       .set({ excluidoEm: agora, habilitado: false })

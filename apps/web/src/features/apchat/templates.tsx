@@ -22,8 +22,9 @@ import {
   type TableQuery,
 } from "@curciol/ui";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { requisitar } from "../../lib/api-cliente";
 import {
   apiApchat,
   consultaInicial,
@@ -138,24 +139,66 @@ function FormularioTemplate({
   atualizar: () => void;
 }) {
   const prefixo = useId();
-  const { register, control, handleSubmit, getValues } = useForm<Campos>({
+  const { register, control, handleSubmit } = useForm<Campos>({
     defaultValues: dadosForm(modelo),
   });
   const [erro, setErro] = useState("");
   const [previa, setPrevia] = useState<{ texto: string; botoes: string[] }>();
-  const [acao, setAcao] = useState<"salvar" | "previa">();
+  const [previaAberta, setPreviaAberta] = useState(false);
+  const [previaCarregando, setPreviaCarregando] = useState(false);
+  const [erroPrevia, setErroPrevia] = useState("");
+  const [versaoPrevia, atualizarPrevia] = useState(0);
+  const ultimaVersao = useRef(-1);
+  const botaoPrevia = useRef<HTMLButtonElement>(null);
+  const [salvando, setSalvando] = useState(false);
   const ocupada = useRef(false);
-  const [canal, categoria] = useWatch({
-    control,
-    name: ["tipoTemplate", "categoria"],
-  });
   const meta = modelo?.origem === "META";
+  const campos = { ...dadosForm(modelo), ...useWatch({ control }) };
+  const canal =
+    modelo?.readonly || meta ? modelo.tipoTemplate : campos.tipoTemplate;
+  const categoria = campos.categoria;
   const confirma = canal === "WHATSAPP" && categoria === "CONFIRMACAO";
+  const entradaPrevia = JSON.stringify(
+    corpoForm({
+      ...campos,
+      tipoTemplate: canal,
+      descricao: campos.descricao || "Prévia",
+    }),
+  );
 
-  async function executar(tipo: "salvar" | "previa", valores: Campos) {
+  useEffect(() => {
+    if (!previaAberta || canal !== "WHATSAPP") return;
+    const controle = new AbortController();
+    const espera = ultimaVersao.current === versaoPrevia ? 800 : 0;
+    ultimaVersao.current = versaoPrevia;
+    const timer = setTimeout(() => {
+      setPreviaCarregando(true);
+      setErroPrevia("");
+      void requisitar<{ texto: string; botoes: string[] }>(url + "/previa", {
+        method: "POST",
+        body: entradaPrevia,
+        signal: controle.signal,
+      })
+        .then((resultado) => {
+          if (!controle.signal.aborted) setPrevia(resultado);
+        })
+        .catch((falha: unknown) => {
+          if (!controle.signal.aborted) setErroPrevia(erroApchat(falha));
+        })
+        .finally(() => {
+          if (!controle.signal.aborted) setPreviaCarregando(false);
+        });
+    }, espera);
+    return () => {
+      controle.abort();
+      clearTimeout(timer);
+    };
+  }, [canal, entradaPrevia, previaAberta, url, versaoPrevia]);
+
+  async function salvar(valores: Campos) {
     if (ocupada.current) return;
     ocupada.current = true;
-    setAcao(tipo);
+    setSalvando(true);
     setErro("");
     const dados = {
       ...valores,
@@ -163,41 +206,23 @@ function FormularioTemplate({
         modelo?.readonly || meta ? modelo.tipoTemplate : valores.tipoTemplate,
     };
     try {
-      if (tipo === "previa") {
-        const resultado = await enviarApchat<{
-          texto: string;
-          botoes: string[];
-        }>(
-          url + "/previa",
-          "POST",
-          corpoForm({
-            ...dados,
-            descricao: dados.descricao || "Prévia",
-          }),
-        );
-        setPrevia(resultado);
-      } else {
-        await enviarApchat(
-          url + (modelo ? "/" + modelo.id : ""),
-          modelo ? "PUT" : "POST",
-          corpoForm(dados),
-        );
-        atualizar();
-        fechar();
-      }
+      await enviarApchat(
+        url + (modelo ? "/" + modelo.id : ""),
+        modelo ? "PUT" : "POST",
+        corpoForm(dados),
+      );
+      atualizar();
+      fechar();
     } catch (falha) {
       setErro(erroApchat(falha));
     } finally {
       ocupada.current = false;
-      setAcao(undefined);
+      setSalvando(false);
     }
   }
 
   return (
-    <form
-      onSubmit={handleSubmit((valores) => executar("salvar", valores))}
-      className="grid gap-4"
-    >
+    <form onSubmit={handleSubmit(salvar)} className="grid gap-4">
       <div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -360,7 +385,7 @@ function FormularioTemplate({
               <h3 className="mb-2 text-base font-semibold">
                 Prévia do WhatsApp
               </h3>
-              {previa?.texto ? (
+              {previaAberta && previa?.texto ? (
                 <div className="ml-auto max-w-prose rounded-lg rounded-br-sm border bg-card p-3">
                   <p className="whitespace-pre-wrap break-words text-sm">
                     {formatarBalão(previa.texto)}
@@ -386,19 +411,45 @@ function FormularioTemplate({
                   Veja como a mensagem ficará com dados de exemplo.
                 </p>
               )}
-              <Button
-                variant="outline"
-                type="button"
-                className="mt-3"
-                disabled={Boolean(acao)}
-                onClick={() => void executar("previa", getValues())}
-              >
-                {acao === "previa"
-                  ? "Carregando…"
-                  : previa
-                    ? "Atualizar prévia"
-                    : "Mostrar prévia"}
-              </Button>
+              {previaAberta && previaCarregando && (
+                <p role="status" className="mt-2 text-sm text-muted-foreground">
+                  Atualizando prévia…
+                </p>
+              )}
+              {previaAberta && erroPrevia && (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  {erroPrevia}
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  type="button"
+                  ref={botaoPrevia}
+                  disabled={salvando}
+                  onClick={() => {
+                    setPreviaAberta(true);
+                    atualizarPrevia((versao) => versao + 1);
+                  }}
+                >
+                  {previaAberta ? "Atualizar prévia" : "Mostrar prévia"}
+                </Button>
+                {previaAberta && (
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    onClick={() => {
+                      setPreviaAberta(false);
+                      setPreviaCarregando(false);
+                      setErroPrevia("");
+                      setPrevia(undefined);
+                      botaoPrevia.current?.focus();
+                    }}
+                  >
+                    Ocultar prévia
+                  </Button>
+                )}
+              </div>
             </section>
           )}
         </div>
@@ -413,12 +464,12 @@ function FormularioTemplate({
           type="button"
           variant="outline"
           onClick={fechar}
-          disabled={Boolean(acao)}
+          disabled={salvando}
         >
           Cancelar
         </Button>
-        <Button type="submit" disabled={Boolean(acao)}>
-          {acao === "salvar" ? "Salvando…" : "Salvar template"}
+        <Button type="submit" disabled={salvando}>
+          {salvando ? "Salvando…" : "Salvar template"}
         </Button>
       </DialogFooter>
     </form>
@@ -437,13 +488,20 @@ export function PaginaTemplatesApchat({
   const [busca, setBusca] = useState("");
   const [canal, setCanal] = useState("");
   const [categoria, setCategoria] = useState("");
+  const [origem, setOrigem] = useState("");
+  const [habilitado, setHabilitado] = useState("");
+  const [versaoBusca, renovarBusca] = useState(0);
   const [form, setForm] = useState<Modelo | "novo">();
   const [resultado, setResultado] = useState("");
   const [erroAcao, setErroAcao] = useState("");
   const [importando, setImportando] = useState(false);
   const estado = usarApchat<Dados>(
-    url + queryApchat(consulta, { q: busca, canal, categoria }),
+    url +
+      queryApchat(consulta, { q: busca, canal, categoria, origem, habilitado }),
   );
+  const filtrosAtivos = [busca, canal, categoria, origem, habilitado].filter(
+    (valor) => valor.trim(),
+  ).length;
   const filtrar = (atualizar: (valor: string) => void, valor: string) => {
     atualizar(valor);
     setConsulta((atual) => ({ ...atual, page: 1 }));
@@ -485,7 +543,7 @@ export function PaginaTemplatesApchat({
               <Pencil aria-hidden="true" />
             </Button>
           )}
-          {acoes.excluir && (
+          {acoes.excluir && !row.original.readonly && (
             <ConfirmDialog
               trigger={
                 <Button
@@ -602,7 +660,7 @@ export function PaginaTemplatesApchat({
           empty={
             <EmptyState
               title={
-                busca || canal || categoria
+                filtrosAtivos
                   ? "Nenhum template para os filtros"
                   : "Nenhum template cadastrado"
               }
@@ -611,6 +669,8 @@ export function PaginaTemplatesApchat({
           toolbar={
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
+                key={versaoBusca}
+                defaultValue={busca}
                 placeholder="Buscar nome do template…"
                 label="Buscar nome do template"
                 onSearch={(valor) => filtrar(setBusca, valor)}
@@ -632,22 +692,46 @@ export function PaginaTemplatesApchat({
                 onChange={(e) => filtrar(setCategoria, e.target.value)}
               >
                 <option value="">Todas as categorias</option>
+                <option value="SEM_CATEGORIA">Sem categoria</option>
                 {Object.entries(categoriasApchat).map(([id, nome]) => (
                   <option key={id} value={id}>
                     {nome}
                   </option>
                 ))}
               </select>
-              {(canal || categoria) && (
+              <select
+                aria-label="Filtrar origem"
+                className={select + " w-auto"}
+                value={origem}
+                onChange={(e) => filtrar(setOrigem, e.target.value)}
+              >
+                <option value="">Todas as origens</option>
+                <option value="CURCIOL">Curciol</option>
+                <option value="META">Meta</option>
+              </select>
+              <select
+                aria-label="Filtrar habilitação"
+                className={select + " w-auto"}
+                value={habilitado}
+                onChange={(e) => filtrar(setHabilitado, e.target.value)}
+              >
+                <option value="">Todos os status</option>
+                <option value="1">Habilitado</option>
+                <option value="0">Desabilitado</option>
+              </select>
+              {filtrosAtivos > 0 && (
                 <Button
                   variant="ghost"
                   onClick={() => {
                     filtrar(setCanal, "");
                     setCategoria("");
+                    setOrigem("");
+                    setHabilitado("");
+                    setBusca("");
+                    renovarBusca((versao) => versao + 1);
                   }}
                 >
-                  Limpar filtros (
-                  {Number(Boolean(canal)) + Number(Boolean(categoria))})
+                  Limpar filtros ({filtrosAtivos})
                 </Button>
               )}
             </div>

@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { SessaoApi } from "@curciol/core/contexto";
 import { decifrar } from "@curciol/core/cripto";
-import { apchatUsuario, escritorioIntegracao } from "@curciol/db/schema";
+import {
+  apchatUsuario,
+  escritorioIntegracao,
+  templateEscritorio,
+} from "@curciol/db/schema";
 import { ApchatApiFake } from "@curciol/integrations/apchat";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -135,6 +139,109 @@ it("13/RN-SEG-001: atendente altera a própria preferência do balão pelo vínc
       }),
     ]),
   );
+});
+
+it("filtra origem e habilitação dos templates, com ordem recente e escopo do escritório", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const api = criarApiApchat(async () => sessao);
+  await dbTeste.insert(templateEscritorio).values([
+    {
+      escritorioId: id,
+      chave: "LOCAL",
+      descricao: "Curciol",
+      tipoTemplate: "WHATSAPP",
+    },
+    {
+      escritorioId: id,
+      chave: "META_ATIVO",
+      descricao: "Meta habilitado",
+      tipoTemplate: "WHATSAPP",
+      origem: "META",
+      metaStatus: "APPROVED",
+    },
+    {
+      escritorioId: id,
+      chave: "META_INATIVO",
+      descricao: "Meta desabilitado",
+      tipoTemplate: "WHATSAPP",
+      origem: "META",
+      metaStatus: "PENDING",
+      habilitado: false,
+    },
+    {
+      escritorioId: id,
+      chave: "META_REMOVIDO",
+      descricao: "Meta removido",
+      tipoTemplate: "WHATSAPP",
+      origem: "META",
+      metaStatus: "REMOVIDO",
+      habilitado: false,
+    },
+    {
+      escritorioId: outro,
+      chave: "META_OUTRO",
+      descricao: "Outro escritório",
+      tipoTemplate: "WHATSAPP",
+      origem: "META",
+      metaStatus: "PENDING",
+      habilitado: false,
+    },
+  ]);
+  const listar = (filtros = "") =>
+    api(new Request(base + id + "/templates" + filtros), {
+      params: Promise.resolve({ escritorio: String(id), recurso: "templates" }),
+    });
+  const filtrado = await listar("?origem=META&habilitado=0");
+  expect(filtrado.status).toBe(200);
+  expect((await filtrado.json()).itens).toMatchObject([
+    { chave: "META_INATIVO" },
+  ]);
+  const todos = await listar();
+  expect((await todos.json()).itens).toMatchObject([
+    { chave: "META_INATIVO" },
+    { chave: "META_ATIVO" },
+    { chave: "LOCAL" },
+  ]);
+});
+
+it("13/RN-SEG-001: exclusão de template exige permissão e respeita o cadastro protegido", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const admin = criarApiApchat(async () => sessao);
+  const operador = criarApiApchat(async () => ({
+    ...sessao,
+    usuario: { ...sessao.usuario, isAdmin: false },
+    permissoes: new Set(["configuracoes-apchat-templates:ver"]),
+  }));
+  const [protegido, alheio] = await dbTeste
+    .insert(templateEscritorio)
+    .values([
+      {
+        escritorioId: id,
+        chave: "PROTEGIDO",
+        descricao: "Protegido",
+        tipoTemplate: "EMAIL",
+        readonly: true,
+      },
+      {
+        escritorioId: outro,
+        chave: "PROTEGIDO",
+        descricao: "Alheio",
+        tipoTemplate: "EMAIL",
+      },
+    ])
+    .returning({ id: templateEscritorio.id });
+  expect(
+    (await chamar(operador, id, "templates", [String(protegido.id)], "DELETE"))
+      .status,
+  ).toBe(403);
+  expect(
+    (await chamar(admin, id, "templates", [String(alheio.id)], "DELETE"))
+      .status,
+  ).toBe(404);
+  expect(
+    (await chamar(admin, id, "templates", [String(protegido.id)], "DELETE"))
+      .status,
+  ).toBe(422);
 });
 
 it("guarda credenciais cifradas e usa apenas consulta ao testar a conexão", async () => {

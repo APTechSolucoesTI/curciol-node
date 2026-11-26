@@ -130,8 +130,10 @@ const dadosTemplate = z.strictObject({
 });
 const consultaTemplates = paginacao(
   z.object({
-    categoria: categoria.optional(),
+    categoria: z.union([categoria, z.literal("SEM_CATEGORIA")]).optional(),
     canal: z.enum(["WHATSAPP", "EMAIL"]).optional(),
+    origem: z.enum(["CURCIOL", "META"]).optional(),
+    habilitado: z.enum(["0", "1"]).optional(),
   }),
   ["descricao", "categoria", "tipoTemplate"],
 );
@@ -243,8 +245,16 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
       eq(tabela.escritorioId, escritorioId),
       isNull(tabela.excluidoEm),
       or(isNull(tabela.metaStatus), ne(tabela.metaStatus, "REMOVIDO")),
-      filtros.categoria ? eq(tabela.categoria, filtros.categoria) : undefined,
+      filtros.categoria === "SEM_CATEGORIA"
+        ? isNull(tabela.categoria)
+        : filtros.categoria
+          ? eq(tabela.categoria, filtros.categoria)
+          : undefined,
       filtros.canal ? eq(tabela.tipoTemplate, filtros.canal) : undefined,
+      filtros.origem ? eq(tabela.origem, filtros.origem) : undefined,
+      filtros.habilitado
+        ? eq(tabela.habilitado, filtros.habilitado === "1")
+        : undefined,
       termo ? ilike(tabela.descricao, "%" + termo + "%") : undefined,
     );
     const coluna =
@@ -258,7 +268,11 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
         .select()
         .from(tabela)
         .where(where)
-        .orderBy((filtros.dir === "desc" ? desc : asc)(coluna), asc(tabela.id))
+        .orderBy(
+          ...(filtros.sort
+            ? [(filtros.dir === "desc" ? desc : asc)(coluna), asc(tabela.id)]
+            : [desc(tabela.id)]),
+        )
         .limit(filtros.pageSize)
         .offset((filtros.page - 1) * filtros.pageSize),
       ctx.db.$count(tabela, where),

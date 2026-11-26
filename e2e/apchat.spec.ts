@@ -83,6 +83,21 @@ test("08/RN-RS-007 02/RN-AG-052: agendamento, saída WhatsApp e resposta SIM no 
     await expect(
       page.getByRole("heading", { name: "Templates de mensagens" }),
     ).toBeVisible();
+    const filtrouOrigem = page.waitForResponse((resposta) => {
+      const url = new URL(resposta.url());
+      return (
+        url.pathname.endsWith("/templates") &&
+        url.searchParams.get("origem") === "META"
+      );
+    });
+    await page
+      .getByRole("combobox", { name: "Filtrar origem" })
+      .selectOption("META");
+    expect((await filtrouOrigem).ok()).toBe(true);
+    await expect(
+      page.getByText("Nenhum template para os filtros"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Limpar filtros (1)" }).click();
     const editar = page
       .getByRole("row")
       .filter({ hasText: "WhatsApp" })
@@ -95,6 +110,14 @@ test("08/RN-RS-007 02/RN-AG-052: agendamento, saída WhatsApp e resposta SIM no 
     await editor.getByRole("button", { name: "Mostrar prévia" }).press("Enter");
     await expect(
       editor.getByText(/Responda SIM para confirmar/u),
+    ).toBeVisible();
+    const texto = editor.getByLabel("Mensagem do template");
+    await texto.fill(
+      (await texto.inputValue()) +
+        "\n\nChegue com dez minutos de antecedência.",
+    );
+    await expect(
+      editor.getByText(/Chegue com dez minutos de antecedência\./u),
     ).toBeVisible();
     if (process.env.CURCIOL_VISUAL_APCHAT === "1") {
       await page.screenshot({
@@ -124,6 +147,10 @@ test("08/RN-RS-007 02/RN-AG-052: agendamento, saída WhatsApp e resposta SIM no 
     const salvar = editor.getByRole("button", { name: "Salvar template" });
     await salvar.scrollIntoViewIfNeeded();
     await expect(salvar).toBeInViewport();
+    await editor.getByRole("button", { name: "Ocultar prévia" }).press("Enter");
+    await expect(
+      editor.getByRole("button", { name: "Mostrar prévia" }),
+    ).toBeFocused();
     await editor.getByRole("button", { name: "Cancelar" }).click();
 
     await page.goto("/agendamentos/agenda");
