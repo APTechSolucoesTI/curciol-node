@@ -35,6 +35,9 @@ export const consultasApchat = {
         and ($9::text = '' or strpos(lower(unaccent(coalesce(t."lastMessage", ''))), lower(unaccent($9))) > 0)
         and ($10::text = '' or strpos(lower(unaccent(coalesce(a.name, ''))), lower(unaccent($10))) > 0)
         and ($11::text = '' or strpos(lower(unaccent(coalesce(f.queue, ''))), lower(unaccent($11))) > 0)
+        and ($16::text = '' or case when $16 ~ '^[0-9()+ .-]+$'
+          then strpos(c.number, regexp_replace($16, '[^0-9]', '', 'g')) > 0
+          else strpos(lower(unaccent(c.name)), lower(unaccent($16))) > 0 end)
     ),
     criterios as (
       select *,

@@ -46,7 +46,9 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
           ? [...basicas, "compensar", "exportar"]
           : programa === "repasses"
           ? ["ver", "ver_todos", "exportar"]
-          : programa === "parcerias-levantamento"
+          : programa === "parcerias-levantamento" ||
+              programa === "configuracoes-apchat-contatos-sem-vinculo" ||
+              programa === "configuracoes-apchat-integracao-contatos"
           ? [...basicas, "exportar"]
           : programa === "financeiro.contas_receber" ||
               programa === "financeiro.contas_pagar"

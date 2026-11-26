@@ -10,12 +10,14 @@ import {
   estadoAgenda,
   mensagem,
   mensagemSaida,
+  pessoaContato,
   usuario,
 } from "../packages/db/src/schema/index.ts";
 import { semearAgenda } from "../packages/db/src/seed/agenda.ts";
 import { semearTemplatesPadrao } from "../packages/db/src/seed/templates.ts";
 import {
   criarCliente,
+  criarPessoa,
   criarProfissional,
 } from "../packages/db/test/fixtures.ts";
 import { cifrar } from "../packages/core/src/cripto.ts";
@@ -30,6 +32,59 @@ import { chaveCriptoE2e, urlBancoE2e, whatsappE2e } from "./ambiente.ts";
 import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
+
+test("08/RN-CT-010: filtra contatos locais e baixa o mesmo resultado em CSV", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    for (const [nome, email] of [
+      ["Contato para exportação", "exportar@example.test"],
+      ["Outro contato fictício", "oculto@example.test"],
+    ]) {
+      const pessoa = await criarPessoa(db, unidade.id, { nome, email });
+      await db.insert(pessoaContato).values({
+        escritorioId: unidade.id,
+        pessoaId: pessoa.id,
+        telefone: "19998765432",
+      });
+    }
+    await page.goto("/configuracoes/apchat/integracao-contatos");
+    await expect(page.getByText("Outro contato fictício")).toBeVisible();
+    await page.getByText("Filtros adicionais", { exact: true }).click();
+    await page.getByLabel("E-mail", { exact: true }).fill("exportar");
+    await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await expect(page.getByText("Outro contato fictício")).toHaveCount(0);
+    await expect(page.getByText("Contato para exportação")).toBeVisible();
+    const baixar = page.getByRole("link", { name: "Exportar CSV" });
+    const arquivo = page.waitForEvent("download");
+    await baixar.click();
+    expect((await arquivo).suggestedFilename()).toBe(
+      "integracao-contatos-apchat.csv",
+    );
+    const href = await baixar.getAttribute("href");
+    const resposta = await page.request.get(href!);
+    expect(await resposta.text()).toContain("Contato para exportação");
+    expect(await resposta.text()).not.toContain("Outro contato fictício");
+    if (process.env.CURCIOL_VISUAL_APCHAT === "1") {
+      for (const width of [1280, 768, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        if (width < 1000)
+          await page.emulateMedia({
+            colorScheme: "dark",
+            reducedMotion: "reduce",
+          });
+        await page.screenshot({
+          path: info.outputPath("filtros-" + width + ".png"),
+        });
+      }
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
 
 test("08/RN-CT-013: abre a conversa e confirma a troca de telefone", async ({
   page,

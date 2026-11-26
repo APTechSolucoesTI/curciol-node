@@ -47,6 +47,7 @@ export type ListaApchat = {
   numeros?: readonly string[];
   ignorados?: readonly number[];
   filtros?: {
+    busca?: string;
     nome?: string;
     numero?: string;
     criado_de?: string;
@@ -284,6 +285,7 @@ export class ApchatBancoPostgres implements ApchatBanco {
       direcao === "asc",
       numeroInteiro(limite, 10, 1, 100),
       numeroInteiro(offset, 0, 0, 2147483647),
+      filtros.busca?.trim() ?? "",
     ]);
     return resultado ?? { itens: [], total: 0 };
   }

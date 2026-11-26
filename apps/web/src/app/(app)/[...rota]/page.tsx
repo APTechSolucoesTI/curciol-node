@@ -44,8 +44,8 @@ export default async function Placeholder({
   if (rota[0] === "configuracoes" && rota[1] === "apchat" && pode("ver")) {
     const escritorioId = ctx.escritorioId;
     if (catalogo === "templates") return <PaginaTemplatesApchat escritorioId={escritorioId} acoes={{ criar: pode("criar"), editar: pode("editar"), excluir: pode("excluir") }} />;
-    if (catalogo === "contatos-sem-vinculo") return <PaginaContatosApchat escritorioId={escritorioId} editar={pode("editar")} />;
-    if (catalogo === "integracao-contatos") return <PaginaSincronizacaoApchat escritorioId={escritorioId} usuarioId={ctx.usuario.id} editar={pode("editar")} />;
+    if (catalogo === "contatos-sem-vinculo") return <PaginaContatosApchat escritorioId={escritorioId} editar={pode("editar")} exportar={pode("exportar")} />;
+    if (catalogo === "integracao-contatos") return <PaginaSincronizacaoApchat escritorioId={escritorioId} usuarioId={ctx.usuario.id} editar={pode("editar")} exportar={pode("exportar")} />;
     if (catalogo === "usuarios-das-integracoes" && ctx.usuario.isAdmin) return <PaginaUsuariosApchat escritorioId={escritorioId} />;
   }
   if (item.programa === "parcerias-levantamento" && pode("ver"))

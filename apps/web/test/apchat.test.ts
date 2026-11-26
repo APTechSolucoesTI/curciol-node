@@ -7,6 +7,7 @@ import {
   apchatUsuario,
   escritorioIntegracao,
   pessoaContato,
+  preferenciaLista,
   templateEscritorio,
 } from "@curciol/db/schema";
 import { ApchatApiFake, ApchatBancoFake } from "@curciol/integrations/apchat";
@@ -32,6 +33,177 @@ beforeEach(() => {
   vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("13/RN-SEG-001: exporta integração de contatos com os filtros e neutraliza fórmulas no CSV", async () => {
+  const { sessao, id, outro } = await sessoes();
+  for (const [escritorioId, nome, email] of [
+    [id, "=Contato fictício", "filtro@example.test"],
+    [id, "Contato sem filtro", "fora@example.test"],
+    [outro, "Outro escritório", "filtro@example.test"],
+  ] as const) {
+    const registro = await criarPessoa(dbTeste, escritorioId, { nome, email });
+    await dbTeste.insert(pessoaContato).values({
+      escritorioId,
+      pessoaId: registro.id,
+      telefone: "19998765432",
+    });
+  }
+  const url = (escritorioId: bigint, formato: string) =>
+    new Request(
+      base +
+        escritorioId +
+        "/sincronizacao/exportar?formato=" +
+        formato +
+        "&email=filtro",
+    );
+  const exportar = (
+    handler: ReturnType<typeof criarApiApchat>,
+    escritorioId = id,
+    formato = "csv",
+  ) =>
+    handler(url(escritorioId, formato), {
+      params: Promise.resolve({
+        escritorio: String(escritorioId),
+        recurso: "sincronizacao",
+        caminho: ["exportar"],
+      }),
+    });
+  expect((await exportar(criarApiApchat(async () => null))).status).toBe(401);
+  expect(
+    (
+      await exportar(
+        criarApiApchat(async () => ({
+          ...sessao,
+          usuario: { ...sessao.usuario, isAdmin: false },
+          permissoes: new Set(["configuracoes-apchat-integracao-contatos:ver"]),
+        })),
+      )
+    ).status,
+  ).toBe(403);
+  const api = criarApiApchat(async () => sessao);
+  expect((await exportar(api, outro)).status).toBe(404);
+  const resposta = await exportar(api);
+  expect(resposta.status).toBe(200);
+  expect(resposta.headers.get("content-type")).toContain("text/csv");
+  const csv = await resposta.text();
+  expect(csv).toContain("'=Contato fictício");
+  expect(csv).toContain("19998765432");
+  expect(csv).not.toContain("Contato sem filtro");
+  expect(csv).not.toContain("Outro escritório");
+  for (const [formato, assinatura] of [
+    ["pdf", "%PDF"],
+    ["xlsx", "PK"],
+  ]) {
+    const arquivo = await exportar(api, id, formato);
+    expect(arquivo.status).toBe(200);
+    expect(arquivo.headers.get("content-disposition")).toContain("." + formato);
+    expect(
+      Buffer.from(await arquivo.arrayBuffer())
+        .subarray(0, assinatura.length)
+        .toString(),
+    ).toBe(assinatura);
+  }
+  await dbTeste.insert(preferenciaLista).values({
+    usuarioId: BigInt(sessao.usuario.id),
+    listKey: "apchat-sincronizacao",
+    config: {
+      order: ["situacao", "nome", "telefone"],
+      visibility: { email: false, telefone: false },
+      pageSize: 10,
+    },
+  });
+  const personalizado = await (await exportar(api)).text();
+  expect(personalizado).toContain('"Situação";"Nome";"Código"');
+  expect(personalizado).not.toContain("filtro@example.test");
+  expect(personalizado).not.toContain("19998765432");
+}, 15_000);
+
+it("08/RN-CT-013: aplica os filtros de contatos remotos e protege tabulação e retorno no CSV", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const banco = new ApchatBancoFake();
+  banco.programar("listar", [
+    {
+      itens: [
+        {
+          id: 1,
+          name: "\tNome de teste",
+          number: "5519998765432",
+          ultima_mensagem: "\rMensagem de teste",
+          ultima_mensagem_em: new Date("2026-11-24T14:30:00Z"),
+        },
+      ],
+      total: 1,
+    },
+  ]);
+  const api = criarApiApchat(async () => sessao, {
+    abrir: async () => ({
+      banco,
+      api: new ApchatApiFake(),
+      espelho: undefined,
+      servidor: "apchat.example.test",
+      fechar: async () => {},
+    }),
+  });
+  const resposta = await api(
+    new Request(
+      base +
+        id +
+        "/contatos/exportar?nome=Ana&q=1234&criado_de=2026-11-20&mensagem=ol%C3%A1&atendente=Bruno&fila=Agenda",
+    ),
+    {
+      params: Promise.resolve({
+        escritorio: String(id),
+        recurso: "contatos",
+        caminho: ["exportar"],
+      }),
+    },
+  );
+  expect(resposta.status).toBe(200);
+  const csv = await resposta.text();
+  expect(csv).toContain("'\tNome de teste");
+  expect(csv).toContain("'\rMensagem de teste");
+  expect(csv).toContain('"Data da última mensagem"');
+  expect(csv).toMatch(/24\/11\/2026,?\s+11:30/u);
+  expect(
+    (
+      await chamar(
+        criarApiApchat(async () => null),
+        id,
+        "contatos",
+        ["exportar"],
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await chamar(
+        criarApiApchat(async () => ({
+          ...sessao,
+          usuario: { ...sessao.usuario, isAdmin: false },
+          permissoes: new Set([
+            "configuracoes-apchat-contatos-sem-vinculo:ver",
+          ]),
+        })),
+        id,
+        "contatos",
+        ["exportar"],
+      )
+    ).status,
+  ).toBe(403);
+  expect((await chamar(api, outro, "contatos", ["exportar"])).status).toBe(404);
+  expect(
+    banco.consultas.find(({ operacao }) => operacao === "listar")?.parametros,
+  ).toEqual(
+    expect.arrayContaining([
+      "Ana",
+      "2026-11-20",
+      "olá",
+      "Bruno",
+      "Agenda",
+      "1234",
+    ]),
+  );
+});
 
 it("08/RN-CT-013 13/RN-SEG-001: lê conversa fictícia e troca apenas o telefone selecionado após confirmação", async () => {
   vi.stubEnv("APP_ENV", "desenvolvimento");

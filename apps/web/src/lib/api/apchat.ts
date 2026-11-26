@@ -21,7 +21,7 @@ import {
 import {
   ignorarContatoApchat,
   lerConversaContatoApchat,
-  listarContatosApchat,
+  prepararConsultaContatosApchat,
   restaurarContatoApchat,
   ticketRecenteDoContatoApchat,
   vincularContatoApchat,
@@ -46,6 +46,7 @@ import {
   preverTemplateWhatsapp,
   salvarTemplate,
 } from "@curciol/core/mensageria/templates";
+import { lerPreferenciaLista } from "@curciol/core/preferencias";
 import {
   apchatUsuario,
   apchatContatoLog,
@@ -60,8 +61,9 @@ import {
   usuario,
   usuarioEscritorio,
 } from "@curciol/db/schema";
-import type { ApchatBanco } from "@curciol/integrations/apchat";
+import type { ApchatBanco, ListaApchat } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { formatarDocumentoPessoa } from "@curciol/shared/pessoas";
 import {
   and,
   asc,
@@ -151,9 +153,28 @@ const consultaContatos = paginacao(
       .enum(["SEM_VINCULO", "VINCULADOS", "IGNORADOS"])
       .default("SEM_VINCULO"),
     numero: z.string().max(40).optional(),
+    nome: z.string().trim().max(120).optional(),
+    criado_de: z.iso.date().optional(),
+    criado_ate: z.iso.date().optional(),
+    mensagem: z.string().trim().max(120).optional(),
+    atendente: z.string().trim().max(120).optional(),
+    fila: z.string().trim().max(120).optional(),
   }),
   ["name", "number", "criado_em", "ultima_mensagem", "atendente", "fila"],
 );
+const dataContatos = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+function formatarDataContato(valor: unknown) {
+  if (typeof valor !== "string" && !(valor instanceof Date)) return "";
+  const data = new Date(valor);
+  return Number.isFinite(data.getTime()) ? dataContatos.format(data) : "";
+}
+function textoContato(valor: unknown) {
+  return typeof valor === "string" ? valor : "";
+}
 const envio = z.strictObject({
   templateId: idSchema,
   destino: z.string().trim().max(30).optional(),
@@ -426,24 +447,93 @@ async function contatos(
       )
       .orderBy(desc(pessoaContato.principal), asc(pessoaContato.id));
   }
-  if (request.method === "GET" && !caminho.length) {
+  if (
+    request.method === "GET" &&
+    (!caminho.length || (recurso === "exportar" && caminho.length === 1))
+  ) {
+    const exportacao = recurso === "exportar";
+    if (exportacao) exigir(ctx, programas.contatos + ":exportar");
     const filtros = validar(
       consultaContatos,
       Object.fromEntries(new URL(request.url).searchParams),
     );
-    const lista = await comApchat(ctx, dependencias, ({ banco }) =>
-      listarContatosApchat(ctx.db, escritorioId, banco, {
-        situacao: filtros.situacao,
-        filtros: { nome: filtros.q?.slice(0, 120), numero: filtros.numero },
-        ordem: filtros.sort as Parameters<
-          typeof listarContatosApchat
-        >[3]["ordem"],
-        direcao: filtros.dir,
-        offset: (filtros.page - 1) * filtros.pageSize,
-        limite: filtros.pageSize,
-      }),
-    );
-    return { ...lista, page: filtros.page, pageSize: filtros.pageSize };
+    if (
+      filtros.criado_de &&
+      filtros.criado_ate &&
+      filtros.criado_de > filtros.criado_ate
+    )
+      throw new ErroNegocio(
+        "intervalo_invalido",
+        "A data inicial deve ser anterior ou igual à final.",
+        400,
+      );
+    return comApchat(ctx, dependencias, async ({ banco }) => {
+      const consultar = await prepararConsultaContatosApchat(
+        ctx.db,
+        escritorioId,
+        banco,
+      );
+      const listar = (offset: number, limite: number) =>
+        consultar({
+          situacao: filtros.situacao,
+          filtros: {
+            nome: filtros.nome,
+            busca: filtros.q?.trim().slice(0, 120),
+            numero: filtros.numero,
+            criado_de: filtros.criado_de,
+            criado_ate: filtros.criado_ate,
+            mensagem: filtros.mensagem,
+            atendente: filtros.atendente,
+            fila: filtros.fila,
+          },
+          ordem: filtros.sort as ListaApchat["ordem"],
+          direcao: filtros.dir,
+          offset,
+          limite,
+        });
+      if (!exportacao) {
+        const lista = await listar(
+          (filtros.page - 1) * filtros.pageSize,
+          filtros.pageSize,
+        );
+        return { ...lista, page: filtros.page, pageSize: filtros.pageSize };
+      }
+      const linhas: string[][] = [];
+      for (let offset = 0; ; offset += 100) {
+        request.signal.throwIfAborted();
+        const { itens, total } = await listar(offset, 100);
+        for (const item of itens)
+          linhas.push([
+            item.name ?? "",
+            item.number ?? "",
+            formatarDataContato(item.criado_em),
+            textoContato(item.ultima_mensagem),
+            formatarDataContato(item.ultima_mensagem_em),
+            textoContato(item.atendente),
+            textoContato(item.fila),
+          ]);
+        if (!itens.length || offset + itens.length >= total) break;
+      }
+      const { relatorioTabela } = await import("@curciol/documents/tabela");
+      return relatorioTabela(
+        "csv",
+        {
+          titulo: "Contatos do APChat",
+          nome: "contatos-apchat",
+          colunas: [
+            "Nome",
+            "Telefone",
+            "Criado em",
+            "Última mensagem",
+            "Data da última mensagem",
+            "Atendente",
+            "Fila",
+          ],
+          larguras: [120, 80, 80, "*", 80, 90, 80],
+        },
+        linhas,
+      );
+    });
   }
   if (request.method === "DELETE" && acao === "ignorar" && caminho.length === 2)
     return restaurarContatoApchat(ctx, idRemoto(recurso));
@@ -810,20 +900,36 @@ export function criarApiApchat(
           return templates(ctx, request, caminho);
         case "contatos":
           return contatos(ctx, request, caminho, dependencias);
-        case "sincronizacao":
+        case "sincronizacao": {
           exigir(
             ctx,
             programas.sincronizacao +
               (request.method === "POST" ? ":editar" : ":ver"),
           );
-          if (request.method === "GET" && caminho.length === 1)
+          const exportarSincronizacao =
+            recurso === "exportar" && caminho.length === 1;
+          if (
+            request.method === "GET" &&
+            caminho.length === 1 &&
+            !exportarSincronizacao
+          )
             return lerDetalheSincronizacaoApchat(ctx, id(recurso));
-          if (request.method === "GET" && !caminho.length) {
+          if (
+            request.method === "GET" &&
+            (!caminho.length || exportarSincronizacao)
+          ) {
+            if (exportarSincronizacao)
+              exigir(ctx, programas.sincronizacao + ":exportar");
             const consulta = validar(
               paginacao(
                 z.object({
                   lote: z.literal("1").optional(),
                   depois: idSchema.optional(),
+                  nome: z.string().trim().max(120).optional(),
+                  documento: z.string().max(30).optional(),
+                  email: z.string().trim().max(120).optional(),
+                  telefone: z.string().max(40).optional(),
+                  formato: z.enum(["csv", "pdf", "xlsx"]).optional(),
                   situacao: z
                     .enum(["NUNCA", "SUCESSO", "PENDENTE", "ERRO", "IGNORADO"])
                     .optional(),
@@ -837,6 +943,10 @@ export function criarApiApchat(
               ?.trim()
               .slice(0, 120)
               .replace(/[\\%_]/gu, "\\$&");
+            const pesquisa = (valor: string) =>
+              "%" + valor.replace(/[\\%_]/gu, "\\$&") + "%";
+            const documento = consulta.documento?.replace(/\D/gu, "");
+            const telefone = consulta.telefone?.replace(/\D/gu, "");
             const telefonesDaPessoa = and(
               eq(pessoaContato.escritorioId, escritorioId),
               eq(pessoaContato.pessoaId, pessoa.id),
@@ -851,6 +961,28 @@ export function criarApiApchat(
             const where = and(
               eq(pessoa.escritorioId, escritorioId),
               isNull(pessoa.excluidoEm),
+              consulta.nome
+                ? ilike(pessoa.nome, pesquisa(consulta.nome))
+                : undefined,
+              consulta.email
+                ? ilike(pessoa.email, pesquisa(consulta.email))
+                : undefined,
+              documento
+                ? ilike(pessoa.cpfCnpj, pesquisa(documento))
+                : undefined,
+              telefone
+                ? exists(
+                    ctx.db
+                      .select({ id: pessoaContato.id })
+                      .from(pessoaContato)
+                      .where(
+                        and(
+                          telefonesDaPessoa,
+                          ilike(digitosContato, pesquisa(telefone)),
+                        ),
+                      ),
+                  )
+                : undefined,
               consulta.lote && consulta.depois
                 ? gt(pessoa.id, consulta.depois)
                 : undefined,
@@ -885,7 +1017,7 @@ export function criarApiApchat(
                   )
                 : undefined,
             );
-            if (consulta.lote) {
+            if (consulta.lote && !exportarSincronizacao) {
               const itens = await ctx.db
                 .select({ id: pessoa.id })
                 .from(pessoa)
@@ -894,8 +1026,22 @@ export function criarApiApchat(
                 .limit(consulta.pageSize);
               return { itens };
             }
+            const telefoneAtivo = ctx.db
+              .select({ telefone: pessoaContato.telefone })
+              .from(pessoaContato)
+              .where(
+                and(
+                  telefonesDaPessoa,
+                  sql`${digitosContato} ~ '^(55)?[1-9]{2}([0-9]{8}|9[0-9]{8})$'`,
+                ),
+              )
+              .orderBy(desc(pessoaContato.principal), asc(pessoaContato.id))
+              .limit(1)
+              .as("telefone_ativo");
             const coluna =
-              consulta.sort === "telefone" ? pessoa.telefone : pessoa.nome;
+              consulta.sort === "telefone"
+                ? telefoneAtivo.telefone
+                : pessoa.nome;
             const porNumero = ctx.db
               .selectDistinctOn([apchatContatoLog.numero], {
                 id: apchatContatoLog.id,
@@ -955,12 +1101,12 @@ export function criarApiApchat(
               eq(apchatFila.escritorioId, escritorioId),
               isNull(apchatFila.encerradoEm),
             );
-            const [itens, total, totalFila, fila] = await Promise.all([
+            const listar = (limite: number, offset: number) =>
               ctx.db
                 .select({
                   id: pessoa.id,
                   nome: pessoa.nome,
-                  telefone: pessoa.telefone,
+                  telefone: telefoneAtivo.telefone,
                   cpfCnpj: pessoa.cpfCnpj,
                   email: pessoa.email,
                   situacao: ultimo.situacao,
@@ -968,14 +1114,91 @@ export function criarApiApchat(
                   detalhe: ultimo.detalhe,
                 })
                 .from(pessoa)
+                .leftJoinLateral(telefoneAtivo, sql`true`)
                 .leftJoinLateral(ultimo, sql`true`)
                 .where(filtro)
                 .orderBy(
                   (consulta.dir === "desc" ? desc : asc)(coluna),
                   asc(pessoa.id),
                 )
-                .limit(consulta.pageSize)
-                .offset((consulta.page - 1) * consulta.pageSize),
+                .limit(limite)
+                .offset(offset);
+            if (exportarSincronizacao) {
+              const linhas: string[][] = [];
+              const preferencia = await lerPreferenciaLista(
+                ctx,
+                "apchat-sincronizacao",
+              );
+              type Registro = Awaited<ReturnType<typeof listar>>[number];
+              const rotulos = {
+                SUCESSO: "Sincronizado",
+                PENDENTE: "Pendente",
+                ERRO: "Erro",
+                IGNORADO: "Não sincronizado",
+              };
+              const colunas = {
+                id: ["Código", 33, (item) => String(item.id)],
+                nome: ["Nome", "*", (item) => item.nome],
+                cpfCnpj: [
+                  "CPF/CNPJ",
+                  69,
+                  (item) => formatarDocumentoPessoa(item.cpfCnpj ?? ""),
+                ],
+                telefone: ["Telefone", 62, (item) => item.telefone ?? ""],
+                email: ["E-mail", "*", (item) => item.email ?? ""],
+                situacao: [
+                  "Situação",
+                  54,
+                  (item) =>
+                    item.situacao
+                      ? rotulos[item.situacao]
+                      : "Nunca sincronizado",
+                ],
+                ultimaSincronizacao: [
+                  "Última sincronização",
+                  67,
+                  (item) => formatarDataContato(item.ultimaSincronizacao),
+                ],
+                detalhe: ["Detalhe", "*", (item) => item.detalhe ?? ""],
+              } satisfies Record<
+                string,
+                [string, number | "*", (item: Registro) => string]
+              >;
+              const ordem = new Set([
+                ...(preferencia?.order ?? []),
+                ...Object.keys(colunas),
+              ]);
+              const visiveis = [...ordem].flatMap((id) =>
+                Object.hasOwn(colunas, id) &&
+                (id === "nome" || preferencia?.visibility[id] !== false)
+                  ? [colunas[id as keyof typeof colunas]]
+                  : [],
+              );
+              for (let offset = 0; ; offset += 100) {
+                request.signal.throwIfAborted();
+                const itens = await listar(100, offset);
+                for (const item of itens)
+                  linhas.push(visiveis.map(([, , valor]) => valor(item)));
+                if (itens.length < 100) break;
+              }
+              const { relatorioTabela } =
+                await import("@curciol/documents/tabela");
+              return relatorioTabela(
+                consulta.formato ?? "csv",
+                {
+                  titulo: "Integração de contatos",
+                  nome: "integracao-contatos-apchat",
+                  colunas: visiveis.map(([rotulo]) => rotulo),
+                  larguras: visiveis.map(([, largura]) => largura),
+                },
+                linhas,
+              );
+            }
+            const [itens, total, totalFila, fila] = await Promise.all([
+              listar(
+                consulta.pageSize,
+                (consulta.page - 1) * consulta.pageSize,
+              ),
               situacao
                 ? ctx.db
                     .select({ total: count() })
@@ -1015,6 +1238,7 @@ export function criarApiApchat(
             });
           }
           break;
+        }
         case "usuarios":
           return usuarios(ctx, request, caminho, dependencias);
         case "historico":

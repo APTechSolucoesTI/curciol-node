@@ -41,6 +41,15 @@ export async function listarContatosApchat(
   banco: Pick<ApchatBanco, "listar">,
   entrada: Omit<ListaApchat, "ids" | "numeros" | "ignorados">,
 ) {
+  const listar = await prepararConsultaContatosApchat(db, escritorioId, banco);
+  return listar(entrada);
+}
+
+export async function prepararConsultaContatosApchat(
+  db: Banco,
+  escritorioId: bigint,
+  banco: Pick<ApchatBanco, "listar">,
+) {
   const [locais, excluidos] = await Promise.all([
     db
       .select({ numero: pessoaContato.telefone, id: pessoaContato.idapchat })
@@ -70,15 +79,17 @@ export async function listarContatosApchat(
   const numeros = variantesLocais(
     numerosCanonicos(locais.map(({ numero }) => numero)),
   );
-  return banco.listar({
-    ...entrada,
-    ids,
-    numeros,
-    ignorados: excluidos.flatMap(({ id }) => {
-      const numero = idApchat(String(id));
-      return numero == null ? [] : [numero];
-    }),
+  const ignoradosRemotos = excluidos.flatMap(({ id }) => {
+    const numero = idApchat(String(id));
+    return numero == null ? [] : [numero];
   });
+  return (entrada: Omit<ListaApchat, "ids" | "numeros" | "ignorados">) =>
+    banco.listar({
+      ...entrada,
+      ids,
+      numeros,
+      ignorados: ignoradosRemotos,
+    });
 }
 
 export async function ignorarContatoApchat(

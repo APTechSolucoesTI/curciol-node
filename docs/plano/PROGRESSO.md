@@ -79,6 +79,7 @@
 | 2026-11-26 | Revisão 10 | Filtros de origem, habilitação e categoria vazia, prévia de WhatsApp atualizada durante a edição e proteção dos templates de somente leitura. Lint, typecheck, 607 testes, build, 23 E2E e verificador das 68 RN passaram. | fix(apchat): completar filtros e prévia dos templates |
 | 2026-11-26 | Revisão 10 | Situação por telefone ativo, fila, detalhe e retomada da sincronização de contatos. Lint, typecheck, 608 testes, build, 24 E2E e verificador das 68 RN passaram. | feat(apchat): detalhar e retomar sincronização de contatos |
 | 2026-11-26 | Revisão 10 | Conversa dos contatos sem vínculo, abertura do ticket pelo app e troca de telefone com confirmação e transferência em fila. Lint, typecheck, 609 testes, build, 25 E2E e verificador das 68 RN passaram. | feat(apchat): abrir conversas e confirmar troca de telefone |
+| 2026-11-26 | Revisão 10 | Filtros e exportações de contatos por escritório, com seleção de telefone válido, preferências de colunas e CSV protegido. Lint, typecheck, 611 testes, build, 26 E2E e verificador das 68 RN passaram. | feat(apchat): filtrar e exportar contatos |
 
 ## Autorrevisão PRE.1
 
@@ -234,4 +235,5 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - Os templates têm filtros por origem, habilitação e categoria vazia. A prévia aberta acompanha a edição, cancela consultas obsoletas e devolve o foco ao ser ocultada. A API recusa a exclusão dos templates protegidos, inclusive por administradores.
 - A integração de contatos mostra situação, fila e histórico por escritório. A sincronização percorre lotes de até 100 cadastros e guarda, na sessão do navegador, o último lote confirmado por usuário e escritório.
 - A lista de contatos sem vínculo abre a conversa em leitura, incluindo mensagens arquivadas e cópias WABA sem contato na mensagem. A troca confere os dois telefones da confirmação e registra a transferência do histórico na fila junto da alteração do cadastro. O link abre o ticket recente elegível pelo protocolo do app e revalida a visibilidade pelo vínculo do atendente.
-- Ainda faltam as exportações e os filtros individuais de contatos, a criação de cadastro a partir do contato sem vínculo e a criação de templates de resposta diretamente no editor.
+- As telas de contatos têm filtros por campo. A exportação usa os mesmos filtros da listagem e exige a ação de exportar. A integração de contatos gera CSV, PDF e XLSX com a ordem e visibilidade das colunas configuradas pelo usuário. A lista de contatos sem vínculo gera CSV com a data da última mensagem e proteção contra fórmulas. PEND-074 registra o formato da planilha.
+- Ainda faltam a criação de cadastro a partir do contato sem vínculo e a criação de templates de resposta diretamente no editor.

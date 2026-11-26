@@ -1,6 +1,7 @@
 "use client";
 
 import { formatarDocumentoPessoa } from "@curciol/shared/pessoas";
+import { formatarTelefonePessoa } from "@curciol/shared/telefone";
 import {
   Button,
   ConfigurableTable,
@@ -41,6 +42,9 @@ type Contato = {
   name?: string | null;
   number?: string | null;
   ultima_mensagem?: string | null;
+  ultima_mensagem_em?: string | null;
+  criado_em?: string | null;
+  ticket_id?: number | null;
   atendente?: string | null;
   fila?: string | null;
 };
@@ -52,6 +56,107 @@ type Pessoa = {
 };
 const select =
   "h-10 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+type CampoFiltro = readonly [
+  nome: string,
+  rotulo: string,
+  tipo?: "date" | "email",
+];
+const filtrosRemotos: CampoFiltro[] = [
+  ["nome", "Nome no APChat"],
+  ["numero", "Telefone"],
+  ["criado_de", "Criado a partir de", "date"],
+  ["criado_ate", "Criado até", "date"],
+  ["mensagem", "Última mensagem"],
+  ["atendente", "Atendente"],
+  ["fila", "Fila"],
+];
+const filtrosLocais: CampoFiltro[] = [
+  ["nome", "Nome"],
+  ["documento", "CPF/CNPJ"],
+  ["email", "E-mail"],
+  ["telefone", "Telefone"],
+];
+
+function FiltrosContatos({
+  campos,
+  valores,
+  aplicar,
+}: {
+  campos: CampoFiltro[];
+  valores: Record<string, string>;
+  aplicar: (valores: Record<string, string>) => void;
+}) {
+  const prefixo = useId();
+  const [rascunho, setRascunho] = useState(valores);
+  const datasInvalidas =
+    rascunho.criado_de &&
+    rascunho.criado_ate &&
+    rascunho.criado_de > rascunho.criado_ate;
+  const ativos = Object.keys(valores).length;
+  return (
+    <details className="min-w-0 rounded-md border bg-card px-2 py-1">
+      <summary className="cursor-pointer rounded px-1 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        {ativos ? `Filtros adicionais (${ativos})` : "Filtros adicionais"}
+      </summary>
+      <form
+        className="mt-2 space-y-2"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          if (datasInvalidas) return;
+          aplicar(
+            Object.fromEntries(
+              Object.entries(rascunho)
+                .filter(([, valor]) => valor.trim())
+                .map(([campo, valor]) => [campo, valor.trim()]),
+            ),
+          );
+        }}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          {campos.map(([nome, rotulo, tipo]) => (
+            <div key={nome} className="min-w-0 space-y-1">
+              <Label htmlFor={prefixo + nome}>{rotulo}</Label>
+              <Input
+                id={prefixo + nome}
+                type={tipo ?? "text"}
+                maxLength={120}
+                value={rascunho[nome] ?? ""}
+                onChange={(evento) =>
+                  setRascunho((atual) => ({
+                    ...atual,
+                    [nome]: evento.target.value,
+                  }))
+                }
+              />
+            </div>
+          ))}
+        </div>
+        {datasInvalidas && (
+          <p role="alert" className="text-sm text-destructive">
+            A data inicial deve ser anterior ou igual à final.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" disabled={Boolean(datasInvalidas)}>
+            Aplicar filtros
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setRascunho({});
+              aplicar({});
+            }}
+          >
+            Limpar filtros adicionais
+          </Button>
+        </div>
+      </form>
+    </details>
+  );
+}
 
 function FormularioVinculo({
   url,
@@ -401,13 +506,16 @@ function ConversaContato({
 export function PaginaContatosApchat({
   escritorioId,
   editar,
+  exportar,
 }: {
   escritorioId: number;
   editar: boolean;
+  exportar: boolean;
 }) {
   const url = apiApchat(escritorioId, "contatos");
   const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
   const [q, setBusca] = useState("");
+  const [filtros, setFiltros] = useState<Record<string, string>>({});
   const [situacao, setSituacao] = useState("SEM_VINCULO");
   const [contato, setContato] = useState<Contato>();
   const [modo, setModo] = useState<"conversa" | "vincular" | "trocar">(
@@ -417,14 +525,12 @@ export function PaginaContatosApchat({
   const [erroAcao, setErroAcao] = useState("");
   const [mutacao, setMutacao] = useState<number>();
   const ocupado = useRef(false);
-  const estado = usarApchat<ListaApchat<Contato>>(
-    url +
-      queryApchat(consulta, {
-        situacao,
-        q: /^[\d()+ .-]+$/u.test(q) ? undefined : q,
-        numero: /^[\d()+ .-]+$/u.test(q) ? q : undefined,
-      }),
-  );
+  const query = queryApchat(consulta, {
+    ...filtros,
+    situacao,
+    q,
+  });
+  const estado = usarApchat<ListaApchat<Contato>>(url + query);
   async function ignorar(id: number, restaurar: boolean) {
     if (ocupado.current) return;
     ocupado.current = true;
@@ -501,18 +607,68 @@ export function PaginaContatosApchat({
       accessorKey: "name",
       identificadora: true,
     },
-    { id: "number", header: "Telefone", accessorKey: "number" },
+    {
+      id: "number",
+      header: "Telefone",
+      accessorKey: "number",
+      cell: ({ row }) => {
+        const numero = row.original.number;
+        return numero
+          ? formatarTelefonePessoa(numero.replace(/^55(?=\d{10,11}$)/u, ""))
+          : "—";
+      },
+    },
+    {
+      id: "criado_em",
+      header: "Criado em",
+      accessorKey: "criado_em",
+      cell: ({ row }) =>
+        row.original.criado_em
+          ? (formatarDataApchat(row.original.criado_em) ?? "—")
+          : "—",
+    },
     {
       id: "ultima_mensagem",
       header: "Última mensagem",
       accessorKey: "ultima_mensagem",
+      cell: ({ row }) => {
+        const {
+          ultima_mensagem: texto,
+          ultima_mensagem_em: dia,
+          ticket_id: ticket,
+        } = row.original;
+        if (!ticket && !texto) return "Sem conversa";
+        return (
+          <div>
+            {dia && (
+              <div className="whitespace-nowrap text-muted-foreground">
+                {formatarDataApchat(dia)}
+              </div>
+            )}
+            {texto && (
+              <span title={texto}>
+                {texto.length > 70 ? texto.slice(0, 70) + "…" : texto}
+              </span>
+            )}
+          </div>
+        );
+      },
     },
     { id: "atendente", header: "Atendente", accessorKey: "atendente" },
     { id: "fila", header: "Fila", accessorKey: "fila" },
   ];
   return (
     <PageContainer>
-      <PageHeader title="Contatos do APChat" />
+      <PageHeader
+        title="Contatos do APChat"
+        actions={
+          exportar && (
+            <Button asChild variant="outline">
+              <a href={url + "/exportar" + query}>Exportar CSV</a>
+            </Button>
+          )
+        }
+      />
       {mensagem && (
         <p role="status" className="text-sm">
           {mensagem}
@@ -537,7 +693,7 @@ export function PaginaContatosApchat({
           empty={
             <EmptyState
               title={
-                q
+                q || Object.keys(filtros).length
                   ? "Nenhum contato para a busca"
                   : "Nenhum contato nesta situação"
               }
@@ -566,6 +722,14 @@ export function PaginaContatosApchat({
                 <option value="VINCULADOS">Vinculados</option>
                 <option value="IGNORADOS">Ignorados</option>
               </select>
+              <FiltrosContatos
+                campos={filtrosRemotos}
+                valores={filtros}
+                aplicar={(novos) => {
+                  setFiltros(novos);
+                  setConsulta((atual) => ({ ...atual, page: 1 }));
+                }}
+              />
             </div>
           }
         />
@@ -774,10 +938,12 @@ export function PaginaSincronizacaoApchat({
   escritorioId,
   usuarioId,
   editar,
+  exportar,
 }: {
   escritorioId: number;
   usuarioId: number;
   editar: boolean;
+  exportar: boolean;
 }) {
   const url = apiApchat(escritorioId, "sincronizacao");
   const chaveLote =
@@ -786,6 +952,7 @@ export function PaginaSincronizacaoApchat({
   const [busca, setBusca] = useState("");
   const [progresso, setProgresso] = useState<string>();
   const [situacao, setSituacao] = useState("");
+  const [filtros, setFiltros] = useState<Record<string, string>>({});
   const [falha, setFalha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const emCurso = useRef(false);
@@ -793,7 +960,7 @@ export function PaginaSincronizacaoApchat({
   const [retomada, setRetomada] = useState<PosicaoLote>();
   const [detalhe, setDetalhe] = useState<RegistroSincronizacao>();
   const estado = usarApchat<ListaSincronizacao>(
-    url + queryApchat(consulta, { q: busca, situacao }),
+    url + queryApchat(consulta, { ...filtros, q: busca, situacao }),
   );
   useEffect(() => {
     let ativa = true;
@@ -929,14 +1096,27 @@ export function PaginaSincronizacaoApchat({
         </div>
       ),
     },
+    {
+      id: "id",
+      header: "Código",
+      accessorKey: "id",
+      enableSorting: false,
+      numerica: true,
+    },
     { id: "nome", header: "Pessoa", accessorKey: "nome", identificadora: true },
-    { id: "telefone", header: "Telefone", accessorKey: "telefone" },
     {
       id: "cpfCnpj",
       header: "CPF/CNPJ",
       enableSorting: false,
       cell: ({ row }) =>
         formatarDocumentoPessoa(row.original.cpfCnpj ?? "") || "—",
+    },
+    { id: "telefone", header: "Telefone", accessorKey: "telefone" },
+    {
+      id: "email",
+      header: "E-mail",
+      accessorKey: "email",
+      enableSorting: false,
     },
     {
       id: "situacao",
@@ -949,12 +1129,6 @@ export function PaginaSincronizacaoApchat({
             : { label: "Nunca sincronizado", status: "default" })}
         />
       ),
-    },
-    {
-      id: "email",
-      header: "E-mail",
-      accessorKey: "email",
-      enableSorting: false,
     },
     {
       id: "ultimaSincronizacao",
@@ -983,19 +1157,40 @@ export function PaginaSincronizacaoApchat({
       <PageHeader
         title="Integração de contatos"
         actions={
-          editar && (
-            <ConfirmDialog
-              trigger={
-                <Button disabled={ocupado}>
-                  <RefreshCw aria-hidden="true" /> Sincronizar todos
+          <>
+            {exportar &&
+              (["csv", "pdf", "xlsx"] as const).map((formato) => (
+                <Button key={formato} asChild variant="outline">
+                  <a
+                    href={
+                      url +
+                      "/exportar" +
+                      queryApchat(consulta, {
+                        ...filtros,
+                        q: busca,
+                        situacao,
+                        formato,
+                      })
+                    }
+                  >
+                    Exportar {formato.toUpperCase()}
+                  </a>
                 </Button>
-              }
-              title="Sincronizar todos os contatos?"
-              description="Os cadastros com telefone válido deste escritório serão processados em lotes."
-              confirmLabel="Sincronizar"
-              onConfirm={() => sincronizar()}
-            />
-          )
+              ))}
+            {editar && (
+              <ConfirmDialog
+                trigger={
+                  <Button disabled={ocupado}>
+                    <RefreshCw aria-hidden="true" /> Sincronizar todos
+                  </Button>
+                }
+                title="Sincronizar todos os contatos?"
+                description="Os cadastros com telefone válido deste escritório serão processados em lotes."
+                confirmLabel="Sincronizar"
+                onConfirm={() => sincronizar()}
+              />
+            )}
+          </>
         }
       />
       {editar && retomada && !ocupado && (
@@ -1060,7 +1255,7 @@ export function PaginaSincronizacaoApchat({
           empty={
             <EmptyState
               title={
-                busca || situacao
+                busca || situacao || Object.keys(filtros).length
                   ? "Nenhum cadastro para a busca"
                   : "Nenhum cadastro elegível"
               }
@@ -1093,6 +1288,14 @@ export function PaginaSincronizacaoApchat({
                   </option>
                 ))}
               </select>
+              <FiltrosContatos
+                campos={filtrosLocais}
+                valores={filtros}
+                aplicar={(novos) => {
+                  setFiltros(novos);
+                  setConsulta((atual) => ({ ...atual, page: 1 }));
+                }}
+              />
             </div>
           }
         />

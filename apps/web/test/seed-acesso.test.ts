@@ -29,6 +29,8 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     levantamentos: ["ver", "gerar"],
     repasses: ["ver", "ver_todos", "exportar"],
     "parcerias-levantamento": [...basicas, "exportar"],
+    "configuracoes-apchat-contatos-sem-vinculo": [...basicas, "exportar"],
+    "configuracoes-apchat-integracao-contatos": [...basicas, "exportar"],
     agendamentos: [...basicas, "exportar"],
     atendimento: [...basicas, "reabrir", "exportar"],
     contratos: [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"],
