@@ -14,6 +14,7 @@ import {
   bloquearContatosDoEscritorio,
   salvarContatosPessoa,
 } from "../pessoas/contato.service.ts";
+import { normalizarTelefonePessoa } from "../pessoas/telefone.rules.ts";
 import {
   enfileirarContatoApchat,
   contatosDoNumero,
@@ -181,6 +182,7 @@ export async function lerConversaContatoApchat(
       ).values(),
     ],
     possuiTelefone: Boolean(numero),
+    telefoneCadastro: normalizarTelefonePessoa(contato.number),
     ticketId: idApchat(contato.ticketId),
     mensagens: conversa
       .filter((item) => !opcaoApchatLigada(item.isDeleted))

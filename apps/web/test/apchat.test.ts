@@ -272,6 +272,7 @@ it("08/RN-CT-013 13/RN-SEG-001: lê conversa fictícia e troca apenas o telefone
     await (await chamar(operador, id, "contatos", ["90"])).json(),
   ).toMatchObject({
     contato: { id: 90, nome: "Contato remoto" },
+    telefoneCadastro: "19998765433",
     mensagens: [{ id: "3", texto: "Mensagem fictícia", arquivada: true }],
   });
   expect(

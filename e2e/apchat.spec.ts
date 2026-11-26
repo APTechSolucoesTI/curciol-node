@@ -214,6 +214,94 @@ test("08/RN-CT-013: abre a conversa e confirma a troca de telefone", async ({
   expect(postagens).toEqual([false, true]);
 });
 
+test("08/RN-CT-013 e 01/RN-PES-007: cria cliente a partir da conversa do APChat", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const { unidade } = await prepararConta(page);
+  const raiz = "/api/apchat/" + unidade.id + "/contatos";
+  const contato = {
+    id: 95,
+    name: "Ana do atendimento",
+    number: "5519998765433",
+  };
+  await page.route(
+    (url) => url.pathname === raiz || url.pathname === raiz + "/95",
+    (route) =>
+      route.fulfill({
+        json:
+          new URL(route.request().url()).pathname === raiz
+            ? { itens: [contato], total: 1, page: 1, pageSize: 10 }
+            : {
+                contato: { nome: contato.name, numero: contato.number },
+                possuiTelefone: true,
+                telefoneCadastro: "19998765433",
+                cadastros: [],
+                ticketId: null,
+                mensagens: [],
+              },
+      }),
+  );
+  await page.goto("/configuracoes/apchat/contatos-sem-vinculo");
+  await page
+    .getByRole("button", { name: "Visualizar " + contato.name })
+    .press("Enter");
+  const conversa = page.getByRole("dialog", { name: "Conversa do APChat" });
+  await conversa
+    .getByRole("button", { name: "Criar novo cadastro" })
+    .press("Enter");
+  await page
+    .getByRole("menuitem", { name: "Cliente", exact: true })
+    .press("Enter");
+  const cadastro = page.getByRole("dialog", { name: "Cadastro de cliente" });
+  await expect(
+    cadastro.getByRole("textbox", { name: "Nome", exact: true }),
+  ).toHaveValue("ANA DO ATENDIMENTO", { timeout: 20_000 });
+  await expect(
+    cadastro.getByLabel("Telefone principal", { exact: true }),
+  ).toHaveValue("(19) 99876-5433");
+  if (process.env.CURCIOL_VISUAL_APCHAT === "1") {
+    for (const width of [1280, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width < 1000)
+        await page.emulateMedia({
+          colorScheme: "dark",
+          reducedMotion: "reduce",
+        });
+      expect(
+        await cadastro.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("cadastro-" + width + ".png"),
+      });
+    }
+  }
+  await cadastro.getByLabel("CPF", { exact: true }).fill("111.444.777-35");
+  const postagem = page.waitForResponse(
+    (resposta) =>
+      new URL(resposta.url()).pathname === "/api/pessoas/clientes" &&
+      resposta.request().method() === "POST",
+  );
+  await cadastro.getByRole("button", { name: "Salvar cadastro" }).click();
+  const resposta = await postagem;
+  expect(resposta.status()).toBe(201);
+  expect(resposta.request().postDataJSON()).toMatchObject({
+    nome: "ANA DO ATENDIMENTO",
+    telefone: "(19) 99876-5433",
+  });
+  await expect(cadastro).toHaveCount(0);
+  await expect(
+    conversa.getByRole("status").getByText("Cadastro salvo.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    conversa.getByRole("button", { name: "Criar novo cadastro" }),
+  ).toBeFocused();
+  await conversa
+    .getByRole("button", { name: "Voltar para a lista" })
+    .press("Enter");
+  await expect(conversa).toHaveCount(0);
+});
+
 test("08/RN-CT-010: retoma a sincronização após recarregar a página", async ({
   page,
 }, info) => {

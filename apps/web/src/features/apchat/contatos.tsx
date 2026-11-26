@@ -1,6 +1,10 @@
 "use client";
 
-import { formatarDocumentoPessoa } from "@curciol/shared/pessoas";
+import {
+  formatarDocumentoPessoa,
+  papeisPessoa,
+  type SecaoPessoa,
+} from "@curciol/shared/pessoas";
 import { formatarTelefonePessoa } from "@curciol/shared/telefone";
 import {
   Button,
@@ -12,20 +16,32 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   EmptyState,
   Input,
   Label,
   PageContainer,
   PageHeader,
   SearchInput,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
   StatusBadge,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
 import { Eye, Link2, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
+import { abaInicial } from "../pessoas/dados";
+import { ConteudoPessoa } from "../pessoas/lista";
 import {
   apiApchat,
   consultaInicial,
@@ -370,11 +386,22 @@ function ConversaContato({
   url,
   editar,
   acao,
+  cadastrosPermitidos,
+  atualizarLista,
+  fechar,
 }: {
   url: string;
   editar: boolean;
   acao: (modo: "vincular" | "trocar") => void;
+  cadastrosPermitidos: SecaoPessoa[];
+  atualizarLista: () => void;
+  fechar: () => void;
 }) {
+  const router = useRouter();
+  const [novoCadastro, setNovoCadastro] = useState<SecaoPessoa>();
+  const [salvandoCadastro, setSalvandoCadastro] = useState(false);
+  const [avisoCadastro, setAvisoCadastro] = useState("");
+  const criarCadastro = useRef<HTMLButtonElement>(null);
   const estado = usarApchat<{
     contato: {
       nome: string | null;
@@ -382,6 +409,7 @@ function ConversaContato({
       criadoEm: string | null;
     };
     possuiTelefone: boolean;
+    telefoneCadastro: string | null;
     cadastros: { id: string; nome: string }[];
     ticketId: number | null;
     mensagens: {
@@ -396,8 +424,15 @@ function ConversaContato({
   const [erro, setErro] = useState("");
   const [abrindo, setAbrindo] = useState(false);
   if (!estado.dados) return <EstadoApchat {...estado} />;
-  const { contato, cadastros, possuiTelefone, mensagens, ticketId } =
-    estado.dados;
+  const {
+    contato,
+    cadastros,
+    possuiTelefone,
+    telefoneCadastro,
+    mensagens,
+    ticketId,
+  } = estado.dados;
+  const nomeContato = contato.nome?.trim() ?? "";
   async function abrir() {
     setAbrindo(true);
     setErro("");
@@ -438,6 +473,29 @@ function ConversaContato({
         )}
       </section>
       <div className="flex flex-wrap gap-2">
+        {telefoneCadastro && cadastrosPermitidos.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button ref={criarCadastro} variant="outline">
+                Criar novo cadastro
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {cadastrosPermitidos.map((secao) => {
+                const { singular } = papeisPessoa[secao];
+                return (
+                  <DropdownMenuItem
+                    key={secao}
+                    onSelect={() => setNovoCadastro(secao)}
+                  >
+                    {singular[0]!.toLocaleUpperCase("pt-BR") +
+                      singular.slice(1)}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {editar && possuiTelefone && (
           <>
             <Button variant="outline" onClick={() => acao("vincular")}>
@@ -457,7 +515,11 @@ function ConversaContato({
             Abrir no APChat
           </Button>
         )}
+        <Button variant="outline" onClick={fechar}>
+          Voltar para a lista
+        </Button>
       </div>
+      {avisoCadastro && <p role="status">{avisoCadastro}</p>}
       {!possuiTelefone && (
         <p className="text-muted-foreground">
           O contato precisa de um telefone válido para ser vinculado.
@@ -499,6 +561,68 @@ function ConversaContato({
           <EmptyState title="Nenhuma mensagem na conversa" />
         )}
       </section>
+      <Sheet
+        open={Boolean(novoCadastro)}
+        onOpenChange={(aberto) => {
+          if (!aberto && !salvandoCadastro) setNovoCadastro(undefined);
+        }}
+      >
+        <SheetContent
+          className="w-full overflow-y-auto sm:w-[75vw] sm:max-w-5xl"
+          onCloseAutoFocus={(event) => {
+            if (!criarCadastro.current?.isConnected) return;
+            event.preventDefault();
+            criarCadastro.current.focus();
+          }}
+        >
+          {novoCadastro && telefoneCadastro && (
+            <>
+              <SheetHeader>
+                <SheetTitle>
+                  Cadastro de {papeisPessoa[novoCadastro].singular}
+                </SheetTitle>
+                <SheetDescription>
+                  Confira o nome e o telefone trazidos do APChat.
+                </SheetDescription>
+              </SheetHeader>
+              <ConteudoPessoa
+                key={novoCadastro}
+                secao={novoCadastro}
+                selecao="novo"
+                aba={abaInicial}
+                dadosIniciais={{
+                  nome: /\p{L}/u.test(nomeContato)
+                    ? nomeContato.toLocaleUpperCase("pt-BR").slice(0, 255)
+                    : "",
+                  telefone: formatarTelefonePessoa(telefoneCadastro),
+                }}
+                podeEditar
+                podeCriar
+                podeExcluir={false}
+                podeCriarRepresentante={cadastrosPermitidos.includes(
+                  "representantes-legais",
+                )}
+                onMutacao={setSalvandoCadastro}
+                onAbrir={(id) =>
+                  router.push(
+                    "/pessoas/" +
+                      novoCadastro +
+                      "?id=" +
+                      encodeURIComponent(id),
+                  )
+                }
+                onInativado={setAvisoCadastro}
+                onSalvo={(_id, _aba, aviso) => {
+                  setNovoCadastro(undefined);
+                  setAvisoCadastro(aviso ?? "Cadastro salvo.");
+                  estado.atualizar();
+                  atualizarLista();
+                }}
+              />
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -507,10 +631,12 @@ export function PaginaContatosApchat({
   escritorioId,
   editar,
   exportar,
+  cadastrosPermitidos,
 }: {
   escritorioId: number;
   editar: boolean;
   exportar: boolean;
+  cadastrosPermitidos: SecaoPessoa[];
 }) {
   const url = apiApchat(escritorioId, "contatos");
   const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
@@ -762,6 +888,11 @@ export function PaginaContatosApchat({
               url={url + "/" + contato.id}
               editar={editar && situacao !== "IGNORADOS"}
               acao={setModo}
+              cadastrosPermitidos={
+                situacao === "SEM_VINCULO" ? cadastrosPermitidos : []
+              }
+              atualizarLista={estado.atualizar}
+              fechar={() => setContato(undefined)}
             />
           )}
           {contato && modo !== "conversa" && (

@@ -53,6 +53,7 @@ type Props = {
   secao: SecaoPessoa;
   aba: string;
   registro?: PessoaDetalhe;
+  dadosIniciais?: Pick<FormularioPessoaDados, "nome" | "telefone">;
   opcoes: OpcoesPessoa;
   podeEditar: boolean;
   podeExcluir: boolean;
@@ -87,6 +88,7 @@ export function FormularioPessoa({
   secao,
   aba,
   registro,
+  dadosIniciais,
   opcoes,
   podeEditar,
   podeExcluir,
@@ -99,7 +101,10 @@ export function FormularioPessoa({
   onInativado,
 }: Props) {
   const form = useForm<FormularioPessoaDados>({
-    defaultValues: valoresPessoa(secao, registro),
+    defaultValues: {
+      ...valoresPessoa(secao, registro),
+      ...(!registro ? dadosIniciais : undefined),
+    },
   });
   const id = useId();
   const [tab, setTab] = useState(aba);
@@ -531,8 +536,8 @@ export function FormularioPessoa({
                     <span className="font-mono text-sm">{registro.id}</span>
                   </div>
                 )}
-                <div className="flex items-end gap-2">
-                  <div className="grow">
+                <div className="flex flex-col items-start gap-2 xl:flex-row xl:items-end">
+                  <div className="w-full min-w-0 grow">
                     <Campo form={form} name="nome" label="Nome" requerido />
                   </div>
                   {podeEditar && !registro && (
