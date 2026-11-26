@@ -5,6 +5,7 @@ import {
 } from "@curciol/core/apchat/configuracao";
 import {
   carregarIntegracaoContatos,
+  lerDetalheSincronizacaoApchat,
   sincronizarLoteContatosApchat,
 } from "@curciol/core/apchat/contatos";
 import {
@@ -45,6 +46,8 @@ import {
 } from "@curciol/core/mensageria/templates";
 import {
   apchatUsuario,
+  apchatContatoLog,
+  apchatFila,
   categoriasTemplate,
   mensagem,
   mensagemAgendada,
@@ -60,14 +63,17 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import {
   and,
   asc,
+  count,
   desc,
   eq,
+  gt,
   isNull,
   isNotNull,
   ne,
   or,
   ilike,
   exists,
+  sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { paginacao, rota } from "./rota";
@@ -742,9 +748,20 @@ export function criarApiApchat(
             programas.sincronizacao +
               (request.method === "POST" ? ":editar" : ":ver"),
           );
+          if (request.method === "GET" && caminho.length === 1)
+            return lerDetalheSincronizacaoApchat(ctx, id(recurso));
           if (request.method === "GET" && !caminho.length) {
             const consulta = validar(
-              paginacao(z.object({}), ["nome", "telefone"]),
+              paginacao(
+                z.object({
+                  lote: z.literal("1").optional(),
+                  depois: idSchema.optional(),
+                  situacao: z
+                    .enum(["NUNCA", "SUCESSO", "PENDENTE", "ERRO", "IGNORADO"])
+                    .optional(),
+                }),
+                ["nome", "telefone"],
+              ),
               Object.fromEntries(new URL(request.url).searchParams),
             );
             const escritorioId = BigInt(ctx.escritorioId);
@@ -752,18 +769,31 @@ export function criarApiApchat(
               ?.trim()
               .slice(0, 120)
               .replace(/[\\%_]/gu, "\\$&");
+            const telefonesDaPessoa = and(
+              eq(pessoaContato.escritorioId, escritorioId),
+              eq(pessoaContato.pessoaId, pessoa.id),
+              isNotNull(pessoaContato.telefone),
+            );
+            const digitosContato = sql<string>`ltrim(regexp_replace(${pessoaContato.telefone}, '[^0-9]', '', 'g'), '0')`;
+            const semPais = sql<string>`case when ${digitosContato} ~ '^55[0-9]{10,11}$'
+              then substring(${digitosContato} from 3) else ${digitosContato} end`;
+            const telefoneCanonico = sql<string>`case when (${semPais}) ~ '^[1-9]{2}[6-9][0-9]{7}$'
+              then '55' || left((${semPais}), 2) || '9' || substring((${semPais}) from 3)
+              else '55' || (${semPais}) end`;
             const where = and(
               eq(pessoa.escritorioId, escritorioId),
               isNull(pessoa.excluidoEm),
+              consulta.lote && consulta.depois
+                ? gt(pessoa.id, consulta.depois)
+                : undefined,
               exists(
                 ctx.db
                   .select({ id: pessoaContato.id })
                   .from(pessoaContato)
                   .where(
                     and(
-                      eq(pessoaContato.escritorioId, escritorioId),
-                      eq(pessoaContato.pessoaId, pessoa.id),
-                      isNotNull(pessoaContato.telefone),
+                      telefonesDaPessoa,
+                      sql`${digitosContato} ~ '^(55)?[1-9]{2}([0-9]{8}|9[0-9]{8})$'`,
                     ),
                   ),
               ),
@@ -771,34 +801,140 @@ export function criarApiApchat(
                 ? or(
                     ilike(pessoa.nome, "%" + q + "%"),
                     ilike(pessoa.telefone, "%" + q + "%"),
+                    ilike(pessoa.cpfCnpj, "%" + q + "%"),
+                    ilike(pessoa.email, "%" + q + "%"),
+                    exists(
+                      ctx.db
+                        .select({ id: pessoaContato.id })
+                        .from(pessoaContato)
+                        .where(
+                          and(
+                            telefonesDaPessoa,
+                            ilike(pessoaContato.telefone, "%" + q + "%"),
+                          ),
+                        ),
+                    ),
                   )
                 : undefined,
             );
+            if (consulta.lote) {
+              const itens = await ctx.db
+                .select({ id: pessoa.id })
+                .from(pessoa)
+                .where(where)
+                .orderBy(asc(pessoa.id))
+                .limit(consulta.pageSize);
+              return { itens };
+            }
             const coluna =
               consulta.sort === "telefone" ? pessoa.telefone : pessoa.nome;
-            const [itens, total] = await Promise.all([
+            const porNumero = ctx.db
+              .selectDistinctOn([apchatContatoLog.numero], {
+                id: apchatContatoLog.id,
+                situacao: apchatContatoLog.situacao,
+                data: apchatContatoLog.criadoEm,
+                detalhe: apchatContatoLog.mensagem,
+              })
+              .from(apchatContatoLog)
+              .where(
+                and(
+                  eq(apchatContatoLog.escritorioId, escritorioId),
+                  eq(apchatContatoLog.pessoaId, pessoa.id),
+                  or(
+                    isNull(apchatContatoLog.numero),
+                    exists(
+                      ctx.db
+                        .select({ id: pessoaContato.id })
+                        .from(pessoaContato)
+                        .where(
+                          and(
+                            telefonesDaPessoa,
+                            eq(telefoneCanonico, apchatContatoLog.numero),
+                          ),
+                        ),
+                    ),
+                  ),
+                ),
+              )
+              .orderBy(asc(apchatContatoLog.numero), desc(apchatContatoLog.id))
+              .as("sincronizacao_por_numero");
+            const ultimo = ctx.db
+              .select({
+                situacao: porNumero.situacao,
+                data: sql<Date>`max(${porNumero.data}) over ()`
+                  .mapWith(apchatContatoLog.criadoEm)
+                  .as("ultima_data"),
+                detalhe: porNumero.detalhe,
+              })
+              .from(porNumero)
+              .orderBy(
+                sql`case ${porNumero.situacao} when 'ERRO' then 0
+              when 'PENDENTE' then 1 when 'SUCESSO' then 2 else 3 end`,
+                desc(porNumero.id),
+              )
+              .limit(1)
+              .as("ultimo_envio");
+            const situacao = consulta.situacao;
+            const filtro = and(
+              where,
+              situacao === "NUNCA"
+                ? isNull(ultimo.situacao)
+                : situacao
+                  ? eq(ultimo.situacao, situacao)
+                  : undefined,
+            );
+            const pendente = and(
+              eq(apchatFila.escritorioId, escritorioId),
+              isNull(apchatFila.encerradoEm),
+            );
+            const [itens, total, totalFila, fila] = await Promise.all([
               ctx.db
                 .select({
                   id: pessoa.id,
                   nome: pessoa.nome,
                   telefone: pessoa.telefone,
-                  idapchat: pessoa.idapchat,
+                  cpfCnpj: pessoa.cpfCnpj,
+                  email: pessoa.email,
+                  situacao: ultimo.situacao,
+                  ultimaSincronizacao: ultimo.data,
+                  detalhe: ultimo.detalhe,
                 })
                 .from(pessoa)
-                .where(where)
+                .leftJoinLateral(ultimo, sql`true`)
+                .where(filtro)
                 .orderBy(
                   (consulta.dir === "desc" ? desc : asc)(coluna),
                   asc(pessoa.id),
                 )
                 .limit(consulta.pageSize)
                 .offset((consulta.page - 1) * consulta.pageSize),
-              ctx.db.$count(pessoa, where),
+              situacao
+                ? ctx.db
+                    .select({ total: count() })
+                    .from(pessoa)
+                    .leftJoinLateral(ultimo, sql`true`)
+                    .where(filtro)
+                    .then(([resultado]) => resultado?.total ?? 0)
+                : ctx.db.$count(pessoa, where),
+              ctx.db.$count(apchatFila, pendente),
+              ctx.db
+                .select({
+                  id: apchatFila.id,
+                  motivo: apchatFila.motivo,
+                  numero: apchatFila.numero,
+                  proximaTentativa: apchatFila.proximaTentativa,
+                })
+                .from(apchatFila)
+                .where(pendente)
+                .orderBy(asc(apchatFila.proximaTentativa), asc(apchatFila.id))
+                .limit(5),
             ]);
             return {
               itens,
               total,
               page: consulta.page,
               pageSize: consulta.pageSize,
+              fila: { total: totalFila, itens: fila },
             };
           }
           if (request.method === "POST" && !caminho.length) {

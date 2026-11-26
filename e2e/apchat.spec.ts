@@ -31,6 +31,130 @@ import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
 
+test("08/RN-CT-010: retoma a sincronização após recarregar a página", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const { unidade } = await prepararConta(page);
+  const primeira = {
+    id: "11",
+    nome: "Primeira pessoa de teste",
+    telefone: "19998765432",
+    situacao: "SUCESSO",
+  };
+  const segunda = {
+    id: "12",
+    nome: "Segunda pessoa de teste",
+    telefone: "19998765433",
+    situacao: null,
+  };
+  const postagens: string[][] = [];
+  const url = "**/api/apchat/" + unidade.id + "/sincronizacao";
+  await page.route(url + "/11", (route) =>
+    route.fulfill({
+      json: {
+        pessoa: primeira,
+        preparado: { name: primeira.nome, number: primeira.telefone },
+        remoto: null,
+        consulta: "NAO_ENCONTRADO",
+        historico: [
+          {
+            id: "1",
+            situacao: "PENDENTE",
+            operacao: "UPDATE",
+            data: "2026-11-26T12:00:00Z",
+            mensagem: "Retentativa fictícia.",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(url + "*", async (route) => {
+    const pedido = route.request();
+    if (pedido.method() === "POST") {
+      const { ids } = pedido.postDataJSON() as { ids: string[] };
+      postagens.push(ids);
+      if (postagens.length === 2) {
+        await route.fulfill({
+          status: 422,
+          json: { erro: { mensagem: "Falha fictícia no lote." } },
+        });
+        return;
+      }
+      await route.fulfill({
+        json: [{ situacao: "SUCESSO", operacao: "CREATE" }],
+      });
+      return;
+    }
+    const consulta = new URL(pedido.url()).searchParams;
+    const cursor = consulta.get("depois");
+    const itens = consulta.has("lote")
+      ? cursor === "12"
+        ? []
+        : cursor === "11"
+          ? [segunda]
+          : [primeira]
+      : [primeira, segunda];
+    await route.fulfill({
+      json: {
+        itens,
+        total: itens.length,
+        page: 1,
+        pageSize: 10,
+        fila: {
+          total: 1,
+          itens: [
+            {
+              id: "9",
+              numero: primeira.telefone,
+              motivo: "ENVIO",
+              proximaTentativa: "2026-11-26T13:00:00Z",
+            },
+          ],
+        },
+      },
+    });
+  });
+  await page.goto("/configuracoes/apchat/integracao-contatos");
+  await expect(page.getByText("Primeira pessoa de teste")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Sincronizar todos", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Sincronizar", exact: true }).click();
+  await expect(page.getByText("Falha fictícia no lote.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Continuar de onde parou" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Criados 2" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Continuar de onde parou" }),
+  ).toHaveCount(0);
+  expect(postagens).toEqual([["11"], ["12"], ["12"]]);
+  await expect(
+    page.getByRole("heading", { name: "Na fila (1)" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Visualizar Primeira pessoa de teste" })
+    .press("Enter");
+  const painel = page.getByRole("dialog", {
+    name: "Detalhes da sincronização",
+  });
+  await expect(painel.getByText("Retentativa fictícia.")).toBeVisible();
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width < 1000)
+      await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    expect(
+      await painel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    if (process.env.CURCIOL_VISUAL_APCHAT === "1")
+      await page.screenshot({
+        path: info.outputPath("sincronizacao-" + width + ".png"),
+      });
+  }
+});
+
 test("08/RN-RS-007 02/RN-AG-052: agendamento, saída WhatsApp e resposta SIM no APChat fictício", async ({
   page,
 }, info) => {

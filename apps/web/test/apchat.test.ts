@@ -2,8 +2,11 @@ import { randomBytes } from "node:crypto";
 import type { SessaoApi } from "@curciol/core/contexto";
 import { decifrar } from "@curciol/core/cripto";
 import {
+  apchatContatoLog,
+  apchatFila,
   apchatUsuario,
   escritorioIntegracao,
+  pessoaContato,
   templateEscritorio,
 } from "@curciol/db/schema";
 import { ApchatApiFake } from "@curciol/integrations/apchat";
@@ -11,6 +14,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   criarEscritorio,
+  criarPessoa,
   garantirUsuarioTeste,
 } from "../../../packages/db/test/fixtures.ts";
 import { dbTeste } from "../../../packages/db/test/setup.ts";
@@ -28,6 +32,120 @@ beforeEach(() => {
   vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("08/RN-CT-010 13/RN-SEG-001: consulta fila e detalhes de sincronização no próprio escritório", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const local = await criarPessoa(dbTeste, id, { telefone: "19998765432" });
+  const alheia = await criarPessoa(dbTeste, outro);
+  await dbTeste.insert(pessoaContato).values([
+    {
+      escritorioId: id,
+      pessoaId: local.id,
+      nome: "Contato fictício",
+      telefone: "19998765432",
+    },
+    {
+      escritorioId: id,
+      pessoaId: local.id,
+      nome: "Telefone alternativo",
+      telefone: "19998765433",
+    },
+  ]);
+  await dbTeste.insert(apchatContatoLog).values([
+    {
+      escritorioId: id,
+      pessoaId: local.id,
+      origem: "FILA",
+      situacao: "PENDENTE",
+      operacao: "UPDATE",
+      mensagem: "Retentativa fictícia",
+      numero: "5519998765432",
+    },
+    {
+      escritorioId: id,
+      pessoaId: local.id,
+      origem: "FILA",
+      situacao: "SUCESSO",
+      operacao: "UPDATE",
+      numero: "5519998765433",
+    },
+  ]);
+  await dbTeste.insert(apchatFila).values(
+    [id, outro].map((escritorioId) => ({
+      escritorioId,
+      motivo: "ENVIO" as const,
+      numero: "5519998765432",
+    })),
+  );
+  const api = criarApiApchat(async () => sessao);
+  const consultar = (pessoaId: bigint, handler = api) =>
+    chamar(handler, id, "sincronizacao", [String(pessoaId)]);
+  expect(
+    (
+      await consultar(
+        local.id,
+        criarApiApchat(async () => null),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await consultar(
+        local.id,
+        criarApiApchat(async () => ({
+          ...sessao,
+          usuario: { ...sessao.usuario, isAdmin: false },
+        })),
+      )
+    ).status,
+  ).toBe(403);
+  expect((await consultar(alheia.id)).status).toBe(404);
+  expect(await (await consultar(local.id)).json()).toMatchObject({
+    pessoa: { id: String(local.id) },
+    historico: [{ situacao: "SUCESSO" }, { situacao: "PENDENTE" }],
+  });
+  expect(await (await chamar(api, id, "sincronizacao")).json()).toMatchObject({
+    itens: [{ id: String(local.id), situacao: "PENDENTE" }],
+    fila: { total: 1, itens: [{ motivo: "ENVIO" }] },
+  });
+  const listar = (consulta: string) =>
+    api(new Request(base + id + "/sincronizacao?" + consulta), {
+      params: Promise.resolve({
+        escritorio: String(id),
+        recurso: "sincronizacao",
+      }),
+    });
+  expect(await (await listar("situacao=PENDENTE")).json()).toMatchObject({
+    total: 1,
+    itens: [{ id: String(local.id) }],
+  });
+  expect(await (await listar("q=19998765433")).json()).toMatchObject({
+    total: 1,
+    itens: [{ id: String(local.id), situacao: "PENDENTE" }],
+  });
+  expect(await (await listar("situacao=NUNCA")).json()).toMatchObject({
+    total: 0,
+    itens: [],
+  });
+  expect(await (await listar("lote=1&depois=" + local.id)).json()).toEqual({
+    itens: [],
+  });
+  vi.stubEnv("APP_ENV", "desenvolvimento");
+  expect(
+    (
+      await chamar(api, id, "sincronizacao", [], "POST", {
+        ids: [String(alheia.id)],
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await chamar(api, id, "sincronizacao", [], "POST", {
+        ids: [String(local.id)],
+      })
+    ).status,
+  ).toBe(422);
+});
 
 async function sessoes() {
   const { id } = await criarEscritorio(dbTeste);

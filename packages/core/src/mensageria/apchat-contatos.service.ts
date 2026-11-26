@@ -19,6 +19,7 @@ import {
 } from "@curciol/integrations/apchat";
 import { dataISOEmSP } from "@curciol/shared/datas";
 import { formatarTelefonePessoa } from "@curciol/shared/telefone";
+import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { ContextoPublico } from "../contexto.ts";
 import { normalizarTelefonePessoa } from "../pessoas/telefone.rules.ts";
@@ -704,7 +705,27 @@ export async function sincronizarLoteContatosApchat(
   const { db, agora } = ctx;
   const escritorioId = BigInt(ctx.escritorioId);
   const selecionados = [...new Set(pessoasIds)].slice(0, 100);
-  if (process.env.APP_ENV !== "producao" || !selecionados.length) return [];
+  if (!selecionados.length) return [];
+  const encontrados = await db.$count(
+    pessoa,
+    and(
+      eq(pessoa.escritorioId, escritorioId),
+      isNull(pessoa.excluidoEm),
+      inArray(pessoa.id, selecionados),
+    ),
+  );
+  if (encontrados !== selecionados.length)
+    throw new ErroNegocio(
+      "pessoa_nao_encontrada",
+      "Um ou mais cadastros não estão disponíveis neste escritório.",
+      404,
+    );
+  if (process.env.APP_ENV !== "producao")
+    throw new ErroNegocio(
+      "apchat_sincronizacao_ambiente",
+      "A sincronização de contatos está indisponível neste ambiente.",
+      422,
+    );
   const externo = opcoes.api
     ? undefined
     : await carregarIntegracaoContatos(db, escritorioId);
@@ -712,7 +733,12 @@ export async function sincronizarLoteContatosApchat(
   const banco = opcoes.banco ?? externo?.banco;
   const espelho = opcoes.espelho ?? externo?.espelho;
   try {
-    if (!api) return [];
+    if (!api)
+      throw new ErroNegocio(
+        "apchat_sem_configuracao",
+        "Configure o APChat deste escritório para sincronizar contatos.",
+        422,
+      );
     const contatos = await db
       .select({
         pessoaId: pessoaContato.pessoaId,
@@ -778,6 +804,118 @@ export async function sincronizarLoteContatosApchat(
         await sincronizar(id, contatosLidos === null ? null : undefined),
       );
     return resultado;
+  } finally {
+    await externo?.fechar();
+  }
+}
+
+export async function lerDetalheSincronizacaoApchat(
+  ctx: ContextoContatosApchat,
+  pessoaId: bigint,
+) {
+  const { db, agora } = ctx;
+  const escritorioId = BigInt(ctx.escritorioId);
+  const [cadastro] = await db
+    .select({
+      id: pessoa.id,
+      nome: pessoa.nome,
+      telefone: pessoa.telefone,
+      email: pessoa.email,
+      cpfCnpj: pessoa.cpfCnpj,
+    })
+    .from(pessoa)
+    .where(
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        eq(pessoa.id, pessoaId),
+        isNull(pessoa.excluidoEm),
+      ),
+    );
+  if (!cadastro)
+    throw new ErroNegocio(
+      "pessoa_nao_encontrada",
+      "Pessoa não encontrada.",
+      404,
+    );
+
+  const [contatos, historico] = await Promise.all([
+    db
+      .select()
+      .from(pessoaContato)
+      .where(
+        and(
+          eq(pessoaContato.escritorioId, escritorioId),
+          eq(pessoaContato.pessoaId, pessoaId),
+        ),
+      )
+      .orderBy(desc(pessoaContato.principal), asc(pessoaContato.id)),
+    db
+      .select({
+        id: apchatContatoLog.id,
+        situacao: apchatContatoLog.situacao,
+        operacao: apchatContatoLog.operacao,
+        numero: apchatContatoLog.numero,
+        mensagem: apchatContatoLog.mensagem,
+        data: apchatContatoLog.criadoEm,
+      })
+      .from(apchatContatoLog)
+      .where(
+        and(
+          eq(apchatContatoLog.escritorioId, escritorioId),
+          eq(apchatContatoLog.pessoaId, pessoaId),
+        ),
+      )
+      .orderBy(desc(apchatContatoLog.id))
+      .limit(10),
+  ]);
+  const [numero] = numerosCanonicos(contatos.map(({ telefone }) => telefone));
+  const [referencia] = numero
+    ? await contatosDoNumero(db, escritorioId, numero)
+    : [];
+  const preparado = referencia && numero
+    ? corpoDoContato(referencia, numero, agora)
+    : null;
+  const externo = preparado
+    ? await carregarIntegracaoContatos(db, escritorioId).catch(() => null)
+    : null;
+  try {
+    let remoto: ContatoApchat | null = null;
+    let consulta = "INDISPONIVEL";
+    if (preparado && externo) {
+      const achado = await buscarPelaApi(externo.api, preparado.number).catch(
+        () => undefined,
+      );
+      consulta =
+        achado === null
+          ? "NAO_ENCONTRADO"
+          : (achado?.resposta.situacao ?? "INDISPONIVEL");
+      if (achado?.resposta.situacao === "OK") {
+        const dados = objeto(
+          achado.resposta.dados.data ?? achado.resposta.dados,
+        );
+        const campo = (chave: string) =>
+          typeof dados[chave] === "string"
+            ? dados[chave].slice(0, 255)
+            : undefined;
+        remoto = {
+          number: achado.variante,
+          name: campo("name") ?? "",
+          email: campo("email"),
+          businessName: campo("businessName"),
+          firstName: campo("firstName"),
+          lastName: campo("lastName"),
+          cpf: campo("cpf"),
+          birthdayDate: campo("birthdayDate"),
+        };
+      }
+    }
+    return {
+      pessoa: cadastro,
+      historico,
+      preparado,
+      remoto,
+      consulta,
+    };
   } finally {
     await externo?.fechar();
   }

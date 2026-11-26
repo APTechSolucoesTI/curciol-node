@@ -17,9 +17,11 @@ export function enviarApchat<T = void>(
   url: string,
   method: "POST" | "PUT" | "DELETE",
   entrada?: unknown,
+  signal?: AbortSignal,
 ) {
   return requisitar<T>(url, {
     method,
+    signal,
     body: entrada === undefined ? undefined : JSON.stringify(entrada),
   });
 }
