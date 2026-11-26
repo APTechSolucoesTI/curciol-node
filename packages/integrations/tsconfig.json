@@ -1,4 +1,4 @@
 {
   "extends": "../../packages/config/tsconfig.base.json",
-  "include": ["src/**/*", "brasilapi/**/*", "publicacoes/**/*", "test/**/*"]
+  "include": ["src/**/*", "apchat/**/*", "brasilapi/**/*", "publicacoes/**/*", "test/**/*"]
 }

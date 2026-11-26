@@ -5,7 +5,7 @@ const planilhaMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function campoCsv(campo: string) {
-  const seguro = /^\s*[=+\-@]/u.test(campo) ? "'" + campo : campo;
+  const seguro = /^(?:[\t\r]|\s*[=+\-@])/u.test(campo) ? "'" + campo : campo;
   return '"' + seguro.replaceAll('"', '""') + '"';
 }
 

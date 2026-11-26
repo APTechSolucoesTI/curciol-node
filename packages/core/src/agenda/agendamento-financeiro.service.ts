@@ -37,6 +37,9 @@ import {
   cancelarContaDoAgendamento,
   quitarParcela,
 } from "../financeiro/quitacao.service.ts";
+import { fichaAtiva } from "./financeiro-ficha.ts";
+
+export { fichaAtiva } from "./financeiro-ficha.ts";
 
 export const programaFinanceiroAgendamento = "agendamentos-financeiro";
 
@@ -107,24 +110,6 @@ async function lerAgendamento(
       404,
     );
   return resultado;
-}
-
-export async function fichaAtiva(
-  tx: TransacaoFinanceira,
-  escritorioId: bigint,
-  id: bigint,
-) {
-  const [ficha] = await tx
-    .select()
-    .from(agendamentoFinanceiro)
-    .where(
-      and(
-        eq(agendamentoFinanceiro.escritorioId, escritorioId),
-        eq(agendamentoFinanceiro.agendamentoId, id),
-        isNull(agendamentoFinanceiro.excluidoEm),
-      ),
-    );
-  return ficha;
 }
 
 function filtroParceria(

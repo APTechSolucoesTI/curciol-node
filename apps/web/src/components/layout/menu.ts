@@ -183,8 +183,10 @@ export const menu: MenuGrupo[] = [
         { Escritórios: administracao.itens[2] },
       ),
       grupo("APChat", "configuracoes/apchat", Settings2, [
+        ["Templates de mensagens", "templates"],
         ["Contatos sem vínculo", "contatos-sem-vinculo"],
         ["Integração contatos", "integracao-contatos"],
+        ["Usuários das integrações", "usuarios-das-integracoes", "admin-usuarios-integracoes"],
       ]),
       grupo("Atendimento", "configuracoes/atendimento", Activity, [
         ["Procedimentos", "procedimentos"],

@@ -46,7 +46,7 @@ function semAcesso(erro: unknown) {
   );
 }
 
-export function EscritoriosLista() {
+export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigurarApchat?: boolean }) {
   const [dados, setDados] = useState<Listagem>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(true);
@@ -261,6 +261,7 @@ export function EscritoriosLista() {
               id={selecao}
               podeEditar={selecao === "novo" || podeEditar}
               podeInativar={Boolean(dados?.acoes.excluir)}
+              podeConfigurarApchat={podeConfigurarApchat}
               onFechar={() => setSelecao(undefined)}
               onMutacao={setMutacao}
               onSalvo={(feedback) => {

@@ -1,0 +1,1 @@
+CREATE INDEX "apchat_webhook_evento_ticket_idx" ON "apchat_webhook_evento" USING btree ("escritorio_id","id" DESC NULLS LAST) WHERE "apchat_webhook_evento"."ticket_id" is not null;

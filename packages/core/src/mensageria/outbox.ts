@@ -1,17 +1,29 @@
 import type { Banco } from "@curciol/db";
-import { mensagemSaida } from "@curciol/db/schema";
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import {
+  agendamento,
+  estadoAgenda,
+  estadoAgendamento,
+  mensagem,
+  mensagemAgendada,
+  mensagemSaida,
+  pessoa,
+  pessoaContato,
+  templateEscritorio,
+} from "@curciol/db/schema";
+import { formatarTelefonePessoa } from "@curciol/shared/telefone";
+import { and, asc, eq, inArray, isNull, lte, notExists } from "drizzle-orm";
 import { cifrar, decifrar } from "../cripto.ts";
 import {
   listaDestinosTeste,
   podeEnviar,
   type CanalMensagem,
 } from "./ambiente.ts";
+import { normalizarNumeroWhatsapp } from "./numero-whatsapp.ts";
 
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
 type NovaMensagem = {
-  escritorioId: number;
+  escritorioId: number | bigint;
   canal: CanalMensagem;
   destino: string;
   payload: Record<string, unknown>;
@@ -23,7 +35,15 @@ type EntradaEnvio = Pick<
   typeof mensagemSaida.$inferSelect,
   "destino" | "payload" | "escritorioId"
 > & { idempotencyKey: string };
-export type AdaptadorSaida = (entrada: EntradaEnvio) => Promise<void>;
+type EntregaWhatsapp = {
+  status: number;
+  mensagemId: string | null;
+  ticketId: bigint | null;
+  textoSemBotoes?: string;
+};
+export type AdaptadorSaida = (
+  entrada: EntradaEnvio,
+) => Promise<void | EntregaWhatsapp>;
 export type AdaptadoresSaida = Partial<Record<CanalMensagem, AdaptadorSaida>>;
 
 const atrasoEmMinutos = [1, 5, 15, 60];
@@ -34,6 +54,191 @@ function abrirPayload({
   if (typeof conteudo !== "string")
     throw new Error("Conteúdo cifrado ausente.");
   return JSON.parse(decifrar(Buffer.from(conteudo, "base64")));
+}
+
+async function travarAgendamentoDoEnvio(
+  tx: Transacao,
+  escritorioId: bigint,
+  origemId: bigint,
+) {
+  // Edições de agenda bloqueiam a reserva antes de atualizar mensagens e lembretes.
+  const [reserva] = await tx
+    .select({ clienteId: agendamento.clienteId })
+    .from(agendamento)
+    .innerJoin(
+      mensagem,
+      and(
+        eq(mensagem.escritorioId, escritorioId),
+        eq(mensagem.id, origemId),
+        eq(mensagem.tipoMensagem, "WHATSAPP"),
+        eq(mensagem.agendamentoId, agendamento.id),
+      ),
+    )
+    .where(
+      and(
+        eq(agendamento.escritorioId, escritorioId),
+        isNull(agendamento.excluidoEm),
+      ),
+    )
+    .for("share", { of: agendamento });
+  if (reserva)
+    await tx
+      .select({ id: pessoa.id })
+      .from(pessoa)
+      .where(
+        and(
+          eq(pessoa.escritorioId, escritorioId),
+          eq(pessoa.id, reserva.clienteId),
+        ),
+      )
+      .for("share");
+}
+
+async function impedimentoWhatsapp(
+  tx: Transacao,
+  escritorioId: bigint,
+  origemId: bigint,
+  agora: Date,
+) {
+  const [origem] = await tx
+    .select({
+      agendamentoId: mensagem.agendamentoId,
+      destino: mensagem.destino,
+      resposta: mensagem.resposta,
+      respostaObs: mensagem.respostaObs,
+    })
+    .from(mensagem)
+    .where(
+      and(
+        eq(mensagem.escritorioId, escritorioId),
+        eq(mensagem.id, origemId),
+        eq(mensagem.tipoMensagem, "WHATSAPP"),
+      ),
+    )
+    .for("update");
+  if (!origem) return "Mensagem de origem indisponível.";
+  if (origem.resposta === "ENCERRADA")
+    return origem.respostaObs ?? "O envio foi encerrado.";
+  if (origem.agendamentoId == null) return null;
+  const [cliente] = await tx
+    .select({
+      id: pessoa.id,
+      telefone: pessoa.telefone,
+      aceitou: pessoa.aceitaReceberMensagensWhatsapp,
+      horario: agendamento.dtInicial,
+      estado: estadoAgenda.codigo,
+    })
+    .from(agendamento)
+    .innerJoin(
+      estadoAgenda,
+      and(
+        eq(estadoAgenda.escritorioId, escritorioId),
+        eq(estadoAgenda.id, agendamento.estadoAgendaId),
+      ),
+    )
+    .innerJoin(
+      pessoa,
+      and(
+        eq(pessoa.escritorioId, escritorioId),
+        eq(pessoa.id, agendamento.clienteId),
+        isNull(pessoa.excluidoEm),
+      ),
+    )
+    .where(
+      and(
+        eq(agendamento.escritorioId, escritorioId),
+        eq(agendamento.id, origem.agendamentoId),
+        isNull(agendamento.excluidoEm),
+      ),
+    );
+  if (cliente?.aceitou !== true)
+    return "O envio perdeu a autorização do cliente.";
+  const [lembrete] = await tx
+    .select({ situacao: mensagemAgendada.situacao })
+    .from(mensagemAgendada)
+    .where(
+      and(
+        eq(mensagemAgendada.escritorioId, escritorioId),
+        eq(mensagemAgendada.mensagemId, origemId),
+        eq(mensagemAgendada.tipoMensagem, "WHATSAPP"),
+      ),
+    );
+  if (
+    lembrete &&
+    (lembrete.situacao !== "PENDENTE" || cliente.estado !== "confirmado")
+  )
+    return "O agendamento não está mais confirmado ou o lembrete foi encerrado.";
+  if (lembrete && cliente.horario <= agora)
+    return "O horário do agendamento já passou.";
+  if (process.env.APP_ENV !== "producao") return null;
+  const destino = normalizarNumeroWhatsapp(origem.destino);
+  if (destino && normalizarNumeroWhatsapp(cliente.telefone ?? "") === destino)
+    return null;
+  // A edição de telefones trava o cadastro antes de alterar a grade de contatos.
+  const contatos = await tx
+    .select({ telefone: pessoaContato.telefone })
+    .from(pessoaContato)
+    .where(
+      and(
+        eq(pessoaContato.escritorioId, escritorioId),
+        eq(pessoaContato.pessoaId, cliente.id),
+      ),
+    );
+  return destino &&
+    contatos.some(
+      ({ telefone }) => normalizarNumeroWhatsapp(telefone ?? "") === destino,
+    )
+    ? null
+    : "O destino não pertence mais ao cliente.";
+}
+
+async function registrarLembreteImediato(
+  tx: Transacao,
+  envio: typeof mensagem.$inferSelect,
+  agora: Date,
+) {
+  const { escritorioId, agendamentoId, templateEscritorioId } = envio;
+  if (agendamentoId == null || templateEscritorioId == null) return;
+  const modelo = templateEscritorio;
+  const [reserva] = await tx
+    .select({ estadoAgendaId: agendamento.estadoAgendaId })
+    .from(agendamento)
+    .innerJoin(
+      modelo,
+      and(
+        eq(modelo.escritorioId, escritorioId),
+        eq(modelo.id, templateEscritorioId),
+        eq(modelo.categoria, "LEMBRETE"),
+      ),
+    )
+    .where(
+      and(
+        eq(agendamento.escritorioId, escritorioId),
+        eq(agendamento.id, agendamentoId),
+        notExists(
+          tx
+            .select({ id: mensagemAgendada.id })
+            .from(mensagemAgendada)
+            .where(
+              and(
+                eq(mensagemAgendada.escritorioId, escritorioId),
+                eq(mensagemAgendada.mensagemId, envio.id),
+              ),
+            ),
+        ),
+      ),
+    );
+  if (!reserva) return;
+  const numero = envio.destino.replace(/^55(?=\d{10,11}$)/u, "");
+  await tx.insert(estadoAgendamento).values({
+    escritorioId,
+    agendamentoId,
+    estadoAgendaId: reserva.estadoAgendaId,
+    usuarioId: envio.usuarioId,
+    atribuidoEm: agora,
+    evento: "LEMBRETE_ENVIADO",
+    observacao: "WhatsApp para " + formatarTelefonePessoa(numero),
+  });
 }
 
 export async function enfileirarMensagem(
@@ -67,8 +272,10 @@ export async function enfileirarMensagem(
 export async function despacharMensagens({
   db,
   agora = new Date(),
+  escritorioId,
   ...adaptadores
-}: AdaptadoresSaida & { db: Banco; agora?: Date }) {
+}: AdaptadoresSaida & { db: Banco; agora?: Date; escritorioId?: bigint }) {
+  const inicioDoLote = Date.now();
   const totais = { enviadas: 0, bloqueadas: 0, falhas: 0 };
   const canais = (["whatsapp", "email"] as const).filter((canal) =>
     Boolean(adaptadores[canal]),
@@ -77,45 +284,92 @@ export async function despacharMensagens({
     process.env.APP_ENV !== "producao" && listaDestinosTeste().length === 0;
   if (!canais.length && !bloquearTudo) return totais;
 
-  return db.transaction(async (tx) => {
-    const pendentes = await tx
-      .select()
-      .from(mensagemSaida)
-      .where(
-        and(
-          eq(mensagemSaida.status, "pendente"),
-          lte(mensagemSaida.proximaTentativaEm, agora),
-          bloquearTudo ? undefined : inArray(mensagemSaida.canal, canais),
-        ),
-      )
-      .orderBy(asc(mensagemSaida.proximaTentativaEm), asc(mensagemSaida.id))
-      .limit(20)
-      .for("update", { skipLocked: true });
+  const pronto = and(
+    eq(mensagemSaida.status, "pendente"),
+    lte(mensagemSaida.proximaTentativaEm, agora),
+    escritorioId == null
+      ? undefined
+      : eq(mensagemSaida.escritorioId, escritorioId),
+    bloquearTudo ? undefined : inArray(mensagemSaida.canal, canais),
+  );
+  const pendentes = await db
+    .select({
+      id: mensagemSaida.id,
+      escritorioId: mensagemSaida.escritorioId,
+      canal: mensagemSaida.canal,
+      origemTipo: mensagemSaida.origemTipo,
+      origemId: mensagemSaida.origemId,
+    })
+    .from(mensagemSaida)
+    .where(pronto)
+    .orderBy(asc(mensagemSaida.proximaTentativaEm), asc(mensagemSaida.id))
+    .limit(20);
 
-    for (const registro of pendentes) {
-      const escopo = and(
-        eq(mensagemSaida.id, registro.id),
-        eq(mensagemSaida.escritorioId, registro.escritorioId),
-      );
+  for (const candidato of pendentes) {
+    const origemWhatsapp =
+      candidato.canal === "whatsapp" && candidato.origemTipo === "mensagem"
+        ? candidato.origemId
+        : null;
+    const escopo = and(
+      eq(mensagemSaida.id, candidato.id),
+      eq(mensagemSaida.escritorioId, candidato.escritorioId),
+    );
+    await db.transaction(async (tx) => {
+      if (origemWhatsapp != null)
+        await travarAgendamentoDoEnvio(
+          tx,
+          candidato.escritorioId,
+          origemWhatsapp,
+        );
+      const [registro] = await tx
+        .select()
+        .from(mensagemSaida)
+        .where(and(escopo, pronto))
+        .for("update", { skipLocked: true });
+      if (!registro) return;
       if (!podeEnviar(registro.destino, registro.canal)) {
         await tx
           .update(mensagemSaida)
           .set({ status: "bloqueado_ambiente", atualizadoEm: agora })
           .where(escopo);
         totais.bloqueadas++;
-        continue;
+        return;
       }
 
       const enviar = adaptadores[registro.canal];
-      if (!enviar) continue;
+      if (!enviar) return;
+      const impedimento =
+        origemWhatsapp != null
+          ? await impedimentoWhatsapp(
+              tx,
+              registro.escritorioId,
+              origemWhatsapp,
+              new Date(
+                agora.getTime() + Math.max(0, Date.now() - inicioDoLote),
+              ),
+            )
+          : null;
+      if (impedimento) {
+        await tx
+          .update(mensagemSaida)
+          .set({
+            status: "falhou",
+            erro: impedimento,
+            atualizadoEm: agora,
+          })
+          .where(escopo);
+        totais.falhas++;
+        return;
+      }
       const tentativas = registro.tentativas + 1;
       await tx
         .update(mensagemSaida)
         .set({ status: "enviando", tentativas, atualizadoEm: agora })
         .where(escopo);
+      let entrega: void | EntregaWhatsapp;
       try {
         // PENDENCIA PEND-010: os adaptadores reais devem usar esta chave quando o provedor aceitar deduplicação.
-        await enviar({
+        entrega = await enviar({
           escritorioId: registro.escritorioId,
           destino: registro.destino,
           payload: registro.payloadCifrado
@@ -138,9 +392,38 @@ export async function despacharMensagens({
           })
           .where(escopo);
         totais.falhas++;
-        continue;
+        return;
       }
 
+      if (
+        entrega &&
+        registro.origemTipo === "mensagem" &&
+        registro.origemId != null
+      ) {
+        // PENDENCIA PEND-069: persistir apenas o status e os IDs retornados.
+        const [envio] = await tx
+          .update(mensagem)
+          .set({
+            entrega: "A",
+            enviadoEm: agora,
+            apchatMensagemId: entrega.mensagemId,
+            apchatTicketId: entrega.ticketId,
+            retorno: JSON.stringify({ status: entrega.status }),
+            atualizadoEm: agora,
+            ...(entrega.textoSemBotoes !== undefined && {
+              template: entrega.textoSemBotoes,
+            }),
+          })
+          .where(
+            and(
+              eq(mensagem.escritorioId, registro.escritorioId),
+              eq(mensagem.id, registro.origemId),
+              eq(mensagem.tipoMensagem, "WHATSAPP"),
+            ),
+          )
+          .returning();
+        if (envio) await registrarLembreteImediato(tx, envio, agora);
+      }
       await tx
         .update(mensagemSaida)
         .set({
@@ -151,7 +434,7 @@ export async function despacharMensagens({
         })
         .where(escopo);
       totais.enviadas++;
-    }
-    return totais;
-  });
+    });
+  }
+  return totais;
 }

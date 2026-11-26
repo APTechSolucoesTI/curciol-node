@@ -1,5 +1,13 @@
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+
+export const whatsappE2e = "5519999990000";
+
+export function chaveCriptoE2e() {
+  process.env.CURCIOL_CHAVE_CRIPTO_E2E ??= randomBytes(32).toString("hex");
+  return process.env.CURCIOL_CHAVE_CRIPTO_E2E;
+}
 
 export function urlBancoE2e() {
   const arquivo = resolve(process.cwd(), "../../.env");

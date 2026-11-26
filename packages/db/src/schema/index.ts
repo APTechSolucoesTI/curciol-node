@@ -6,6 +6,7 @@ export * from "./documentos.ts";
 export * from "./financeiro.ts";
 export * from "./geografia.ts";
 export * from "./levantamentos.ts";
+export * from "./mensageria.ts";
 export * from "./parceria-levantamento.ts";
 export * from "./pessoas.ts";
 export * from "./plataforma.ts";

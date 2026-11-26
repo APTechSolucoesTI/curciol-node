@@ -8,6 +8,17 @@ import {
 } from "../../../packages/db/test/fixtures";
 import { dbTeste } from "../../../packages/db/test/setup";
 import { notificar } from "@curciol/core/notificacoes";
+import { ApchatBancoFake } from "@curciol/integrations/apchat";
+import {
+  apchatUsuario,
+  apchatWebhookEvento,
+  mensagem,
+  templateEscritorio,
+} from "@curciol/db/schema";
+import {
+  consultarTopoApchat,
+  abrirTopoApchat,
+} from "@curciol/core/apchat/topo";
 import { criarTopo, criarMarcacaoDeLeitura } from "../src/lib/api/topo";
 import {
   criarLeituraDePreferencia,
@@ -40,6 +51,89 @@ const csrf = {
   cookie: "curciol_csrf=token-teste",
 };
 
+it("08/RN-RS-012 08/RN-VI-001: esconde confirmação pendente e revalida o ticket ao abrir no app", async () => {
+  const ativa = await sessao();
+  const escritorioId = BigInt(ativa.escritorioId);
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId,
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const [modelo] = await dbTeste
+    .insert(templateEscritorio)
+    .values({
+      escritorioId,
+      chave: "CONFIRMACAO",
+      descricao: "Confirma?",
+      tipoTemplate: "WHATSAPP",
+      categoria: "CONFIRMACAO",
+      respostasConfirmar: "Sim",
+      respostasCancelar: "Não",
+    })
+    .returning();
+  await dbTeste.insert(mensagem).values({
+    escritorioId,
+    tipoMensagem: "WHATSAPP",
+    templateEscritorioId: modelo.id,
+    destino: "5519998765432",
+    entrega: "A",
+  });
+  const banco = new ApchatBancoFake();
+  const acessos = {
+    canais: [14],
+    filas: [],
+    perfil: "user",
+    configs: {},
+    ver_todos: false,
+    existe: true,
+  };
+  banco.programar("acessos", [acessos]);
+  const ticket = {
+    id: 42,
+    status: "pending",
+    whatsappId: 14,
+    numero: "551998765432",
+    nao_respondidas: 1,
+  };
+  const visivel = { ...ticket, id: 43, numero: "5519998755555" };
+  banco.programar("ticketsAbertosComUltima", [
+    ticket,
+    visivel,
+    { ...visivel, id: 44, whatsappId: 15 },
+  ]);
+  banco.programar("chatNaoLidas", [
+    { tipo: "equipe", conversa_id: 90, nome: "Equipe", qtd: 2 },
+  ]);
+  const origem = { banco, servidor: "chat.example.test" };
+  const ctx = { ...ativa, agora: new Date(), requestId: "topo-apchat" };
+  const rodar = criarTopo(
+    async () => ativa,
+    (contexto) => consultarTopoApchat(contexto, origem),
+  );
+  const topo = await (await rodar(new Request(urlBase))).json();
+  expect(topo.apchat).toMatchObject({
+    total: 3,
+    pendentes: [{ id: 43 }],
+    chat: [{ id: 90 }],
+  });
+  banco.programar("conferirTicket", [
+    { ticket, acessos, config: {}, carteira: [] },
+  ]);
+  await expect(
+    abrirTopoApchat(ctx, "ticket", 42, origem),
+  ).rejects.toMatchObject({ status: 404 });
+  banco.programar("conferirTicket", [
+    { ticket: visivel, acessos, config: {}, carteira: [] },
+  ]);
+  expect(await abrirTopoApchat(ctx, "ticket", 43, origem)).toBe(
+    "web+apchat://ticket/43",
+  );
+  expect(await abrirTopoApchat(ctx, "equipe", 90, origem)).toBe(
+    "web+apchat://chat/equipe/90",
+  );
+});
+
 it("13/RN-PERF-005: usa ETag e devolve 304 enquanto o topo está igual", async () => {
   const ativa = await sessao();
   const executar = criarTopo(async () => ativa);
@@ -53,6 +147,84 @@ it("13/RN-PERF-005: usa ETag e devolve 304 enquanto o topo está igual", async (
       )
     ).status,
   ).toBe(304);
+});
+
+it("13/RN-PERF-005: releitura dos tickets reage ao webhook do escritório e à impressão digital", async () => {
+  const ativa = await sessao();
+  const outra = await sessao(1, "outro-topo");
+  const escritorioId = BigInt(ativa.escritorioId);
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId,
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const banco = new ApchatBancoFake();
+  banco.programar("acessos", [
+    {
+      canais: [14],
+      filas: [],
+      perfil: "user",
+      configs: {},
+      ver_todos: false,
+      existe: true,
+    },
+  ]);
+  banco.programar("impressaoTickets", [{ impressao: "primeira" }]);
+  const ticket = {
+    id: 42,
+    status: "pending",
+    whatsappId: 14,
+    numero: "5519998765432",
+    nao_respondidas: 1,
+  };
+  banco.programar("ticketsAbertosComUltima", [ticket]);
+  const origem = { banco, servidor: "chat.example.test" };
+  const inicio = new Date("2026-11-26T12:00:00Z");
+  const ler = (segundos: number) =>
+    consultarTopoApchat(
+      {
+        ...ativa,
+        requestId: "topo-webhook",
+        agora: new Date(inicio.getTime() + segundos * 1_000),
+      },
+      origem,
+    );
+  const consultas = () =>
+    banco.consultas.filter(
+      ({ operacao }) => operacao === "ticketsAbertosComUltima",
+    );
+  expect(await ler(0)).toMatchObject({ pendentes: [{ id: 42 }] });
+  banco.programar("ticketsAbertosComUltima", [{ ...ticket, id: 43 }]);
+  expect(await ler(3)).toMatchObject({ pendentes: [{ id: 42 }] });
+  await dbTeste.insert(apchatWebhookEvento).values({
+    escritorioId: BigInt(outra.escritorioId),
+    eventoId: "outra-unidade",
+    metodo: "message",
+    ticketId: 42n,
+    recebidoEm: inicio,
+  });
+  expect(await ler(6)).toMatchObject({ pendentes: [{ id: 42 }] });
+  expect(consultas()).toHaveLength(1);
+  await dbTeste.insert(apchatWebhookEvento).values({
+    escritorioId,
+    eventoId: "mensagem-local",
+    metodo: "message",
+    ticketId: 43n,
+    recebidoEm: inicio,
+  });
+  expect(await ler(12)).toMatchObject({ pendentes: [{ id: 43 }] });
+  banco.programar("impressaoTickets", [{ impressao: "segunda" }]);
+  banco.programar("ticketsAbertosComUltima", []);
+  expect(await ler(18)).toMatchObject({ pendentes: [] });
+  expect(consultas()).toHaveLength(3);
+  banco.programar("ticketsAbertosComUltima", [ticket]);
+  banco.programar("chatNaoLidas", new Error("Chat fictício indisponível."));
+  expect(await ler(79)).toMatchObject({
+    pendentes: [{ id: 42 }],
+    chatIndisponivel: true,
+  });
+  expect(consultas()).toHaveLength(4);
 });
 
 it("10/RN-NOT-004: leitura reduz contagem e só o destinatário do escritório pode marcar", async () => {

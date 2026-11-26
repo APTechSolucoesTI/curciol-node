@@ -23,6 +23,7 @@
     "./datas": "./src/datas.ts",
     "./erros": "./src/erros.ts",
     "./preferencias": "./src/preferencias-lista.ts",
+    "./mensageria": "./src/mensageria/apchat.ts",
     "./escritorio": "./src/escritorio.ts",
     "./telefone": "./src/telefone.ts",
     "./acesso": "./src/acesso.ts",

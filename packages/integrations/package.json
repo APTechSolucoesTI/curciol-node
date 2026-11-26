@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./apchat": "./apchat/index.ts",
     "./brasilapi": "./brasilapi/index.ts",
     "./publicacoes": "./publicacoes/index.ts",
     "./publicacoes/fake": "./publicacoes/fake.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "postgres": "^3.4.0",
+    "zod": "^4.0.0"
   }
 }

@@ -10,7 +10,8 @@
     "./schema/_comum": "./src/schema/_comum.ts",
     "./seed/acesso": "./src/seed/acesso.ts",
     "./seed/agenda": "./src/seed/agenda.ts",
-    "./seed/financeiro": "./src/seed/financeiro.ts"
+    "./seed/financeiro": "./src/seed/financeiro.ts",
+    "./seed/templates": "./src/seed/templates.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

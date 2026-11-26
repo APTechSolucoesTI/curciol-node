@@ -40,6 +40,7 @@ export type Opcoes = {
 };
 export type Registro = {
   id: string;
+  escritorioId?: string;
   agendaId: string;
   clienteId: string;
   dtInicial: string;

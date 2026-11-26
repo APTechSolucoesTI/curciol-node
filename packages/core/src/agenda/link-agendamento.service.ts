@@ -3,10 +3,8 @@ import type { Banco } from "@curciol/db";
 import {
   agenda,
   agendamento,
-  auditoria,
   escritorio,
   estadoAgenda,
-  estadoAgendamento,
   especialidade,
   limiteLinkAgendamento,
   pessoa,
@@ -21,8 +19,7 @@ import {
   type TransacaoAcesso,
 } from "../acesso/token.service.ts";
 import type { ContextoPublico } from "../contexto.ts";
-import { redigirDados } from "../log.ts";
-import { criarDoAgendamento } from "../atendimento/ciclo.service.ts";
+import { gravarRespostaDoCliente } from "./resposta-cliente.ts";
 import { fichaAtiva } from "./agendamento-financeiro.service.ts";
 
 type Acao = "confirmar" | "cancelar";
@@ -265,64 +262,14 @@ export async function responderLinkAgendamento(
     const bloqueio = await motivoBloqueio(tx, dados, acao, ctx.agora);
     if (bloqueio)
       throw new ErroNegocio("agendamento_indisponivel", bloqueio, 409);
-    const estado = acao === "confirmar" ? "confirmado" : "cancelado";
-    const [destino] = await tx
-      .select({ id: estadoAgenda.id })
-      .from(estadoAgenda)
-      .where(
-        and(
-          eq(estadoAgenda.escritorioId, vinculo.escritorioId),
-          eq(estadoAgenda.codigo, estado),
-          isNull(estadoAgenda.excluidoEm),
-        ),
-      );
-    if (!destino)
-      throw new ErroNegocio(
-        "estado_agenda_indisponivel",
-        "Estado do agendamento indisponível.",
-        409,
-      );
-    const [atual] = await tx
-      .update(agendamento)
-      .set({
-        estadoAgendaId: destino.id,
-        atualizadoEm: ctx.agora,
-        atualizadoPor: null,
-      })
-      .where(
-        and(
-          eq(agendamento.escritorioId, vinculo.escritorioId),
-          eq(agendamento.id, vinculo.id),
-        ),
-      )
-      .returning();
-    await tx.insert(estadoAgendamento).values({
-      escritorioId: vinculo.escritorioId,
-      agendamentoId: registro.id,
-      estadoAgendaId: destino.id,
-      usuarioId: null,
-      atribuidoEm: ctx.agora,
-      evento: acao === "confirmar" ? "CONFIRMADO_EMAIL" : "CANCELADO_EMAIL",
-      observacao:
-        acao === "confirmar"
-          ? "Cliente confirmou pelo link."
-          : "Cliente cancelou pelo link.",
-    });
-    await tx.insert(auditoria).values({
-      escritorioId: vinculo.escritorioId,
-      entidade: "agendamento",
-      entidadeId: String(registro.id),
-      acao: "alterar",
-      antes: redigirDados(registro),
-      depois: redigirDados(atual),
-      requestId: ctx.requestId,
-      criadoEm: ctx.agora,
-    });
+    const estado = await gravarRespostaDoCliente(
+      tx, ctx, registro, acao, "EMAIL",
+      acao === "confirmar" ? "Cliente confirmou pelo link." : "Cliente cancelou pelo link.",
+    );
     await tx
       .update(tokenUsoUnico)
       .set({ usadoEm: ctx.agora })
       .where(filtroToken(token, ctx.agora));
-    if (acao === "confirmar") await criarDoAgendamento(tx, { ...ctx, usuario: null }, atual);
     return { estado };
   });
 }
