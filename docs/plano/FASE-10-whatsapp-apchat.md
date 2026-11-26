@@ -105,7 +105,7 @@ As RN-CT, RN-VI e RN-US:
 
 ## Revisão da fase
 - [x] Tabela das RN do relatório 08 → teste.
-- [ ] Merge.
+- [x] Merge local `3b4d67c` e validação completa na `main`.
 
 ### Cobertura do relatório 08
 
