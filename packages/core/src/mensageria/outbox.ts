@@ -1,6 +1,7 @@
 import type { Banco } from "@curciol/db";
 import {
   agendamento,
+  emailEnvio,
   estadoAgenda,
   estadoAgendamento,
   mensagem,
@@ -10,6 +11,7 @@ import {
   pessoaContato,
   templateEscritorio,
 } from "@curciol/db/schema";
+import { EmailRejeitado } from "@curciol/integrations/smtp";
 import { formatarTelefonePessoa } from "@curciol/shared/telefone";
 import { and, asc, eq, inArray, isNull, lte, notExists } from "drizzle-orm";
 import { cifrar, decifrar } from "../cripto.ts";
@@ -28,13 +30,14 @@ type NovaMensagem = {
   destino: string;
   payload: Record<string, unknown>;
   protegerPayload?: true;
+  enviarEm?: Date;
   origem?: { tipo: string; id: number | bigint };
 };
 
 type EntradaEnvio = Pick<
   typeof mensagemSaida.$inferSelect,
   "destino" | "payload" | "escritorioId"
-> & { idempotencyKey: string };
+> & { idempotencyKey: string; agora?: Date };
 type EntregaWhatsapp = {
   status: number;
   mensagemId: string | null;
@@ -60,6 +63,7 @@ async function travarAgendamentoDoEnvio(
   tx: Transacao,
   escritorioId: bigint,
   origemId: bigint,
+  tipo: "WHATSAPP" | "EMAIL",
 ) {
   // Edições de agenda bloqueiam a reserva antes de atualizar mensagens e lembretes.
   const [reserva] = await tx
@@ -70,7 +74,7 @@ async function travarAgendamentoDoEnvio(
       and(
         eq(mensagem.escritorioId, escritorioId),
         eq(mensagem.id, origemId),
-        eq(mensagem.tipoMensagem, "WHATSAPP"),
+        eq(mensagem.tipoMensagem, tipo),
         eq(mensagem.agendamentoId, agendamento.id),
       ),
     )
@@ -237,7 +241,10 @@ async function registrarLembreteImediato(
     usuarioId: envio.usuarioId,
     atribuidoEm: agora,
     evento: "LEMBRETE_ENVIADO",
-    observacao: "WhatsApp para " + formatarTelefonePessoa(numero),
+    observacao:
+      envio.tipoMensagem === "EMAIL"
+        ? "E-mail para " + envio.destino
+        : "WhatsApp para " + formatarTelefonePessoa(numero),
   });
 }
 
@@ -263,7 +270,7 @@ export async function enfileirarMensagem(
       origemTipo: entrada.origem?.tipo,
       origemId: entrada.origem ? BigInt(entrada.origem.id) : undefined,
       criadoEm: agora,
-      proximaTentativaEm: agora,
+      proximaTentativaEm: entrada.enviarEm ?? agora,
     })
     .returning({ id: mensagemSaida.id });
   return registro.id;
@@ -315,11 +322,16 @@ export async function despacharMensagens({
       eq(mensagemSaida.escritorioId, candidato.escritorioId),
     );
     await db.transaction(async (tx) => {
-      if (origemWhatsapp != null)
+      if (
+        (candidato.origemTipo === "mensagem" ||
+          candidato.origemTipo === "lembrete_email") &&
+        candidato.origemId != null
+      )
         await travarAgendamentoDoEnvio(
           tx,
           candidato.escritorioId,
-          origemWhatsapp,
+          candidato.origemId,
+          candidato.canal === "email" ? "EMAIL" : "WHATSAPP",
         );
       const [registro] = await tx
         .select()
@@ -327,11 +339,32 @@ export async function despacharMensagens({
         .where(and(escopo, pronto))
         .for("update", { skipLocked: true });
       if (!registro) return;
+      const historicoEmail = async (
+        status: typeof emailEnvio.$inferInsert.status,
+        tentativa: number,
+        erro?: string,
+      ) => {
+        if (registro.canal !== "email") return;
+        await tx.insert(emailEnvio).values({
+          escritorioId: registro.escritorioId,
+          mensagemSaidaId: registro.id,
+          destino: registro.destino,
+          tentativa,
+          status,
+          erro,
+          criadoEm: agora,
+        });
+      };
       if (!podeEnviar(registro.destino, registro.canal)) {
         await tx
           .update(mensagemSaida)
           .set({ status: "bloqueado_ambiente", atualizadoEm: agora })
           .where(escopo);
+        await historicoEmail(
+          "rejeitado",
+          0,
+          "Destino não autorizado neste ambiente.",
+        );
         totais.bloqueadas++;
         return;
       }
@@ -376,14 +409,29 @@ export async function despacharMensagens({
             ? abrirPayload(registro.payload)
             : registro.payload,
           idempotencyKey: "curciol-outbox-" + registro.id.toString(),
+          agora: new Date(
+            agora.getTime() + Math.max(0, Date.now() - inicioDoLote),
+          ),
         });
-      } catch {
-        const atraso = atrasoEmMinutos[tentativas - 1];
+      } catch (falha) {
+        const rejeitado =
+          registro.canal === "email" && falha instanceof EmailRejeitado;
+        const emailImediato =
+          registro.canal === "email" && registro.origemTipo === "mensagem";
+        const atraso =
+          rejeitado || emailImediato
+            ? undefined
+            : registro.origemTipo === "lembrete_email"
+              ? tentativas < 5
+                ? 1
+                : undefined
+              : atrasoEmMinutos[tentativas - 1];
+        const resumo = rejeitado ? falha.message : "Falha no envio";
         await tx
           .update(mensagemSaida)
           .set({
             status: atraso === undefined ? "falhou" : "pendente",
-            erro: "Falha no envio",
+            erro: resumo,
             proximaTentativaEm:
               atraso === undefined
                 ? agora
@@ -391,6 +439,11 @@ export async function despacharMensagens({
             atualizadoEm: agora,
           })
           .where(escopo);
+        await historicoEmail(
+          rejeitado ? "rejeitado" : "falhou",
+          tentativas,
+          resumo,
+        );
         totais.falhas++;
         return;
       }
@@ -423,6 +476,27 @@ export async function despacharMensagens({
           )
           .returning();
         if (envio) await registrarLembreteImediato(tx, envio, agora);
+      }
+      await historicoEmail("enviado", tentativas);
+      if (
+        registro.canal === "email" &&
+        (registro.origemTipo === "mensagem" ||
+          registro.origemTipo === "lembrete_email") &&
+        registro.origemId != null
+      ) {
+        const [envio] = await tx
+          .update(mensagem)
+          .set({ enviadoEm: agora, atualizadoEm: agora })
+          .where(
+            and(
+              eq(mensagem.escritorioId, registro.escritorioId),
+              eq(mensagem.id, registro.origemId),
+              eq(mensagem.tipoMensagem, "EMAIL"),
+            ),
+          )
+          .returning();
+        if (envio && registro.origemTipo === "mensagem")
+          await registrarLembreteImediato(tx, envio, agora);
       }
       await tx
         .update(mensagemSaida)

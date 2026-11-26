@@ -7,13 +7,18 @@
     "./apchat": "./apchat/index.ts",
     "./brasilapi": "./brasilapi/index.ts",
     "./publicacoes": "./publicacoes/index.ts",
-    "./publicacoes/fake": "./publicacoes/fake.ts"
+    "./publicacoes/fake": "./publicacoes/fake.ts",
+    "./smtp": "./smtp/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "nodemailer": "^10.6.1",
     "postgres": "^3.4.0",
     "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2"
   }
 }

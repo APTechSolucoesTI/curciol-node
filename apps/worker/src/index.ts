@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { buscarDestinatariosAdmin } from "@curciol/core/acesso/destinatarios-admin";
 import { criarAdaptadorWhatsapp } from "@curciol/core/apchat";
+import { criarAdaptadorEmail } from "@curciol/core/email";
 import { log } from "@curciol/core/log";
 import { criarDb } from "@curciol/db";
 import { criarAgendador } from "./agendador.ts";
@@ -20,8 +21,10 @@ const agendador = criarAgendador({
   db,
   buscarAdmins: () => buscarDestinatariosAdmin(db),
 });
-// PENDENCIA PEND-011: a fase 11 acrescenta a saída de e-mail.
-registrarJobs(agendador, { whatsapp: criarAdaptadorWhatsapp(db) });
+registrarJobs(agendador, {
+  whatsapp: criarAdaptadorWhatsapp(db),
+  email: criarAdaptadorEmail(db),
+});
 
 function encerrar() {
   void agendador

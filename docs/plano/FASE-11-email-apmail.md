@@ -34,7 +34,10 @@
 
 **Testes:** as RN-EML; escritório sem SMTP → 422 "Configure o e-mail do escritório"; HTML com `<script>` sai limpo.
 
-- [ ] Commit.
+- O envio usa a configuração do escritório com SMTP autenticado e TLS, prepara HTML sanitizado, inclui imagens das assinaturas e preserva os anexos do envio. O worker registra tentativas por destinatário e processa os lembretes de e-mail pela fila.
+- Os testes de prévia, configuração dos extras do template e download do histórico ficam na 11.4, que entrega essas rotas e telas.
+
+- [x] Commit.
 
 ## Tarefa 11.3 — APMail
 - `packages/integrations/apmail/` (HTTP + fake), com os endpoints do relatório e um limitador de 300 req/min por token, implementado com um balde de tokens em memória por processo, porque só o worker chama o APMail.

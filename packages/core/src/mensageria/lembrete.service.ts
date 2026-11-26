@@ -14,7 +14,17 @@ import {
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
 import { formatarBR, horaEmSP } from "@curciol/shared/datas";
-import { and, asc, eq, gt, inArray, isNull, lte, notExists } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import type { Contexto, ContextoPublico } from "../contexto.ts";
 import { notificar } from "../notificacoes/notificacao.service.ts";
 import type { LembretesPessoa } from "../pessoas/consentimento.ts";
@@ -32,11 +42,7 @@ const maxTentativas = 5;
 const invalidar = (codigo: string, texto: string) =>
   new ErroNegocio(codigo, texto, 422);
 const escopo = (escritorioId: bigint, id: bigint) =>
-  and(
-    eq(lembretes.escritorioId, escritorioId),
-    eq(lembretes.id, id),
-    eq(lembretes.tipoMensagem, "WHATSAPP"),
-  );
+  and(eq(lembretes.escritorioId, escritorioId), eq(lembretes.id, id));
 
 async function lerReserva(tx: Transacao, escritorioId: bigint, id: bigint) {
   const [linha] = await tx
@@ -205,11 +211,12 @@ export function agendarLembreteWhatsapp(
 }
 
 function filtroSaida(lembrete: Lembrete) {
+  const email = lembrete.tipoMensagem === "EMAIL";
   return and(
     eq(mensagemSaida.escritorioId, lembrete.escritorioId),
-    eq(mensagemSaida.origemTipo, "mensagem"),
+    eq(mensagemSaida.origemTipo, email ? "lembrete_email" : "mensagem"),
     eq(mensagemSaida.origemId, lembrete.mensagemId!),
-    eq(mensagemSaida.canal, "whatsapp"),
+    eq(mensagemSaida.canal, email ? "email" : "whatsapp"),
   );
 }
 
@@ -245,7 +252,10 @@ async function encerrar(
       lembrete,
       agora,
       evento,
-      motivo ?? "WhatsApp para " + lembrete.destino,
+      motivo ??
+        (lembrete.tipoMensagem === "EMAIL"
+          ? "E-mail para "
+          : "WhatsApp para ") + lembrete.destino,
     );
   }
   if (situacao === "FALHOU" && lembrete.usuarioId != null)
@@ -307,7 +317,6 @@ export async function cancelarLembretesPendentes(
       and(
         eq(lembretes.escritorioId, reserva.escritorioId),
         eq(lembretes.agendamentoId, reserva.id),
-        eq(lembretes.tipoMensagem, "WHATSAPP"),
         eq(lembretes.situacao, "PENDENTE"),
       ),
     )
@@ -331,6 +340,7 @@ export function cancelarLembreteWhatsapp(
         and(
           escopo(escritorioId, id),
           eq(lembretes.agendamentoId, agendamentoId),
+          eq(lembretes.tipoMensagem, "WHATSAPP"),
         ),
       )
       .for("update");
@@ -375,7 +385,6 @@ function lembretesDoCliente(
       and(
         eq(lembretes.escritorioId, escritorioId),
         eq(agendamento.clienteId, pessoaId),
-        eq(lembretes.tipoMensagem, "WHATSAPP"),
         eq(lembretes.situacao, "PENDENTE"),
       ),
     );
@@ -462,6 +471,14 @@ async function processarLembrete(db: Banco, candidato: Lembrete, agora: Date) {
       }
       return;
     }
+    if (lembrete.tipoMensagem === "EMAIL")
+      return cancelar(
+        tx,
+        lembrete,
+        agora,
+        "Lembrete de e-mail sem saída preparada.",
+        linha?.reserva,
+      );
     try {
       const [autor] =
         lembrete.usuarioId == null
@@ -532,7 +549,7 @@ async function processarLembrete(db: Banco, candidato: Lembrete, agora: Date) {
   });
 }
 
-export async function processarLembretesWhatsapp({
+export async function processarLembretesAgendados({
   db,
   agora,
   escritorioId,
@@ -565,9 +582,12 @@ export async function processarLembretesWhatsapp({
       .where(
         and(
           eq(mensagemSaida.escritorioId, id),
-          eq(mensagemSaida.origemTipo, "mensagem"),
+          eq(
+            mensagemSaida.origemTipo,
+            sql`case when ${lembretes.tipoMensagem} = 'EMAIL' then 'lembrete_email' else 'mensagem' end`,
+          ),
           eq(mensagemSaida.origemId, lembretes.mensagemId),
-          eq(mensagemSaida.canal, "whatsapp"),
+          eq(mensagemSaida.canal, sql`lower(${lembretes.tipoMensagem})`),
           inArray(mensagemSaida.status, ["pendente", "enviando"]),
         ),
       );
@@ -577,7 +597,6 @@ export async function processarLembretesWhatsapp({
       .where(
         and(
           eq(lembretes.escritorioId, id),
-          eq(lembretes.tipoMensagem, "WHATSAPP"),
           eq(lembretes.situacao, "PENDENTE"),
           lte(lembretes.enviarEm, agora),
           notExists(aguardandoSaida),
@@ -592,3 +611,5 @@ export async function processarLembretesWhatsapp({
   }
   return processados;
 }
+
+export const processarLembretesWhatsapp = processarLembretesAgendados;

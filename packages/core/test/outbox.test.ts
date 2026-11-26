@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { mensagem, mensagemSaida } from "@curciol/db/schema";
+import { and, asc, eq } from "drizzle-orm";
+import { emailEnvio, mensagem, mensagemSaida } from "@curciol/db/schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { criarEscritorio } from "../../db/test/fixtures";
 import { dbTeste } from "../../db/test/setup";
@@ -157,4 +157,41 @@ it("aplica 1, 5, 15 e 60 min e fecha a fila na quinta falha", async () => {
     tentativas: 5,
   });
   expect(email).toHaveBeenCalledTimes(5);
+});
+
+it("09/RN-EML-004: registra bloqueio de ambiente após uma tentativa SMTP falha", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { id, escritorioId } = await criarMensagem();
+  const email = vi.fn(async () => {
+    throw new Error("Falha fictícia");
+  });
+  const agora = new Date(Date.now() + 60_000);
+  await despacharMensagens({ db: dbTeste, escritorioId, email, agora });
+  vi.stubEnv("APP_ENV", "homologacao");
+  vi.stubEnv("DESTINOS_TESTE", "");
+  await despacharMensagens({
+    db: dbTeste,
+    escritorioId,
+    email,
+    agora: new Date(agora.getTime() + 60_000),
+  });
+  expect(email).toHaveBeenCalledTimes(1);
+  expect(await consultar({ id, escritorioId })).toMatchObject({
+    status: "bloqueado_ambiente",
+    tentativas: 1,
+  });
+  const historico = await dbTeste
+    .select({ status: emailEnvio.status, tentativa: emailEnvio.tentativa })
+    .from(emailEnvio)
+    .where(
+      and(
+        eq(emailEnvio.escritorioId, escritorioId),
+        eq(emailEnvio.mensagemSaidaId, id),
+      ),
+    )
+    .orderBy(asc(emailEnvio.id));
+  expect(historico).toEqual([
+    { status: "falhou", tentativa: 1 },
+    { status: "rejeitado", tentativa: 0 },
+  ]);
 });

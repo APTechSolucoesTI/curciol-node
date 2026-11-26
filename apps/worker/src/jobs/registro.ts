@@ -3,12 +3,15 @@ import {
   type AdaptadoresSaida,
 } from "@curciol/core/outbox";
 import { processarFilaELimparApchat } from "@curciol/core/mensageria/fila-contatos";
-import { processarLembretesWhatsapp } from "@curciol/core/mensageria/lembretes";
+import { processarLembretesAgendados } from "@curciol/core/mensageria/lembretes";
 import { vigiarRespostasApchat } from "@curciol/core/mensageria/respostas";
 import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
-import { jobConverterDocumentos, jobExpurgarConversoes } from "./converter-documentos.ts";
+import {
+  jobConverterDocumentos,
+  jobExpurgarConversoes,
+} from "./converter-documentos.ts";
 
 export function registrarJobs(
   agendador: ReturnType<typeof criarAgendador>,
@@ -31,7 +34,11 @@ export function registrarJobs(
     cron: "*/5 * * * *",
     sobDemanda: true,
     async executar({ db, agora, requestId }) {
-      const processados = await processarFilaELimparApchat(db, agora, requestId);
+      const processados = await processarFilaELimparApchat(
+        db,
+        agora,
+        requestId,
+      );
       return processados ? "Contatos processados: " + processados : null;
     },
   });
@@ -40,7 +47,7 @@ export function registrarJobs(
     cron: "* * * * *",
     sobDemanda: true,
     async executar(ctx) {
-      const processados = await processarLembretesWhatsapp(ctx);
+      const processados = await processarLembretesAgendados(ctx);
       return processados ? "Lembretes processados: " + processados : null;
     },
   });
