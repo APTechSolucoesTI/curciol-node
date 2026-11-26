@@ -37,7 +37,7 @@ import {
 } from "@curciol/ui";
 import { Eye, Link2, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 import { abaInicial } from "../pessoas/dados";
@@ -382,6 +382,24 @@ function FormularioVinculo({
   );
 }
 
+function ConfirmarIgnorarContato({
+  trigger,
+  onConfirm,
+}: {
+  trigger: ReactNode;
+  onConfirm: () => Promise<void>;
+}) {
+  return (
+    <ConfirmDialog
+      trigger={trigger}
+      title="Ignorar contato?"
+      description="O contato sai da lista de contatos sem vínculo. Você pode restaurá-lo pelo filtro Ignorados."
+      confirmLabel="Ignorar contato"
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 function ConversaContato({
   url,
   editar,
@@ -389,6 +407,7 @@ function ConversaContato({
   cadastrosPermitidos,
   atualizarLista,
   fechar,
+  ignorar,
 }: {
   url: string;
   editar: boolean;
@@ -396,6 +415,7 @@ function ConversaContato({
   cadastrosPermitidos: SecaoPessoa[];
   atualizarLista: () => void;
   fechar: () => void;
+  ignorar: () => Promise<void>;
 }) {
   const router = useRouter();
   const [novoCadastro, setNovoCadastro] = useState<SecaoPessoa>();
@@ -514,6 +534,12 @@ function ConversaContato({
           >
             Abrir no APChat
           </Button>
+        )}
+        {editar && (
+          <ConfirmarIgnorarContato
+            trigger={<Button variant="outline">Ignorar contato</Button>}
+            onConfirm={ignorar}
+          />
         )}
         <Button variant="outline" onClick={fechar}>
           Voltar para a lista
@@ -657,7 +683,7 @@ export function PaginaContatosApchat({
     q,
   });
   const estado = usarApchat<ListaApchat<Contato>>(url + query);
-  async function ignorar(id: number, restaurar: boolean) {
+  async function alterarIgnorado(id: number, restaurar: boolean) {
     if (ocupado.current) return;
     ocupado.current = true;
     setMutacao(id);
@@ -669,8 +695,6 @@ export function PaginaContatosApchat({
       );
       setMensagem(restaurar ? "Contato restaurado." : "Contato ignorado.");
       estado.atualizar();
-    } catch (falha) {
-      setErroAcao(erroApchat(falha));
     } finally {
       ocupado.current = false;
       setMutacao(undefined);
@@ -707,22 +731,30 @@ export function PaginaContatosApchat({
               <Link2 aria-hidden="true" />
             </Button>
           )}
-          {editar && (
+          {editar && situacao === "IGNORADOS" && (
             <Button
               size="sm"
               variant="ghost"
               className="whitespace-nowrap"
               disabled={mutacao != null}
               onClick={() =>
-                void ignorar(row.original.id, situacao === "IGNORADOS")
+                void alterarIgnorado(row.original.id, true).catch(
+                  (falha: unknown) => setErroAcao(erroApchat(falha)),
+                )
               }
             >
-              {mutacao === row.original.id
-                ? "Salvando…"
-                : situacao === "IGNORADOS"
-                  ? "Restaurar"
-                  : "Ignorar"}
+              {mutacao === row.original.id ? "Salvando…" : "Restaurar"}
             </Button>
+          )}
+          {editar && situacao !== "IGNORADOS" && (
+            <ConfirmarIgnorarContato
+              trigger={
+                <Button size="sm" variant="ghost" disabled={mutacao != null}>
+                  Ignorar
+                </Button>
+              }
+              onConfirm={() => alterarIgnorado(row.original.id, false)}
+            />
           )}
         </div>
       ),
@@ -893,6 +925,10 @@ export function PaginaContatosApchat({
               }
               atualizarLista={estado.atualizar}
               fechar={() => setContato(undefined)}
+              ignorar={async () => {
+                await alterarIgnorado(contato.id, false);
+                setContato(undefined);
+              }}
             />
           )}
           {contato && modo !== "conversa" && (

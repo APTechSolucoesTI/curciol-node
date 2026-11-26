@@ -214,6 +214,112 @@ test("08/RN-CT-013: abre a conversa e confirma a troca de telefone", async ({
   expect(postagens).toEqual([false, true]);
 });
 
+test("08/RN-CT-013: confirma antes de ignorar o contato e permite restaurá-lo", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const { unidade } = await prepararConta(page);
+  const raiz = "/api/apchat/" + unidade.id + "/contatos";
+  const contato = {
+    id: 91,
+    name: "Contato para ignorar",
+    number: "5519998765432",
+  };
+  const mutacoes: string[] = [];
+  let ignorado = false;
+  await page.route(
+    (url) => url.pathname === raiz || url.pathname.startsWith(raiz + "/"),
+    async (route) => {
+      const pedido = route.request();
+      const url = new URL(pedido.url());
+      if (url.pathname === raiz + "/91/ignorar") {
+        mutacoes.push(pedido.method());
+        if (mutacoes.length === 1) {
+          await route.fulfill({
+            status: 500,
+            json: { erro: { mensagem: "Falha fictícia." } },
+          });
+          return;
+        }
+        ignorado = pedido.method() === "POST";
+        await route.fulfill({ json: {} });
+      } else if (url.pathname === raiz + "/91") {
+        await route.fulfill({
+          json: {
+            contato: { nome: contato.name, numero: contato.number },
+            possuiTelefone: true,
+            cadastros: [],
+            ticketId: null,
+            mensagens: [],
+          },
+        });
+      } else {
+        const mostrar =
+          ignorado === (url.searchParams.get("situacao") === "IGNORADOS");
+        await route.fulfill({
+          json: {
+            itens: mostrar ? [contato] : [],
+            total: Number(mostrar),
+            page: 1,
+            pageSize: 10,
+          },
+        });
+      }
+    },
+  );
+  await page.goto("/configuracoes/apchat/contatos-sem-vinculo");
+  const visualizar = page.getByRole("button", {
+    name: "Visualizar " + contato.name,
+  });
+  await visualizar.press("Enter");
+  const conversa = page.getByRole("dialog", { name: "Conversa do APChat" });
+  const ignorar = conversa.getByRole("button", {
+    name: "Ignorar contato",
+    exact: true,
+  });
+  await expect(ignorar).toBeVisible();
+  await ignorar.press("Enter");
+  const confirmar = page.getByRole("alertdialog", { name: "Ignorar contato?" });
+  await confirmar.getByRole("button", { name: "Cancelar" }).press("Enter");
+  expect(mutacoes).toEqual([]);
+  await expect(ignorar).toBeFocused();
+  await ignorar.press("Enter");
+  if (process.env.CURCIOL_VISUAL_APCHAT === "1") {
+    for (const largura of [1280, 768, 390]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      if (largura < 1000)
+        await page.emulateMedia({
+          colorScheme: "dark",
+          reducedMotion: "reduce",
+        });
+      expect(
+        await confirmar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("ignorar-" + largura + ".png"),
+      });
+    }
+  }
+  const confirmarAcao = confirmar.getByRole("button", {
+    name: "Ignorar contato",
+    exact: true,
+  });
+  await confirmarAcao.press("Enter");
+  await expect(confirmar.getByRole("alert")).toBeVisible();
+  expect(mutacoes).toEqual(["POST"]);
+  await confirmarAcao.press("Enter");
+  await expect(conversa).toHaveCount(0);
+  await expect(visualizar).toHaveCount(0);
+  expect(mutacoes).toEqual(["POST", "POST"]);
+  await page
+    .getByRole("combobox", { name: "Situação do vínculo" })
+    .selectOption("IGNORADOS");
+  await expect(visualizar).toBeVisible();
+  await page.getByRole("button", { name: "Restaurar", exact: true }).click();
+  await expect(visualizar).toHaveCount(0);
+  expect(mutacoes).toEqual(["POST", "POST", "DELETE"]);
+});
+
 test("08/RN-CT-013 e 01/RN-PES-007: cria cliente a partir da conversa do APChat", async ({
   page,
 }, info) => {

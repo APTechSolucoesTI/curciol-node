@@ -82,6 +82,7 @@
 | 2026-11-26 | Revisão 10 | Filtros e exportações de contatos por escritório, com seleção de telefone válido, preferências de colunas e CSV protegido. Lint, typecheck, 611 testes, build, 26 E2E e verificador das 68 RN passaram. | feat(apchat): filtrar e exportar contatos |
 | 2026-11-26 | Revisão 10 | Cadastro a partir da conversa de contato sem vínculo, com papéis autorizados, preenchimento inicial e retorno à conversa após salvar. Lint, typecheck, 611 testes, build, 27 E2E e verificador das 68 RN passaram. | feat(apchat): abrir cadastro pela conversa do contato |
 | 2026-11-26 | Revisão 10 | Criação de templates de resposta no editor, com variáveis, seleção automática e preservação do rascunho. Lint, typecheck, 612 testes, build, 28 E2E e verificador das 68 RN passaram. | feat(apchat): criar templates de resposta pelo editor |
+| 2026-11-26 | Revisão 10 | Confirmação para ignorar contatos na conversa e na listagem, com cancelamento, recuperação de falha e restauração. Lint, typecheck, 613 testes, build, 29 E2E e verificador das 68 RN passaram. | fix(apchat): confirmar antes de ignorar contatos |
 
 ## Autorrevisão PRE.1
 
@@ -239,4 +240,5 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - A lista de contatos sem vínculo abre a conversa em leitura, incluindo mensagens arquivadas e cópias WABA sem contato na mensagem. A troca confere os dois telefones da confirmação e registra a transferência do histórico na fila junto da alteração do cadastro. O link abre o ticket recente elegível pelo protocolo do app e revalida a visibilidade pelo vínculo do atendente.
 - As telas de contatos têm filtros por campo. A exportação usa os mesmos filtros da listagem e exige a ação de exportar. A integração de contatos gera CSV, PDF e XLSX com a ordem e visibilidade das colunas configuradas pelo usuário. A lista de contatos sem vínculo gera CSV com a data da última mensagem e proteção contra fórmulas. PEND-074 registra o formato da planilha.
 - A conversa do contato sem vínculo abre o formulário de cadastro para os papéis que o usuário pode criar, com nome e telefone preenchidos. Depois de salvar, atualiza os cadastros associados ao telefone e mantém a conversa disponível.
+- A listagem e a conversa pedem confirmação antes de ignorar o contato. O filtro Ignorados permite restaurá-lo. O teste de navegador verifica o cancelamento, a tentativa após falha e a restauração.
 - O editor cria os templates de WhatsApp para SIM e NÃO na categoria adequada, insere variáveis na mensagem, seleciona o novo modelo e mantém o rascunho da confirmação. Os testes conferem que a criação e a edição respeitam as permissões e o escritório ativo.

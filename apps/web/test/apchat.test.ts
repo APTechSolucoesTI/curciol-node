@@ -3,6 +3,7 @@ import type { SessaoApi } from "@curciol/core/contexto";
 import { decifrar } from "@curciol/core/cripto";
 import {
   apchatContatoLog,
+  apchatContatoIgnorado,
   apchatFila,
   apchatUsuario,
   escritorioIntegracao,
@@ -203,6 +204,52 @@ it("08/RN-CT-013: aplica os filtros de contatos remotos e protege tabulação e 
       "1234",
     ]),
   );
+});
+
+it("08/RN-CT-013 13/RN-SEG-001: ignora e restaura contatos somente no escritório ativo", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const banco = new ApchatBancoFake();
+  banco.programar("contato", [
+    { id: 91, name: "Contato de teste", number: "5519998765432" },
+  ]);
+  const abrir = async () => ({
+    banco,
+    api: new ApchatApiFake(),
+    espelho: undefined,
+    servidor: "apchat.example.test",
+    fechar: async () => {},
+  });
+  const admin = criarApiApchat(async () => sessao, { abrir });
+  const anonimo = criarApiApchat(async () => null, { abrir });
+  const leitor = criarApiApchat(
+    async () => ({
+      ...sessao,
+      usuario: { ...sessao.usuario, isAdmin: false },
+      permissoes: new Set(["configuracoes-apchat-contatos-sem-vinculo:ver"]),
+    }),
+    { abrir },
+  );
+  await dbTeste.insert(apchatContatoIgnorado).values({
+    escritorioId: outro,
+    contatoId: 91n,
+    usuarioId: BigInt(sessao.usuario.id),
+  });
+  const mutar = (
+    api: typeof admin,
+    metodo: "POST" | "DELETE",
+    escritorio = id,
+  ) => chamar(api, escritorio, "contatos", ["91", "ignorar"], metodo);
+  for (const metodo of ["POST", "DELETE"] as const) {
+    expect((await mutar(anonimo, metodo)).status).toBe(401);
+    expect((await mutar(leitor, metodo)).status).toBe(403);
+    expect((await mutar(admin, metodo, outro)).status).toBe(404);
+  }
+  expect((await mutar(admin, "DELETE")).status).toBe(404);
+  expect((await mutar(admin, "POST")).ok).toBe(true);
+  expect((await mutar(admin, "DELETE")).ok).toBe(true);
+  const registros = await dbTeste.select().from(apchatContatoIgnorado);
+  expect(registros).toHaveLength(1);
+  expect(registros[0]?.escritorioId).toBe(outro);
 });
 
 it("08/RN-CT-013 13/RN-SEG-001: lê conversa fictícia e troca apenas o telefone selecionado após confirmação", async () => {
