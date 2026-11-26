@@ -567,6 +567,49 @@ it("13/RN-SEG-001: atendente altera a própria preferência do balão pelo vínc
   );
 });
 
+it("08/RN-TPL-004 13/RN-SEG-001: controla a criação e edição de respostas por ação e escritório", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const admin = criarApiApchat(async () => sessao);
+  const semSessao = criarApiApchat(async () => null);
+  const leitor = criarApiApchat(async () => ({
+    ...sessao,
+    usuario: { ...sessao.usuario, isAdmin: false },
+    permissoes: new Set(["configuracoes-apchat-templates:ver"]),
+  }));
+  const dados = {
+    descricao: "RESPOSTA DE TESTE",
+    titulo: "RESPOSTA DE TESTE",
+    template: "Olá {{cliente}}",
+    tipoTemplate: "WHATSAPP",
+    categoria: "CONFIRMADO",
+    habilitado: true,
+  };
+  const [alheio] = await dbTeste
+    .insert(templateEscritorio)
+    .values({
+      ...dados,
+      tipoTemplate: "WHATSAPP",
+      categoria: "CONFIRMADO",
+      escritorioId: outro,
+      chave: "RESPOSTA_TESTE_OUTRO_ESCRITORIO",
+    })
+    .returning();
+  const criar = (api: typeof admin, escritorio = id) =>
+    chamar(api, escritorio, "templates", [], "POST", dados);
+  const editar = (api: typeof admin, templateId: string) =>
+    chamar(api, id, "templates", [templateId], "PUT", dados);
+  expect((await criar(semSessao)).status).toBe(401);
+  expect((await criar(leitor)).status).toBe(403);
+  expect((await criar(admin, outro)).status).toBe(404);
+  const criado = await criar(admin);
+  expect(criado.ok).toBe(true);
+  const local = await criado.json();
+  expect(local).toMatchObject({ ...dados, escritorioId: String(id) });
+  expect((await editar(semSessao, local.id)).status).toBe(401);
+  expect((await editar(leitor, local.id)).status).toBe(403);
+  expect((await editar(admin, String(alheio.id))).status).toBe(404);
+});
+
 it("filtra origem e habilitação dos templates, com ordem recente e escopo do escritório", async () => {
   const { sessao, id, outro } = await sessoes();
   const api = criarApiApchat(async () => sessao);

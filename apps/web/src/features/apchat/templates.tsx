@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
   EmptyState,
   Input,
   Label,
@@ -18,6 +19,7 @@ import {
   SearchInput,
   StatusBadge,
   Textarea,
+  toast,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
@@ -77,6 +79,18 @@ type Modelo = Omit<Campos, "categoria"> & {
   metaStatus?: string;
 };
 type Ramo = { id: string; descricao: string; categoria: Categoria };
+type CategoriaResposta = "CONFIRMADO" | "CANCELAMENTO";
+const camposResposta = {
+  CONFIRMADO: { rotulo: "SIM", campo: "templateConfirmadoId" },
+  CANCELAMENTO: { rotulo: "NÃO", campo: "templateCanceladoId" },
+} as const;
+const variaveisResposta = [
+  "cliente",
+  "data_inicial",
+  "profissional",
+  "agenda_nome",
+  "escritorio",
+];
 type Dados = ListaApchat<Modelo> & { ramos: Ramo[] };
 type Acoes = { criar: boolean; editar: boolean; excluir: boolean };
 const select =
@@ -125,21 +139,221 @@ function corpoForm(campos: Campos) {
   };
 }
 
+function NovoTemplateResposta({
+  categoria,
+  url,
+  onSalvo,
+}: {
+  categoria: CategoriaResposta;
+  url: string;
+  onSalvo: (ramo: Ramo) => void;
+}) {
+  const prefixo = useId();
+  const [aberto, setAberto] = useState(false);
+  const [erro, setErro] = useState("");
+  const pendente = useRef(false);
+  const mensagem = useRef<HTMLTextAreaElement>(null);
+  const { register, handleSubmit, setValue, reset, formState } = useForm({
+    defaultValues: { descricao: "", template: "" },
+  });
+  const { ref, ...registroMensagem } = register("template", {
+    validate: (valor) => Boolean(valor.trim()) || "Escreva a mensagem.",
+  });
+
+  async function salvar({
+    descricao,
+    template,
+  }: {
+    descricao: string;
+    template: string;
+  }) {
+    if (pendente.current) return;
+    pendente.current = true;
+    setErro("");
+    try {
+      const nome = descricao.trim().toLocaleUpperCase("pt-BR");
+      const ramo = await enviarApchat<Ramo>(url, "POST", {
+        descricao: nome,
+        titulo: nome,
+        template: template.trim(),
+        tipoTemplate: "WHATSAPP",
+        categoria,
+        habilitado: true,
+      });
+      onSalvo(ramo);
+      setAberto(false);
+      reset();
+      toast.success("Template criado e escolhido para esta resposta.");
+    } catch (falha) {
+      setErro(erroApchat(falha));
+    } finally {
+      pendente.current = false;
+    }
+  }
+
+  function inserirVariavel(variavel: string) {
+    const campo = mensagem.current;
+    if (!campo) return;
+    const insercao = "{{" + variavel + "}}";
+    const inicio = campo.selectionStart;
+    const novo =
+      campo.value.slice(0, inicio) +
+      insercao +
+      campo.value.slice(campo.selectionEnd);
+    if (novo.length > campo.maxLength) return;
+    setValue("template", novo, { shouldDirty: true, shouldValidate: true });
+    campo.focus();
+    campo.setSelectionRange(inicio + insercao.length, inicio + insercao.length);
+  }
+
+  function mudarAbertura(proximo: boolean) {
+    if (pendente.current) return;
+    if (!proximo) {
+      reset();
+      setErro("");
+    }
+    setAberto(proximo);
+  }
+
+  return (
+    <Dialog open={aberto} onOpenChange={mudarAbertura}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm">
+          Criar template para {camposResposta[categoria].rotulo}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Criar template de resposta</DialogTitle>
+          <DialogDescription>
+            Resposta de WhatsApp na categoria {categoriasApchat[categoria]}.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="grid gap-3"
+          onSubmit={(evento) => {
+            evento.stopPropagation();
+            void handleSubmit(salvar)(evento);
+          }}
+        >
+          <div className="space-y-1">
+            <Label htmlFor={prefixo + "descricao"}>Descrição</Label>
+            <Input
+              id={prefixo + "descricao"}
+              required
+              maxLength={180}
+              aria-invalid={Boolean(formState.errors.descricao)}
+              aria-describedby={
+                formState.errors.descricao
+                  ? prefixo + "erro-descricao"
+                  : undefined
+              }
+              {...register("descricao", {
+                validate: (valor) =>
+                  Boolean(valor.trim()) || "Informe a descrição.",
+              })}
+            />
+            {formState.errors.descricao && (
+              <p
+                id={prefixo + "erro-descricao"}
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {formState.errors.descricao.message}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={prefixo + "mensagem"}>Mensagem</Label>
+            <Textarea
+              id={prefixo + "mensagem"}
+              required
+              rows={5}
+              maxLength={20_000}
+              aria-invalid={Boolean(formState.errors.template)}
+              aria-describedby={
+                formState.errors.template
+                  ? prefixo + "erro-mensagem"
+                  : undefined
+              }
+              {...registroMensagem}
+              ref={(campo) => {
+                ref(campo);
+                mensagem.current = campo;
+              }}
+            />
+            {formState.errors.template && (
+              <p
+                id={prefixo + "erro-mensagem"}
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {formState.errors.template.message}
+              </p>
+            )}
+          </div>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Inserir variável"
+          >
+            {variaveisResposta.map((variavel) => (
+              <Button
+                key={variavel}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="font-mono"
+                onClick={() => inserirVariavel(variavel)}
+              >
+                {"{{" + variavel + "}}"}
+              </Button>
+            ))}
+          </div>
+          {erro && (
+            <p role="alert" className="text-sm text-destructive">
+              {erro}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={formState.isSubmitting}
+              onClick={() => mudarAbertura(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={formState.isSubmitting}>
+              {formState.isSubmitting ? "Salvando…" : "Salvar resposta"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FormularioTemplate({
   modelo,
   ramos,
   url,
   fechar,
   atualizar,
+  atualizarRamos,
+  podeCriarResposta,
 }: {
   modelo?: Modelo;
   ramos: Ramo[];
   url: string;
   fechar: () => void;
   atualizar: () => void;
+  atualizarRamos: () => void;
+  podeCriarResposta: boolean;
 }) {
   const prefixo = useId();
-  const { register, control, handleSubmit } = useForm<Campos>({
+  const { register, control, handleSubmit, setValue } = useForm<Campos>({
     defaultValues: dadosForm(modelo),
   });
   const [erro, setErro] = useState("");
@@ -151,6 +365,7 @@ function FormularioTemplate({
   const ultimaVersao = useRef(-1);
   const botaoPrevia = useRef<HTMLButtonElement>(null);
   const [salvando, setSalvando] = useState(false);
+  const [ramosNovos, setRamosNovos] = useState<Ramo[]>([]);
   const ocupada = useRef(false);
   const meta = modelo?.origem === "META";
   const campos = { ...dadosForm(modelo), ...useWatch({ control }) };
@@ -158,6 +373,18 @@ function FormularioTemplate({
     modelo?.readonly || meta ? modelo.tipoTemplate : campos.tipoTemplate;
   const categoria = campos.categoria;
   const confirma = canal === "WHATSAPP" && categoria === "CONFIRMACAO";
+  const ramosDisponiveis = [
+    ...new Map(
+      [...ramosNovos, ...ramos].map((ramo) => [ramo.id, ramo]),
+    ).values(),
+  ];
+  function selecionarRamo(categoriaResposta: CategoriaResposta, ramo: Ramo) {
+    setRamosNovos((anteriores) => [...anteriores, ramo]);
+    setValue(camposResposta[categoriaResposta].campo, ramo.id, {
+      shouldDirty: true,
+    });
+    atualizarRamos();
+  }
   const entradaPrevia = JSON.stringify(
     corpoForm({
       ...campos,
@@ -321,44 +548,38 @@ function FormularioTemplate({
                     {...register("respostasCancelar")}
                   />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor={prefixo + "ramo-sim"}>
-                    Resposta automática ao SIM
-                  </Label>
-                  <select
-                    id={prefixo + "ramo-sim"}
-                    className={select}
-                    {...register("templateConfirmadoId")}
-                  >
-                    <option value="">Selecione</option>
-                    {ramos
-                      .filter(({ categoria }) => categoria === "CONFIRMADO")
-                      .map(({ id, descricao }) => (
-                        <option key={id} value={id}>
-                          {descricao}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={prefixo + "ramo-nao"}>
-                    Resposta automática ao NÃO
-                  </Label>
-                  <select
-                    id={prefixo + "ramo-nao"}
-                    className={select}
-                    {...register("templateCanceladoId")}
-                  >
-                    <option value="">Selecione</option>
-                    {ramos
-                      .filter(({ categoria }) => categoria === "CANCELAMENTO")
-                      .map(({ id, descricao }) => (
-                        <option key={id} value={id}>
-                          {descricao}
-                        </option>
-                      ))}
-                  </select>
-                </div>
+                {(["CONFIRMADO", "CANCELAMENTO"] as const).map((ramo) => {
+                  const { rotulo, campo } = camposResposta[ramo];
+                  return (
+                    <div key={ramo} className="space-y-2">
+                      <Label htmlFor={prefixo + campo}>
+                        Resposta automática ao {rotulo}
+                      </Label>
+                      <select
+                        id={prefixo + campo}
+                        className={select}
+                        value={campos[campo]}
+                        {...register(campo)}
+                      >
+                        <option value="">Selecione</option>
+                        {ramosDisponiveis
+                          .filter(({ categoria }) => categoria === ramo)
+                          .map(({ id, descricao }) => (
+                            <option key={id} value={id}>
+                              {descricao}
+                            </option>
+                          ))}
+                      </select>
+                      {podeCriarResposta && (
+                        <NovoTemplateResposta
+                          categoria={ramo}
+                          url={url}
+                          onSalvo={(salvo) => selecionarRamo(ramo, salvo)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
                 <div className="space-y-1 sm:col-span-2">
                   <Label htmlFor={prefixo + "botoes"}>
                     Botões, um por linha
@@ -760,6 +981,8 @@ export function PaginaTemplatesApchat({
               ramos={estado.dados?.ramos ?? []}
               url={url}
               fechar={() => setForm(undefined)}
+              podeCriarResposta={acoes.criar}
+              atualizarRamos={estado.atualizar}
               atualizar={() => {
                 estado.atualizar();
                 setResultado("Template salvo.");

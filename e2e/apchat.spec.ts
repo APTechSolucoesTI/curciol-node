@@ -302,6 +302,101 @@ test("08/RN-CT-013 e 01/RN-PES-007: cria cliente a partir da conversa do APChat"
   await expect(conversa).toHaveCount(0);
 });
 
+test("08/RN-TPL-004 e 08/RN-WA-011: cria os templates de resposta sem perder o rascunho", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  await prepararConta(page);
+  await page.goto("/configuracoes/apchat/templates");
+  await page.getByRole("button", { name: "Novo template" }).press("Enter");
+  const editor = page.getByRole("dialog", { name: "Novo template" });
+  const texto = editor.getByLabel("Mensagem do template");
+  await editor
+    .getByLabel("Nome", { exact: true })
+    .fill("Confirmação personalizada");
+  await texto.fill("Responda SIM ou NÃO para confirmar o agendamento.");
+  const respostas = [
+    ["SIM", "CONFIRMADO", "Confirmação recebida"],
+    ["NÃO", "CANCELAMENTO", "Cancelamento recebido"],
+  ] as const;
+  const ids: string[] = [];
+  for (const [ramo, categoria, descricao] of respostas) {
+    const criar = editor.getByRole("button", {
+      name: "Criar template para " + ramo,
+    });
+    await expect(criar).toBeVisible();
+    await criar.press("Enter");
+    const dialogo = page.getByRole("dialog", {
+      name: "Criar template de resposta",
+    });
+    const mensagem = dialogo.getByLabel("Mensagem", { exact: true });
+    const salvar = dialogo.getByRole("button", { name: "Salvar resposta" });
+    await dialogo.getByLabel("Descrição", { exact: true }).fill(descricao);
+    await salvar.click();
+    await expect(
+      dialogo.getByText("Escreva a mensagem.", { exact: true }),
+    ).toBeVisible();
+    await mensagem.fill("Olá ");
+    await dialogo
+      .getByRole("button", { name: "{{cliente}}", exact: true })
+      .press("Enter");
+    await expect(mensagem).toHaveValue("Olá {{cliente}}");
+    if (ramo === "SIM" && process.env.CURCIOL_VISUAL_APCHAT === "1") {
+      for (const largura of [1280, 768, 390]) {
+        await page.setViewportSize({ width: largura, height: 900 });
+        if (largura < 1000)
+          await page.emulateMedia({
+            colorScheme: "dark",
+            reducedMotion: "reduce",
+          });
+        expect(
+          await dialogo.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        ).toBe(true);
+        await page.screenshot({
+          path: info.outputPath("template-resposta-" + largura + ".png"),
+        });
+      }
+    }
+    const postagem = page.waitForResponse(
+      (resposta) =>
+        new URL(resposta.url()).pathname.endsWith("/templates") &&
+        resposta.request().method() === "POST",
+    );
+    await salvar.click();
+    const resposta = await postagem;
+    expect(resposta.ok()).toBe(true);
+    const salvo = await resposta.json();
+    expect(salvo).toMatchObject({
+      tipoTemplate: "WHATSAPP",
+      categoria,
+      habilitado: true,
+      descricao: descricao.toLocaleUpperCase("pt-BR"),
+      titulo: descricao.toLocaleUpperCase("pt-BR"),
+      template: "Olá {{cliente}}",
+    });
+    ids.push(salvo.id);
+    await expect(dialogo).toHaveCount(0);
+    await expect(
+      editor.getByLabel("Resposta automática ao " + ramo),
+    ).toHaveValue(salvo.id);
+  }
+  await expect(texto).toHaveValue(
+    "Responda SIM ou NÃO para confirmar o agendamento.",
+  );
+  const postagem = page.waitForResponse(
+    (resposta) =>
+      new URL(resposta.url()).pathname.endsWith("/templates") &&
+      resposta.request().method() === "POST",
+  );
+  await editor.getByRole("button", { name: "Salvar template" }).click();
+  const resposta = await postagem;
+  expect(resposta.ok()).toBe(true);
+  expect(await resposta.json()).toMatchObject({
+    templateConfirmadoId: ids[0],
+    templateCanceladoId: ids[1],
+  });
+});
+
 test("08/RN-CT-010: retoma a sincronização após recarregar a página", async ({
   page,
 }, info) => {
