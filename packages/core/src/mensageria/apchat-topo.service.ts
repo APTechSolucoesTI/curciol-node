@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { apchatWebhookEvento } from "@curciol/db/schema";
 import {
   ApchatApiHttp,
   type ApchatBanco,
   type LinhaApchat,
 } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { Contexto } from "../contexto.ts";
 import { numerosAguardandoApchat } from "./respostas-apchat.service.ts";
 import { carregarConfiguracaoApchat } from "./apchat.ts";
@@ -20,11 +22,13 @@ import { normalizarNumeroWhatsapp } from "./mensagem.service.ts";
 
 type Origem = {
   servidor: string;
+  identidade?: string;
   banco: Pick<
     ApchatBanco,
     | "acessos"
     | "configuracoes"
     | "carteiras"
+    | "impressaoTickets"
     | "ticketsAbertosComUltima"
     | "chatNaoLidas"
     | "conferirTicket"
@@ -34,6 +38,21 @@ type Tipo = "ticket" | "usuario" | "equipe" | "inicio";
 const cachesSaude = new WeakMap<
   Contexto["db"],
   Map<number, { chave: string; ate: number; ativo: Promise<boolean> }>
+>();
+type EstadoTickets = {
+  evento: bigint | undefined;
+  impressao: string;
+  atualizadoEm: number;
+  tickets: LinhaApchat[];
+};
+type EntradaTickets = {
+  origem: string | Origem["banco"];
+  consultarEm: number;
+  estado: Promise<EstadoTickets>;
+};
+const cachesTickets = new WeakMap<
+  Contexto["db"],
+  Map<number, EntradaTickets>
 >();
 const texto = (valor: unknown) =>
   typeof valor === "string" ? valor.trim() : "";
@@ -78,7 +97,7 @@ async function comAcesso<T>(
     cachesSaude.set(ctx.db, cache);
   }
   const chave = createHash("sha256")
-    .update(JSON.stringify([config.urlApi, config.token]))
+    .update(JSON.stringify([config.urlApi, config.token, config.urlBanco]))
     .digest("hex");
   let teste = cache.get(ctx.escritorioId);
   if (!teste || teste.chave !== chave || teste.ate <= ctx.agora.getTime()) {
@@ -94,13 +113,76 @@ async function comAcesso<T>(
   const banco = criarBancoApchat(config);
   try {
     return await consultar(
-      { servidor, banco },
+      { servidor, banco, identidade: chave },
       atendente,
       vinculo.mostrarAbertos,
     );
   } finally {
     await banco.fechar();
   }
+}
+
+async function atualizarTickets(
+  ctx: Contexto,
+  banco: Origem["banco"],
+  anterior: Promise<EstadoTickets> | undefined,
+): Promise<EstadoTickets> {
+  const [estado, eventos, impressao] = await Promise.all([
+    anterior?.catch(() => undefined),
+    ctx.db
+      .select({ id: apchatWebhookEvento.id })
+      .from(apchatWebhookEvento)
+      .where(
+        and(
+          eq(apchatWebhookEvento.escritorioId, BigInt(ctx.escritorioId)),
+          isNotNull(apchatWebhookEvento.ticketId),
+        ),
+      )
+      .orderBy(desc(apchatWebhookEvento.id))
+      .limit(1),
+    banco.impressaoTickets(),
+  ]);
+  const evento = eventos[0]?.id;
+  const agora = ctx.agora.getTime();
+  if (
+    estado &&
+    evento === estado.evento &&
+    impressao === estado.impressao &&
+    agora - estado.atualizadoEm < 60_000
+  )
+    return estado;
+  return {
+    evento,
+    impressao,
+    atualizadoEm: agora,
+    tickets: await banco.ticketsAbertosComUltima(500),
+  };
+}
+
+async function consultarTickets(ctx: Contexto, fonte: Origem) {
+  let cache = cachesTickets.get(ctx.db);
+  if (!cache) {
+    cache = new Map();
+    cachesTickets.set(ctx.db, cache);
+  }
+  const identidade = fonte.identidade ?? fonte.banco;
+  const entrada = cache.get(ctx.escritorioId);
+  const anterior = entrada?.origem === identidade ? entrada : undefined;
+  const agora = ctx.agora.getTime();
+  if (anterior && agora < anterior.consultarEm)
+    return (await anterior.estado).tickets;
+  const nova: EntradaTickets = {
+    origem: identidade,
+    consultarEm: agora + 5_000,
+    estado: atualizarTickets(ctx, fonte.banco, anterior?.estado).catch(
+      (erro) => {
+        nova.consultarEm = agora + 60_000;
+        throw erro;
+      },
+    ),
+  };
+  cache.set(ctx.escritorioId, nova);
+  return (await nova.estado).tickets;
 }
 
 function resumoTicket(item: LinhaApchat, id: number) {
@@ -121,86 +203,85 @@ function resumoTicket(item: LinhaApchat, id: number) {
 }
 
 export async function consultarTopoApchat(ctx: Contexto, origem?: Origem) {
-  return comAcesso(
-    ctx,
-    origem,
-    async ({ banco }, atendente, mostrarAbertos) => {
-      const escritorioId = BigInt(ctx.escritorioId);
-      const [tickets, acessos, config, aguardando, conversas] =
-        await Promise.all([
-          banco.ticketsAbertosComUltima(500),
-          banco.acessos(atendente),
-          banco.configuracoes(),
-          numerosAguardandoApchat(ctx.db, escritorioId),
-          banco.chatNaoLidas([atendente]),
-        ]);
-      if (!acessos.existe) return null;
-      const emConfirmacao = new Set(aguardando.map(normalizarNumeroWhatsapp));
-      const carteiras = await banco.carteiras([
-        ...new Set(
-          tickets.flatMap(({ contactId }) => {
-            const contato = idApchat(contactId);
-            return contato == null ? [] : [contato];
-          }),
-        ),
-      ]);
-      const abertos: ReturnType<typeof resumoTicket>[] = [];
-      const pendentes: ReturnType<typeof resumoTicket>[] = [];
-      for (const ticket of tickets) {
-        const id = idApchat(ticket.id);
-        if (id == null) continue;
-        const contato = idApchat(ticket.contactId);
-        if (
-          !podeVerTicketApchat(atendente, {
-            ticket,
-            acessos,
-            config,
-            carteira: contato == null ? [] : (carteiras.get(contato) ?? []),
-          })
-        )
-          continue;
-        if (
-          mostrarAbertos &&
-          ticket.status === "open" &&
-          idApchat(ticket.userId) === atendente
-        )
-          abertos.push(resumoTicket(ticket, id));
-        if (
-          ticket.status === "pending" &&
-          !emConfirmacao.has(normalizarNumeroWhatsapp(texto(ticket.numero)))
-        )
-          pendentes.push(resumoTicket(ticket, id));
-      }
-      const chat = conversas.flatMap((item) => {
-        const id = idApchat(item.conversa_id);
-        const naoLidas = total(item.qtd);
-        if (id == null || !naoLidas) return [];
-        const tipo =
-          item.tipo === "equipe" ? ("equipe" as const) : ("usuario" as const);
-        return [
-          {
-            id,
-            tipo,
-            nome: texto(item.nome) || "Chat",
-            ultima: texto(item.ultima).slice(0, 80) || "[arquivo]",
-            naoLidas,
-          },
-        ];
-      });
-      const totalAtendimentos = [...abertos, ...pendentes].filter(
-        ({ naoLidas }) => naoLidas > 0,
-      ).length;
-      const totalChat = chat.reduce((soma, { naoLidas }) => soma + naoLidas, 0);
-      return {
-        escritorioId: ctx.escritorioId,
-        abertos: abertos.slice(0, 20),
-        pendentes: pendentes.slice(0, 20),
-        chat: chat.slice(0, 20),
-        total: totalAtendimentos + totalChat,
-        mostrarAbertos,
-      };
-    },
-  );
+  return comAcesso(ctx, origem, async (fonte, atendente, mostrarAbertos) => {
+    const { banco } = fonte;
+    const escritorioId = BigInt(ctx.escritorioId);
+    const [tickets, acessos, config, aguardando, conversas] = await Promise.all(
+      [
+        consultarTickets(ctx, fonte),
+        banco.acessos(atendente),
+        banco.configuracoes(),
+        numerosAguardandoApchat(ctx.db, escritorioId),
+        banco.chatNaoLidas([atendente]).catch(() => null),
+      ],
+    );
+    if (!acessos.existe) return null;
+    const emConfirmacao = new Set(aguardando.map(normalizarNumeroWhatsapp));
+    const carteiras = await banco.carteiras([
+      ...new Set(
+        tickets.flatMap(({ contactId }) => {
+          const contato = idApchat(contactId);
+          return contato == null ? [] : [contato];
+        }),
+      ),
+    ]);
+    const abertos: ReturnType<typeof resumoTicket>[] = [];
+    const pendentes: ReturnType<typeof resumoTicket>[] = [];
+    for (const ticket of tickets) {
+      const id = idApchat(ticket.id);
+      if (id == null) continue;
+      const contato = idApchat(ticket.contactId);
+      if (
+        !podeVerTicketApchat(atendente, {
+          ticket,
+          acessos,
+          config,
+          carteira: contato == null ? [] : (carteiras.get(contato) ?? []),
+        })
+      )
+        continue;
+      if (
+        mostrarAbertos &&
+        ticket.status === "open" &&
+        idApchat(ticket.userId) === atendente
+      )
+        abertos.push(resumoTicket(ticket, id));
+      if (
+        ticket.status === "pending" &&
+        !emConfirmacao.has(normalizarNumeroWhatsapp(texto(ticket.numero)))
+      )
+        pendentes.push(resumoTicket(ticket, id));
+    }
+    const chat = (conversas ?? []).flatMap((item) => {
+      const id = idApchat(item.conversa_id);
+      const naoLidas = total(item.qtd);
+      if (id == null || !naoLidas) return [];
+      const tipo =
+        item.tipo === "equipe" ? ("equipe" as const) : ("usuario" as const);
+      return [
+        {
+          id,
+          tipo,
+          nome: texto(item.nome) || "Chat",
+          ultima: texto(item.ultima).slice(0, 80) || "[arquivo]",
+          naoLidas,
+        },
+      ];
+    });
+    const totalAtendimentos = [...abertos, ...pendentes].filter(
+      ({ naoLidas }) => naoLidas > 0,
+    ).length;
+    const totalChat = chat.reduce((soma, { naoLidas }) => soma + naoLidas, 0);
+    return {
+      escritorioId: ctx.escritorioId,
+      abertos: abertos.slice(0, 20),
+      pendentes: pendentes.slice(0, 20),
+      chat: chat.slice(0, 20),
+      chatIndisponivel: conversas == null,
+      total: totalAtendimentos + totalChat,
+      mostrarAbertos,
+    };
+  });
 }
 
 export type TopoApchatDados = NonNullable<
@@ -255,6 +336,9 @@ export async function abrirTopoApchat(
         : null;
     },
   );
-  if (!url) throw indisponivel();
+  if (!url) {
+    cachesTickets.get(ctx.db)?.delete(ctx.escritorioId);
+    throw indisponivel();
+  }
   return url;
 }

@@ -4,6 +4,7 @@ import type { TopoApchatDados } from "@curciol/core/apchat/topo";
 import {
   Button,
   EmptyState,
+  ErrorState,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -60,7 +61,7 @@ export function BalaoApchat({
         await enviarApchat(
           apiApchat(topo.escritorioId, "preferencias"),
           "PUT",
-          { avisos: true, mostrarAbertos: abertos },
+          { mostrarAbertos: abertos },
         );
       }
     } catch (falha) {
@@ -168,7 +169,16 @@ export function BalaoApchat({
           {topo.mostrarAbertos && (
             <TabsContent value="abertos">{lista(topo.abertos)}</TabsContent>
           )}
-          <TabsContent value="chat">{lista(topo.chat)}</TabsContent>
+          <TabsContent value="chat">
+            {topo.chatIndisponivel ? (
+              <ErrorState
+                title="Chat interno indisponível"
+                onRetry={atualizar}
+              />
+            ) : (
+              lista(topo.chat)
+            )}
+          </TabsContent>
         </Tabs>
         <label className="mt-2 flex min-h-10 items-center gap-2 border-t text-sm">
           <input

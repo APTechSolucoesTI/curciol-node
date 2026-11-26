@@ -69,6 +69,7 @@ it("protege configurações, templates, contatos, usuários, histórico, tickets
     ["configuracao", []],
     ["templates", []],
     ["contatos", []],
+    ["sincronizacao", []],
     ["usuarios", []],
     ["historico", ["1"]],
     ["tickets", ["1"]],
@@ -84,6 +85,56 @@ it("protege configurações, templates, contatos, usuários, histórico, tickets
       404,
     );
   }
+});
+
+it("13/RN-SEG-001: atendente altera a própria preferência do balão pelo vínculo", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const operador = {
+    ...sessao,
+    usuario: { ...sessao.usuario, isAdmin: false },
+  };
+  const api = criarApiApchat(async () => operador);
+  const preferir = (escritorioId: bigint, despachar = api) =>
+    chamar(despachar, escritorioId, "preferencias", [], "PUT", {
+      mostrarAbertos: true,
+    });
+  expect(
+    (
+      await preferir(
+        id,
+        criarApiApchat(async () => null),
+      )
+    ).status,
+  ).toBe(401);
+  expect((await preferir(id)).status).toBe(403);
+  expect((await preferir(outro)).status).toBe(404);
+  await dbTeste.insert(apchatUsuario).values(
+    [id, outro].map((escritorioId) => ({
+      escritorioId,
+      usuarioId: BigInt(operador.usuario.id),
+      apchatUsuarioId: 42n,
+      apchatServidor: "apchat.example.test",
+      avisos: false,
+    })),
+  );
+  const resposta = await preferir(id);
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual({ mostrarAbertos: true });
+  const vinculos = await dbTeste.select().from(apchatUsuario);
+  expect(vinculos).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        escritorioId: id,
+        mostrarAbertos: true,
+        avisos: false,
+      }),
+      expect.objectContaining({
+        escritorioId: outro,
+        mostrarAbertos: false,
+        avisos: false,
+      }),
+    ]),
+  );
 });
 
 it("guarda credenciais cifradas e usa apenas consulta ao testar a conexão", async () => {

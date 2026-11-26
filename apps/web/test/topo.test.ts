@@ -11,6 +11,7 @@ import { notificar } from "@curciol/core/notificacoes";
 import { ApchatBancoFake } from "@curciol/integrations/apchat";
 import {
   apchatUsuario,
+  apchatWebhookEvento,
   mensagem,
   templateEscritorio,
 } from "@curciol/db/schema";
@@ -53,14 +54,12 @@ const csrf = {
 it("08/RN-RS-012 08/RN-VI-001: esconde confirmação pendente e revalida o ticket ao abrir no app", async () => {
   const ativa = await sessao();
   const escritorioId = BigInt(ativa.escritorioId);
-  await dbTeste
-    .insert(apchatUsuario)
-    .values({
-      escritorioId,
-      usuarioId: 1n,
-      apchatUsuarioId: 9n,
-      apchatServidor: "chat.example.test",
-    });
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId,
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
   const [modelo] = await dbTeste
     .insert(templateEscritorio)
     .values({
@@ -148,6 +147,84 @@ it("13/RN-PERF-005: usa ETag e devolve 304 enquanto o topo está igual", async (
       )
     ).status,
   ).toBe(304);
+});
+
+it("13/RN-PERF-005: releitura dos tickets reage ao webhook do escritório e à impressão digital", async () => {
+  const ativa = await sessao();
+  const outra = await sessao(1, "outro-topo");
+  const escritorioId = BigInt(ativa.escritorioId);
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId,
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const banco = new ApchatBancoFake();
+  banco.programar("acessos", [
+    {
+      canais: [14],
+      filas: [],
+      perfil: "user",
+      configs: {},
+      ver_todos: false,
+      existe: true,
+    },
+  ]);
+  banco.programar("impressaoTickets", [{ impressao: "primeira" }]);
+  const ticket = {
+    id: 42,
+    status: "pending",
+    whatsappId: 14,
+    numero: "5519998765432",
+    nao_respondidas: 1,
+  };
+  banco.programar("ticketsAbertosComUltima", [ticket]);
+  const origem = { banco, servidor: "chat.example.test" };
+  const inicio = new Date("2026-11-26T12:00:00Z");
+  const ler = (segundos: number) =>
+    consultarTopoApchat(
+      {
+        ...ativa,
+        requestId: "topo-webhook",
+        agora: new Date(inicio.getTime() + segundos * 1_000),
+      },
+      origem,
+    );
+  const consultas = () =>
+    banco.consultas.filter(
+      ({ operacao }) => operacao === "ticketsAbertosComUltima",
+    );
+  expect(await ler(0)).toMatchObject({ pendentes: [{ id: 42 }] });
+  banco.programar("ticketsAbertosComUltima", [{ ...ticket, id: 43 }]);
+  expect(await ler(3)).toMatchObject({ pendentes: [{ id: 42 }] });
+  await dbTeste.insert(apchatWebhookEvento).values({
+    escritorioId: BigInt(outra.escritorioId),
+    eventoId: "outra-unidade",
+    metodo: "message",
+    ticketId: 42n,
+    recebidoEm: inicio,
+  });
+  expect(await ler(6)).toMatchObject({ pendentes: [{ id: 42 }] });
+  expect(consultas()).toHaveLength(1);
+  await dbTeste.insert(apchatWebhookEvento).values({
+    escritorioId,
+    eventoId: "mensagem-local",
+    metodo: "message",
+    ticketId: 43n,
+    recebidoEm: inicio,
+  });
+  expect(await ler(12)).toMatchObject({ pendentes: [{ id: 43 }] });
+  banco.programar("impressaoTickets", [{ impressao: "segunda" }]);
+  banco.programar("ticketsAbertosComUltima", []);
+  expect(await ler(18)).toMatchObject({ pendentes: [] });
+  expect(consultas()).toHaveLength(3);
+  banco.programar("ticketsAbertosComUltima", [ticket]);
+  banco.programar("chatNaoLidas", new Error("Chat fictício indisponível."));
+  expect(await ler(79)).toMatchObject({
+    pendentes: [{ id: 42 }],
+    chatIndisponivel: true,
+  });
+  expect(consultas()).toHaveLength(4);
 });
 
 it("10/RN-NOT-004: leitura reduz contagem e só o destinatário do escritório pode marcar", async () => {

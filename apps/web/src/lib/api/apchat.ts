@@ -837,16 +837,14 @@ export function criarApiApchat(
             return { url: await abrirTopoApchat(ctx, recurso, idRemoto(item)) };
           break;
         case "preferencias":
-          exigir(ctx, programas.contatos + ":ver");
           if (request.method === "PUT" && !caminho.length) {
             const dados = await json(
               request,
               z.strictObject({
-                avisos: z.boolean(),
                 mostrarAbertos: z.boolean(),
               }),
             );
-            return preferenciasApchat(ctx, dados.avisos, dados.mostrarAbertos);
+            return preferenciasApchat(ctx, dados.mostrarAbertos);
           }
           break;
         case "mensagens":

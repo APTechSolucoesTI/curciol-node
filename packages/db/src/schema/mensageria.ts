@@ -584,6 +584,9 @@ export const apchatWebhookEvento = pgTable(
       t.escritorioId,
       t.recebidoEm,
     ),
+    index("apchat_webhook_evento_ticket_idx")
+      .on(t.escritorioId, t.id.desc())
+      .where(sql`${t.ticketId} is not null`),
     check(
       "apchat_webhook_evento_identificador_ck",
       sql`length(${t.eventoId}) > 0`,

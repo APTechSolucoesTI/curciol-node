@@ -7,7 +7,7 @@ import {
 } from "@curciol/db/schema";
 import type { ApchatBanco, LinhaApchat } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
 import { idApchat, opcaoApchatLigada } from "./apchat-visibilidade.service.ts";
@@ -270,24 +270,26 @@ export async function ligarAtendenteApchat(
 
 export async function preferenciasApchat(
   ctx: Contexto,
-  avisos: boolean,
   mostrarAbertos: boolean,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   const usuarioId = BigInt(ctx.usuario.id);
   const [registro] = await ctx.db
-    .insert(vinculos)
-    .values({
-      escritorioId,
-      usuarioId,
-      avisos,
-      mostrarAbertos,
-      criadoEm: ctx.agora,
-    })
-    .onConflictDoUpdate({
-      target: [vinculos.escritorioId, vinculos.usuarioId],
-      set: { avisos, mostrarAbertos, atualizadoEm: ctx.agora },
-    })
-    .returning();
+    .update(vinculos)
+    .set({ mostrarAbertos, atualizadoEm: ctx.agora })
+    .where(
+      and(
+        eq(vinculos.escritorioId, escritorioId),
+        eq(vinculos.usuarioId, usuarioId),
+        isNotNull(vinculos.apchatUsuarioId),
+      ),
+    )
+    .returning({ mostrarAbertos: vinculos.mostrarAbertos });
+  if (!registro)
+    throw new ErroNegocio(
+      "sem_permissao",
+      "Seu usuário precisa estar vinculado a um atendente do APChat.",
+      403,
+    );
   return registro;
 }
