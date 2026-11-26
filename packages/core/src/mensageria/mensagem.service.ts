@@ -15,7 +15,7 @@ import {
   type ApchatBanco,
 } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, exists, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { listaDestinosTeste, podeEnviar } from "./ambiente.ts";
 import { carregarConfiguracaoApchat } from "./apchat.ts";
@@ -46,6 +46,41 @@ const dataConsulta = new Intl.DateTimeFormat("pt-BR", {
 
 const negar = (codigo: string, texto: string) =>
   new ErroNegocio(codigo, texto, 422);
+
+export async function encerrarWhatsappDoClienteAnterior(
+  tx: Transacao,
+  escritorioId: bigint,
+  agendamentoId: bigint,
+  agora: Date,
+) {
+  const confirmacao = tx
+    .select({ id: tabela.id })
+    .from(tabela)
+    .where(
+      and(
+        eq(tabela.escritorioId, escritorioId),
+        eq(tabela.id, mensagem.templateEscritorioId),
+        eq(tabela.categoria, "CONFIRMACAO"),
+      ),
+    );
+  await tx
+    .update(mensagem)
+    .set({
+      resposta: "ENCERRADA",
+      respostaObs: "O cliente do agendamento mudou.",
+      respondidoEm: agora,
+      atualizadoEm: agora,
+    })
+    .where(
+      and(
+        eq(mensagem.escritorioId, escritorioId),
+        eq(mensagem.agendamentoId, agendamentoId),
+        eq(mensagem.tipoMensagem, "WHATSAPP"),
+        isNull(mensagem.resposta),
+        or(isNull(mensagem.entrega), exists(confirmacao)),
+      ),
+    );
+}
 
 export function normalizarNumeroWhatsapp(texto: string): string | undefined {
   let digitos = texto.replace(/\D/gu, "").replace(/^0+/u, "");

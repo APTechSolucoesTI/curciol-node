@@ -73,6 +73,7 @@
 | 2026-11-25 | 10.5 | Confirmação automática, primeira resposta válida entre telefones, lembretes com cancelamento e avisos, e jobs de respostas, contatos e limpeza do webhook. Lint, typecheck, 579 testes e build passaram, incluindo a carga nativa do worker. | feat(agenda): processar confirmações e lembretes do APChat |
 | 2026-11-25 | 10.6 | Sincronização e vínculos de contatos, espelho separado, conciliação, atendentes por servidor e visibilidade de tickets e histórico. Lint, typecheck, 589 testes e build passaram. | feat(apchat): sincronizar contatos e aplicar visibilidade |
 | 2026-11-25 | 10.7 | API, telas e configuração cifrada do APChat. A prévia foi inspecionada em desktop, tablet e celular. Lint, typecheck, 594 testes, build e confirmação por WhatsApp fictício no navegador passaram. | feat(apchat): ligar telas e validar confirmação por WhatsApp |
+| 2026-11-25 | Revisão 10 | Encerramento das mensagens anteriores ao trocar o cliente do agendamento e desvinculação dos atendentes ao trocar a origem do APChat. Lint, typecheck, 596 testes, build, 23 E2E e verificador das 68 RN passaram. | fix(apchat): invalidar envios e vínculos após mudanças |
 
 ## Autorrevisão PRE.1
 
@@ -221,7 +222,7 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 ## Revisão da fase 10 em andamento
 
 - A tabela do relatório 08 relaciona 68 regras a testes. O verificador não encontrou regras sem teste ou descartadas.
-- A revisão do fluxo encontrou confirmações e envios pendentes que precisam ser invalidados na troca de cliente, de horário ou de destino. Falta reproduzir esses casos com clientes e números fictícios e testar os lembretes em espera no outbox.
-- A revisão encontrou vínculos de atendentes que dependem do hostname. A edição da integração precisa distinguir a mudança de empresa do APChat no mesmo servidor.
+- A troca de cliente encerra confirmações sem resposta e envios de WhatsApp ainda pendentes do agendamento. O teste com dois clientes fictícios confere que a mensagem pendente não sai e que a resposta anterior não cria atendimento. A revisão do despacho ainda precisa tratar horário, contato removido e os lembretes que aguardam retentativa.
+- Mudar a URL da API, o token ou a conexão do banco desvincula os atendentes do escritório na mesma transação. O teste troca a origem no mesmo hostname e confirma que as preferências e os vínculos dos demais escritórios são preservados.
 - A revisão também apontou o processamento de vários envios em uma transação, a releitura do balão sem consultar os eventos recebidos e cenários de autorização que ainda precisam de testes por ação e recurso.
 - Conferir as ações de detalhes, fila e retomada da sincronização de contatos, a abertura da conversa e a troca de número nos contatos sem vínculo e os filtros de origem e situação dos templates antes de concluir a fase.

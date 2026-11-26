@@ -59,7 +59,10 @@ async function consentimentoWhatsapp(
   origemId: bigint,
 ) {
   const [origem] = await tx
-    .select({ agendamentoId: mensagem.agendamentoId })
+    .select({
+      agendamentoId: mensagem.agendamentoId,
+      resposta: mensagem.resposta,
+    })
     .from(mensagem)
     .where(
       and(
@@ -68,7 +71,7 @@ async function consentimentoWhatsapp(
         eq(mensagem.tipoMensagem, "WHATSAPP"),
       ),
     );
-  if (!origem) return false;
+  if (!origem || origem.resposta === "ENCERRADA") return false;
   if (origem.agendamentoId == null) return true;
   const [cliente] = await tx
     .select({ aceitou: pessoa.aceitaReceberMensagensWhatsapp })

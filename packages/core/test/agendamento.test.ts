@@ -65,6 +65,56 @@ it("02/RN-AG-050: a criação de um agendamento autorizado grava a confirmação
   expect(saida).toMatchObject({ escritorioId, origemId: registro.id, status: "pendente" });
 });
 
+it("encerra confirmações e envios pendentes quando o cliente do agendamento muda", async () => {
+  vi.stubEnv("APP_ENV", "producao");
+  const { ctx, dados, escritorioId } = await preparar("apchat-troca-cliente");
+  await dbTeste.transaction((tx) => semearTemplatesPadrao(tx, escritorioId));
+  await dbTeste.insert(escritorioIntegracao).values({
+    escritorioId, tipo: "apchat", config: {}, segredoCifrado: Buffer.from("fixture"),
+  });
+  const novoCliente = await criarCliente(dbTeste, escritorioId);
+  await dbTeste.update(pessoa).set({
+    aceitaReceberMensagensWhatsapp: true, telefone: "(19) 99876-5432",
+  }).where(eq(pessoa.id, dados.clienteId));
+  await dbTeste.update(pessoa).set({
+    aceitaReceberMensagensWhatsapp: true, telefone: "(19) 99875-5555",
+  }).where(eq(pessoa.id, novoCliente.id));
+  const { criados: [reserva] } = await criarAgendamento(ctx, dados);
+  const [pendente] = await dbTeste.select().from(mensagem)
+    .where(eq(mensagem.escritorioId, escritorioId));
+  const [enviada] = await dbTeste.insert(mensagem).values({
+    escritorioId, agendamentoId: reserva.id,
+    templateEscritorioId: pendente.templateEscritorioId,
+    tipoMensagem: "WHATSAPP", destino: pendente.destino,
+    entrega: "A", enviadoEm: ctx.agora,
+  }).returning();
+  const agora = new Date("2026-11-22T15:04:00Z");
+  await editarAgendamento({ ...ctx, agora }, reserva.id, { clienteId: novoCliente.id });
+
+  const enviar = vi.fn(async () => {});
+  await despacharMensagens({
+    db: dbTeste, escritorioId, agora: new Date("2099-01-01T00:00:00Z"), whatsapp: enviar,
+  });
+  const banco = new ApchatBancoFake();
+  const consultar = vi.spyOn(banco, "conversaDepois").mockResolvedValue([
+    { id: 21, fromMe: false, body: "sim", createdAt: "2026-11-22T15:05:00Z" },
+  ]);
+  await processarRespostasApchat(dbTeste, escritorioId, banco, {
+    agora: new Date("2026-11-22T15:06:00Z"), requestId: ctx.requestId,
+  });
+  expect(enviar).not.toHaveBeenCalled();
+  expect(consultar).not.toHaveBeenCalled();
+  expect(await dbTeste.select().from(atendimento)
+    .where(eq(atendimento.escritorioId, escritorioId))).toHaveLength(0);
+  const registros = await dbTeste.select().from(mensagem)
+    .where(eq(mensagem.escritorioId, escritorioId));
+  expect(registros).toHaveLength(2);
+  expect(registros).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: pendente.id, resposta: "ENCERRADA" }),
+    expect.objectContaining({ id: enviada.id, resposta: "ENCERRADA" }),
+  ]));
+});
+
 it("02/RN-AG-051 08/RN-LB-001 08/RN-LB-002 08/RN-LB-003: valida, enfileira sem duplicar e cancela lembretes antigos", async () => {
   vi.stubEnv("APP_ENV", "producao");
   const { ctx, dados, escritorioId } = await preparar("lembrete-apchat");

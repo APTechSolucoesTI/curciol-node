@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { SessaoApi } from "@curciol/core/contexto";
 import { decifrar } from "@curciol/core/cripto";
-import { escritorioIntegracao } from "@curciol/db/schema";
+import { apchatUsuario, escritorioIntegracao } from "@curciol/db/schema";
 import { ApchatApiFake } from "@curciol/integrations/apchat";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   criarEscritorio,
@@ -113,4 +114,57 @@ it("guarda credenciais cifradas e usa apenas consulta ao testar a conexão", asy
   expect(fake.requisicoes.map(({ caminho }) => caminho)).toEqual([
     "/showcontact",
   ]);
+});
+
+it("preserva preferências e desvincula atendentes ao trocar a origem no mesmo servidor", async () => {
+  const { sessao, id, outro } = await sessoes();
+  const api = criarApiApchat(async () => sessao);
+  expect(
+    (
+      await chamar(api, id, "configuracao", [], "PUT", {
+        urlApi: "https://apchat.example.test/empresa-a",
+        token: "token-ficticio-a",
+      })
+    ).status,
+  ).toBe(200);
+  await dbTeste.insert(apchatUsuario).values(
+    [id, outro].map((escritorioId) => ({
+      escritorioId,
+      usuarioId: BigInt(sessao.usuario.id),
+      apchatServidor: "apchat.example.test",
+      apchatUsuarioId: 42n,
+      avisos: false,
+      mostrarAbertos: true,
+    })),
+  );
+  expect(
+    (
+      await chamar(api, id, "configuracao", [], "PUT", {
+        ipsWebhook: ["192.0.2.1"],
+      })
+    ).status,
+  ).toBe(200);
+  const ler = async (escritorioId: bigint) =>
+    (
+      await dbTeste
+        .select()
+        .from(apchatUsuario)
+        .where(eq(apchatUsuario.escritorioId, escritorioId))
+    )[0];
+  expect(await ler(id)).toMatchObject({ apchatUsuarioId: 42n });
+  expect(
+    (
+      await chamar(api, id, "configuracao", [], "PUT", {
+        urlApi: "https://apchat.example.test/empresa-b",
+        token: "token-ficticio-b",
+      })
+    ).status,
+  ).toBe(200);
+  expect(await ler(id)).toMatchObject({
+    apchatUsuarioId: null,
+    apchatServidor: null,
+    avisos: false,
+    mostrarAbertos: true,
+  });
+  expect(await ler(outro)).toMatchObject({ apchatUsuarioId: 42n });
 });

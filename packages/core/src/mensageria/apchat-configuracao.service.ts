@@ -1,5 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { escritorio, escritorioIntegracao } from "@curciol/db/schema";
+import {
+  apchatUsuario,
+  escritorio,
+  escritorioIntegracao,
+} from "@curciol/db/schema";
 import { ApchatApiHttp, type ApchatApi } from "@curciol/integrations/apchat";
 import { ErroNegocio } from "@curciol/shared/erros";
 import type { ConfiguracaoApchat } from "@curciol/shared/mensageria";
@@ -107,11 +111,29 @@ export async function salvarConfiguracaoApchat(
         target: [tabela.escritorioId, tabela.tipo],
         set: { config: { urlApi, urlTela }, segredoCifrado },
       });
+    const mudouOrigem =
+      Boolean(registro) &&
+      (anterior?.urlApi !== urlApi ||
+        anterior?.token !== token ||
+        anterior?.urlBanco !== urlBanco);
+    if (mudouOrigem)
+      await tx
+        .update(apchatUsuario)
+        .set({
+          apchatUsuarioId: null,
+          apchatServidor: null,
+          atualizadoEm: ctx.agora,
+        })
+        .where(eq(apchatUsuario.escritorioId, escritorioId));
     await registrarAuditoria(tx, ctx, {
       entidade: "escritorio_integracao",
       entidadeId: escritorioId,
       acao: registro ? "alterar" : "criar",
-      depois: { tipo: "apchat", configurado: true },
+      depois: {
+        tipo: "apchat",
+        configurado: true,
+        ...(mudouOrigem && { atendentesDesvinculados: true }),
+      },
     });
     return { configurado: true };
   });

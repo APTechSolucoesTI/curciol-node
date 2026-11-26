@@ -30,7 +30,10 @@ import { Money } from "@curciol/shared/money";
 import { and, asc, eq, exists, inArray, isNull, or } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
-import { enfileirarWhatsappAgendamento } from "../mensageria/mensagem.service.ts";
+import {
+  encerrarWhatsappDoClienteAnterior,
+  enfileirarWhatsappAgendamento,
+} from "../mensageria/mensagem.service.ts";
 import { cancelarLembretesPendentes } from "../mensageria/lembrete.service.ts";
 import {
   criarDoAgendamento, desfazerConfirmacaoAtendimento, exigirReabertura, mudarCicloDoAgendamento,
@@ -396,6 +399,8 @@ export async function editarAgendamento(ctx: Contexto, id: bigint, dados: Edicao
       observacao: dados.observacao === undefined ? anterior.observacao : dados.observacao,
       atualizadoPor: usuarioId, atualizadoEm: ctx.agora,
     }).where(and(eq(agendamento.escritorioId, escritorioId), eq(agendamento.id, id))).returning();
+    if (clienteId !== anterior.clienteId)
+      await encerrarWhatsappDoClienteAnterior(tx, escritorioId, id, ctx.agora);
     if (mudouConvidados) {
       await tx.delete(convidado).where(and(eq(convidado.escritorioId, escritorioId), eq(convidado.agendamentoId, id)));
       await incluirConvidados(tx, registro, convidados);
