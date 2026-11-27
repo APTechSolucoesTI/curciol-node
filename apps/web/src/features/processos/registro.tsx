@@ -29,6 +29,7 @@ import {
 } from "@curciol/ui";
 import { Eye, Pencil, Plus, Unlink } from "lucide-react";
 import Link from "next/link";
+import { TarefasLista } from "../tarefas/lista";
 import { useEffect, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import {
@@ -69,6 +70,8 @@ type AcoesProcesso = Acoes & {
   requisicoes: boolean;
   contratos: boolean;
   editarContratos: boolean;
+  verTarefas: boolean;
+  criarTarefa: boolean;
 };
 const opcoesProcesso = api + "opcoes/processo/";
 const situacoes = [
@@ -665,6 +668,7 @@ function Detalhe({
             {acoes.publicacoes && (
               <TabsTrigger value="publicacoes">Publicações</TabsTrigger>
             )}
+            {acoes.verTarefas && <TabsTrigger value="tarefas">Tarefas</TabsTrigger>}
           </TabsList>
           <TabsContent value="dados" className="grid gap-4">
             <Dados
@@ -864,9 +868,11 @@ function Detalhe({
             <Andamentos
               ficha={ficha}
               editar={acoes.editar}
+              criarTarefa={acoes.criarTarefa}
               atualizar={atualizar}
             />
           </TabsContent>
+          {acoes.verTarefas && <TabsContent value="tarefas"><TarefasLista usuario="" vinculo={{ processoId: registro.id, arquivadas: "todas" }} /></TabsContent>}
           {acoes.publicacoes && (
             <TabsContent value="publicacoes">
               {ficha.publicacoes.length ? (
@@ -908,10 +914,12 @@ function Detalhe({
 function Andamentos({
   ficha,
   editar,
+  criarTarefa,
   atualizar,
 }: {
   ficha: Ficha;
   editar: boolean;
+  criarTarefa: boolean;
   atualizar: () => void;
 }) {
   const [selecao, selecionar] = useState<string>();
@@ -1013,6 +1021,9 @@ function Andamentos({
                 {dataVisivel(andamento.data)} · {andamento.tipo}
                 {andamento.etapaVerificada && " · Etapa verificada"}
               </p>
+              {criarTarefa && <Button className="mt-2" asChild variant="outline" size="sm">
+                <Link href={"/tarefas/nova?andamento=" + andamento.id}>Adicionar tarefa</Link>
+              </Button>}
               {andamento.texto && (
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">
                   {andamento.texto}

@@ -34,6 +34,8 @@
     "./financeiro": "./src/financeiro.ts",
     "./agenda": "./src/agenda.ts",
     "./atendimento": "./src/atendimento.ts",
+    "./dashboards": "./src/dashboards.ts",
+    "./tarefas": "./src/tarefas.ts",
     "./publicacoes": "./src/publicacoes.ts",
     "./processos": "./src/processos.ts"
   }

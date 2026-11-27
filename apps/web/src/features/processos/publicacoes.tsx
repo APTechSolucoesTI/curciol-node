@@ -23,6 +23,8 @@ import { Eye } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useId, useState } from "react";
 import { SincronizacaoPublicacoes } from "../publicacoes/sincronizacao";
+import { FormularioTarefa } from "../tarefas/formulario";
+import { TarefasLista } from "../tarefas/lista";
 import {
   api,
   Campo,
@@ -48,6 +50,7 @@ type Sugestoes = Json<Awaited<ReturnType<typeof listarSugestoesPrazo>>>;
 type Permissoes = {
   editar: boolean;
   tarefa: boolean;
+  verTarefa: boolean;
   criarProcesso: boolean;
   editarProcesso: boolean;
   verProcesso: boolean;
@@ -357,13 +360,10 @@ function Detalhe({
   const { registro, evento, profissionais, principalId, movimentacoes } = ficha;
   const base = "publicacoes/" + registro.id + "/";
   const [acao, mudarAcao] = useState<Acao>();
-  const [rascunho, mudarRascunho] = useState<{
-    titulo: string;
-    prazo: string | null;
-  }>();
+  const [criandoTarefa, mudarCriandoTarefa] = useState(false);
+  const [tarefaCriada, mudarTarefaCriada] = useState<string>();
   const [propagar, mudarPropagar] = useState(false);
   const [numeroCadastro, mudarNumeroCadastro] = useState<string>();
-  const tarefaId = useId();
   const emAberto = !registro.dataEntrega;
   const semDefinicao = !registro.prazo && !registro.confirmaPrazo;
   const mutacao = usarAcao();
@@ -443,7 +443,7 @@ function Detalhe({
             {!registro.processoId &&
               permissoes.editarProcesso &&
               comando("converter")}
-            {emAberto && !semDefinicao && comando("remover-prazo")}
+            {emAberto && !semDefinicao && !ficha.possuiTarefa && comando("remover-prazo")}
             {emAberto && semDefinicao && (
               <Button
                 variant="outline"
@@ -464,18 +464,10 @@ function Detalhe({
             </Button>
           </>
         )}
-        {permissoes.tarefa && emAberto && (
+        {permissoes.tarefa && permissoes.verTarefa && emAberto && (
           <Button
             disabled={mutacao.ocupado}
-            onClick={() =>
-              void mutacao.executar(async () => {
-                const resultado = await enviar<{
-                  rascunho: { titulo: string; prazo: string | null };
-                  id: string | null;
-                }>(base + "tarefa");
-                mudarRascunho(resultado.rascunho);
-              }, "")
-            }
+            onClick={() => mudarCriandoTarefa(true)}
           >
             Adicionar tarefa
           </Button>
@@ -694,17 +686,17 @@ function Detalhe({
           )}
         </section>
       )}
-      {rascunho && (
-        <section className="grid gap-2 rounded-lg border border-border bg-card p-4">
-          <h3 className="font-semibold">Rascunho da tarefa</h3>
-          <Label htmlFor={tarefaId}>Título da tarefa</Label>
-          <Input id={tarefaId} value={rascunho.titulo} readOnly />
-          <p className="text-sm text-muted-foreground">
-            Prazo {dataVisivel(rascunho.prazo)}. O rascunho está disponível para
-            consulta.
-          </p>
-        </section>
-      )}
+      {criandoTarefa && <section className="grid gap-3 rounded-lg border border-border bg-card p-4" aria-label="Nova tarefa da publicação">
+        <h3 className="font-semibold">Nova tarefa da publicação</h3>
+        <FormularioTarefa origem={{ publicacaoId: registro.id, titulo: registro.numeroProcesso ?? "", prazoEntrega: registro.prazo ?? undefined }}
+          salvo={(id) => { mudarTarefaCriada(id); mudarCriandoTarefa(false); atualizar(); }}
+          fechar={() => mudarCriandoTarefa(false)} />
+      </section>}
+      {tarefaCriada && <p role="status" className="text-sm">Tarefa criada. <Link className="text-primary-action underline" href={"/tarefas/" + tarefaCriada}>Abrir tarefa</Link></p>}
+      {permissoes.verTarefa && ficha.possuiTarefa && <details className="grid gap-3 rounded-lg border border-border bg-card p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Tarefas vinculadas</summary>
+        <TarefasLista key={registro.id + "/" + String(tarefaCriada)} usuario="" vinculo={{ publicacaoId: registro.id, arquivadas: "todas" }} />
+      </details>}
       <section className="grid gap-3">
         <h3 className="font-semibold">Inteiro teor</h3>
         {[

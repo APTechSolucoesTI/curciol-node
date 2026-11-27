@@ -31,6 +31,8 @@ export default async function PaginaProcessos({
         requisicoes: pode("requisicoes-pagamento:ver"),
         contratos: pode("contratos:ver"),
         editarContratos: pode("contratos:ver") && pode("contratos:editar"),
+        verTarefas: pode("tarefas:ver"),
+        criarTarefa: pode("tarefas:ver") && pode("tarefas:criar"),
       }}
     />
   );

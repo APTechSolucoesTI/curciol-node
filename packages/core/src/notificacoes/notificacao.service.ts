@@ -1,18 +1,20 @@
-import { notificacao } from "@curciol/db/schema";
+import { notificacao, usuario, usuarioEscritorio } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { contemTexto } from "../busca-textual.ts";
 import type { Contexto } from "../contexto";
 
 type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
 type NovaNotificacao = {
   escritorioId: number;
-  usuarioIds: number[];
+  usuarioIds: (number | bigint)[];
   titulo: string;
   mensagem: string;
   link?: string;
   icone?: string;
   criadoEm?: Date;
+  criadoPor?: bigint;
 };
 
 function linkInterno(link?: string | null): string | null {
@@ -33,20 +35,22 @@ export async function notificar(
     link,
     icone,
     criadoEm = new Date(),
+    criadoPor,
   }: NovaNotificacao,
 ): Promise<void> {
-  const destinatarios = [...new Set(usuarioIds)];
+  const destinatarios = [...new Set(usuarioIds.map((id) => BigInt(id)))];
   if (!destinatarios.length) return;
 
   await tx.insert(notificacao).values(
     destinatarios.map((usuarioId) => ({
       escritorioId: BigInt(escritorioId),
-      usuarioId: BigInt(usuarioId),
+      usuarioId,
       titulo,
       mensagem,
       link: linkInterno(link),
       icone,
       criadoEm,
+      criadoPor,
     })),
   );
 }
@@ -101,9 +105,63 @@ export async function consultarTopo(ctx: Contexto) {
 
 export type TopoDados = Awaited<ReturnType<typeof consultarTopo>>;
 
+export async function listarNotificacoes(
+  ctx: Contexto,
+  entrada: {
+    titulo?: string;
+    mensagem?: string;
+    page: number;
+    pageSize: number;
+  },
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const filtro = and(
+    doDestinatario(ctx),
+    entrada.titulo
+      ? contemTexto(notificacao.titulo, entrada.titulo)
+      : undefined,
+    entrada.mensagem
+      ? contemTexto(notificacao.mensagem, entrada.mensagem)
+      : undefined,
+  );
+  const [itens, [resumo]] = await Promise.all([
+    ctx.db
+      .select({
+        id: notificacao.id,
+        titulo: notificacao.titulo,
+        mensagem: notificacao.mensagem,
+        link: notificacao.link,
+        criadoEm: notificacao.criadoEm,
+        lidaEm: notificacao.lidaEm,
+        remetente: usuario.nome,
+      })
+      .from(notificacao)
+      .leftJoin(
+        usuarioEscritorio,
+        and(
+          eq(usuarioEscritorio.escritorioId, escritorioId),
+          eq(usuarioEscritorio.usuarioId, notificacao.criadoPor),
+        ),
+      )
+      .leftJoin(usuario, eq(usuario.id, usuarioEscritorio.usuarioId))
+      .where(filtro)
+      .orderBy(desc(notificacao.criadoEm), desc(notificacao.id))
+      .limit(entrada.pageSize)
+      .offset((entrada.page - 1) * entrada.pageSize),
+    ctx.db.select({ total: count() }).from(notificacao).where(filtro),
+  ]);
+  return {
+    itens: itens.map((item) => ({ ...item, link: linkInterno(item.link) })),
+    total: resumo.total,
+    page: entrada.page,
+    pageSize: entrada.pageSize,
+  };
+}
+
 export async function marcarNotificacaoLida(
   ctx: Contexto,
   id: string,
+  lida = true,
 ): Promise<void> {
   const inexistente = () =>
     new ErroNegocio(
@@ -117,7 +175,9 @@ export async function marcarNotificacaoLida(
   const [registro] = await ctx.db
     .update(notificacao)
     .set({
-      lidaEm: sql`coalesce(${notificacao.lidaEm}, ${ctx.agora.toISOString()}::timestamptz)`,
+      lidaEm: lida
+        ? sql`coalesce(${notificacao.lidaEm}, ${ctx.agora.toISOString()}::timestamptz)`
+        : null,
     })
     .where(and(doDestinatario(ctx), eq(notificacao.id, BigInt(id))))
     .returning({ id: notificacao.id });

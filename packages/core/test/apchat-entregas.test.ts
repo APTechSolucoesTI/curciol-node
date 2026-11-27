@@ -18,7 +18,7 @@ import {
 import { dbTeste } from "../../db/test/setup.ts";
 import { verificarEntregasApchat } from "../src/mensageria/apchat-entregas.service.ts";
 
-it("08/RN-EN-001 08/RN-EN-002: cruza ack, marca falta de entrega em 24 h e avisa usuários uma vez", async () => {
+it("08/RN-EN-001 08/RN-EN-002 10/RN-NOT-002: cruza ack, marca falta de entrega em 24 h e avisa usuários uma vez", async () => {
   const { id: escritorioId } = await criarEscritorio(dbTeste);
   const cliente = await criarPessoa(dbTeste, escritorioId, {
     nome: "Nome de teste",

@@ -20,6 +20,7 @@ import {
   requisicaoPagamentoCliente,
   requisicaoPagamentoEtapa2,
   statusProcessual,
+  tarefa,
   statusRequisicaoPagamento,
   tipoAndamento,
   tipoProcesso,
@@ -53,6 +54,8 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import type { Contexto } from "../contexto.ts";
+import { contemTexto as coincide } from "../busca-textual.ts";
+import { existeTarefaDaPublicacao } from "../tarefas/tarefa-publicacao.ts";
 import { registrarAuditoria } from "../auditoria.ts";
 import { pagamentoElegivel } from "../levantamentos/levantamento-contexto.ts";
 import {
@@ -91,12 +94,6 @@ export async function nomesDePessoas(ctx: Contexto, ids: bigint[]) {
 
 function id(valor?: string) {
   return valor ? BigInt(valor) : undefined;
-}
-
-function coincide(campo: unknown, busca: string) {
-  const limpa = busca.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const marcas = "[\u0300-\u036f]";
-  return sql`strpos(regexp_replace(lower(normalize(coalesce(${campo}, ''), NFD)), ${marcas}, '', 'g'), ${limpa}) > 0`;
 }
 
 export async function listarProcessos(
@@ -424,14 +421,16 @@ export async function listarPublicacoes(
   const hoje = dataISOEmSP(ctx.agora);
   const fim = dataISOEmSP(somarDiasEmSP(hoje, 5));
   const aberto = isNull(publicacao.dataEntrega);
+  const comTarefa = existeTarefaDaPublicacao(ctx.db, esc, publicacao.id);
   const tratamentos = {
     "nao-tratado": and(
       aberto,
       isNull(publicacao.prazo),
       eq(publicacao.confirmaPrazo, false),
+      sql`not ${comTarefa}`,
     ),
-    adicionar: and(aberto, isNotNull(publicacao.prazo)),
-    andamento: sql`false`, // PENDENCIA PEND-044: a fase 12 liga as tarefas persistidas.
+    adicionar: and(aberto, isNotNull(publicacao.prazo), sql`not ${comTarefa}`),
+    andamento: and(aberto, comTarefa),
     expirados: and(aberto, lt(publicacao.prazo, hoje)),
     "a-expirar": and(
       aberto,
@@ -465,6 +464,7 @@ export async function listarPublicacoes(
       prazo: publicacao.prazo,
       dataEntrega: publicacao.dataEntrega,
       confirmaPrazo: publicacao.confirmaPrazo,
+      possuiTarefa: comTarefa,
       etapaVerificada: publicacao.etapaVerificada,
       numeroArquivo: publicacao.numeroArquivo,
       numeroPublicacao: publicacao.numeroPublicacao,
@@ -526,7 +526,7 @@ export async function listarPublicacoes(
   return {
     itens: pagina.map((item) => ({
       ...item,
-      ...statusPublicacao(item, hoje, 0),
+      ...statusPublicacao(item, hoje, item.possuiTarefa ? 1 : 0),
     })),
     proximo:
       itens.length > pageSize && ultimo
@@ -597,9 +597,12 @@ export async function detalharPublicacao(ctx: Contexto, idPublicacao: bigint) {
         desc(publicacaoMovimentacao.id),
       )
       .limit(100);
+    const [tarefaVinculada] = await tx.select({ id: tarefa.id }).from(tarefa)
+      .where(and(eq(tarefa.escritorioId, esc), eq(tarefa.publicacaoId, idPublicacao), isNull(tarefa.excluidoEm))).limit(1);
     return {
       registro,
       evento,
+      possuiTarefa: !!tarefaVinculada,
       principalId: vinculo?.id ?? null,
       profissionais,
       movimentacoes,

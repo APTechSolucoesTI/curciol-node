@@ -34,7 +34,6 @@ type RegraContagem = {
 };
 type Tarefa = { id: bigint; titulo: string; prazo: string | null };
 
-// PENDENCIA PEND-044: a fase 12 fornece a implementação sobre o cadastro de tarefas.
 export type TarefasDaPublicacao = {
   listar(
     tx: TxProcessual,
@@ -293,7 +292,7 @@ export function salvarPrazoManual(
   tarefasDaPublicacao: TarefasDaPublicacao,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
-    const item = await lerPublicacao(tx, escritorioId, entrada.id);
+    const item = await lerPublicacao(tx, escritorioId, entrada.id, true);
     validarData(entrada.tipo, entrada.data);
     const tarefas =
       entrada.tipo === "prazo"
@@ -318,7 +317,7 @@ export function propagarPrazoParaTarefas(
   tarefasDaPublicacao: TarefasDaPublicacao,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
-    const item = await lerPublicacao(tx, escritorioId, id);
+    const item = await lerPublicacao(tx, escritorioId, id, true);
     validarData("prazo", prazo);
     if (item.prazo !== prazo)
       throw new ErroNegocio(

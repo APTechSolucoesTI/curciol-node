@@ -361,12 +361,14 @@ export function Formulario({
   salvar,
   children,
   rotulo = "Salvar",
+  somenteLeitura,
 }: {
   esquema: z.ZodType;
   inicial?: Valores;
   salvar: (dados: Valores) => Promise<void>;
   children: ReactNode;
   rotulo?: string;
+  somenteLeitura?: boolean;
 }) {
   const form = useForm<Valores>({
     defaultValues: inicial,
@@ -401,7 +403,7 @@ export function Formulario({
         })}
       >
         <fieldset
-          disabled={isSubmitting}
+          disabled={isSubmitting || somenteLeitura}
           className="grid min-w-0 gap-4 sm:grid-cols-2"
         >
           {children}
@@ -414,11 +416,11 @@ export function Formulario({
             {falha}
           </p>
         )}
-        <div>
+        {!somenteLeitura && <div>
           <Button type="submit" disabled={isSubmitting} className="min-h-11">
             {isSubmitting ? "Salvando…" : rotulo}
           </Button>
-        </div>
+        </div>}
       </form>
     </FormProvider>
   );
@@ -488,7 +490,7 @@ export function Campo({
   if (q) parametros.set("q", q);
   if (dependeDe && pai) parametros.set("pai", String(pai));
   const consulta = usarDados<Opcao[]>(
-    deveBuscar ? url + (parametros.size ? "?" + parametros : "") : undefined,
+    deveBuscar ? url + (parametros.size ? (url?.includes("?") ? "&" : "?") + parametros : "") : undefined,
   );
   const lista = opcoes ?? consulta.dados ?? [];
   if (ocultarSemPai && !pai) return null;

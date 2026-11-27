@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@curciol/ui";
 import { Bell, Check } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cabecalhoCsrf } from "../../lib/csrf-cliente";
@@ -204,6 +205,9 @@ export function Sino() {
               ))}
             </ul>
           )}
+          <Button asChild variant="link" size="sm" className="mt-2">
+            <Link href="/notificacoes">Ver todas as notificações</Link>
+          </Button>
         </PopoverContent>
       </Popover>
       {topo?.apchat && (

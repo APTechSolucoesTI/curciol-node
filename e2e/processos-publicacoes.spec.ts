@@ -8,6 +8,7 @@ import {
   escritorioIntegracao,
   processo,
   publicacaoEtapa,
+  tarefaStatus,
   tipoPrazo,
   tipoProcesso,
 } from "../packages/db/src/schema/index";
@@ -32,6 +33,13 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
   process.env.APP_ENCRYPTION_KEY = randomBytes(32).toString("hex");
   try {
     const escritorioId = unidade.id;
+    await db.insert(tarefaStatus).values({
+      escritorioId,
+      nome: "A fazer",
+      kanban: 1,
+      cor: "#1686A7",
+      inicial: true,
+    });
     const profissional = await criarProfissional(db, escritorioId);
     const [tipo] = await db
       .insert(tipoProcesso)
@@ -122,9 +130,14 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
     ).toBeVisible({ timeout: 25_000 });
     await painel.getByRole("button", { name: "Adicionar tarefa" }).click();
     await expect(
-      painel.getByText("Rascunho da tarefa", { exact: true }),
+      painel.getByRole("heading", {
+        name: "Nova tarefa da publicação",
+        exact: true,
+      }),
     ).toBeVisible({ timeout: 25_000 });
-    await expect(painel.getByLabel("Título da tarefa")).toHaveValue(nucleo);
+    await expect(painel.getByLabel("Título da tarefa")).toHaveValue(nucleo, {
+      timeout: 30_000,
+    });
     if (process.env.CURCIOL_VISUAL_PROCESSOS === "1") {
       await page.screenshot({
         path: test.info().outputPath("publicacoes-desktop.png"),

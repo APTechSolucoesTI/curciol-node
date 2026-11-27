@@ -87,6 +87,7 @@ import {
   vinculoSchema,
 } from "@curciol/shared/processos";
 import { z } from "zod";
+import { tarefasDaPublicacao } from "@curciol/core/tarefas/publicacao";
 import { camposInvalidos, responder } from "./respostas";
 import { rota } from "./rota";
 
@@ -176,11 +177,6 @@ export type AdaptadoresProcessos = {
   ) => Promise<{ id: string }>;
 };
 
-// PENDENCIA PEND-044: tarefas de publicações entram na fase 12.
-const semTarefas: TarefasDaPublicacao = {
-  listar: async () => [],
-  atualizarPrazo: async () => {},
-};
 
 function dependenciasRequisicao(
   ctx: Contexto,
@@ -358,7 +354,7 @@ async function operarPublicacoes(
   const [a, acao] = caminho;
   exigir(ctx, acao === "tarefa" ? "publicacoes:ver" : "publicacoes:editar");
   const id = identificar(a);
-  const tarefas = portas.tarefas ?? semTarefas;
+  const tarefas = portas.tarefas ?? tarefasDaPublicacao;
   switch (acao) {
     case "prazo":
       return salvarPrazoManual(
@@ -384,11 +380,7 @@ async function operarPublicacoes(
       return confirmarSemPrazo(ctx, id);
     case "remover-prazo": {
       validar(vazio, dados);
-      const total = await ctx.db.transaction(
-        async (tx) =>
-          (await tarefas.listar(tx, BigInt(ctx.escritorioId), id)).length,
-      );
-      return removerPrazo(ctx, id, total);
+      return removerPrazo(ctx, id, tarefas);
     }
     case "verificar":
       validar(vazio, dados);

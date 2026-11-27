@@ -17,7 +17,10 @@
 ## Tarefa 12.1 — Schema
 **Tabelas:** `tarefa` (com `andamento_id null`), `tarefa_cliente`, `tarefa_comentario`, `tarefa_configuracao`, `tarefa_horas_trabalhadas` (com `CHECK fim >= inicio`), `tarefa_movimentacao`, `tarefa_status` (com as flags `fim`, `cancelado` e `inicial` no lugar dos ids fixos), `tarefa_usuario_master`, `tarefa_vinculo` e `preferencia_sistema`. A view `cliente_tarefas` vira uma consulta.
 
-- [ ] Commit.
+- As migrações 0035 e 0036 criam as tabelas e os índices. A consulta de tarefas por cliente mantém os vínculos diretos e os que vêm de contratos ligados a processos e publicações.
+- O prazo de entrega da tarefa é obrigatório. O prazo da publicação continua opcional. As preferências do sistema são vinculadas ao usuário no escritório.
+
+- [x] Commit.
 
 ## Tarefa 12.2 — Services
 `tarefa.service.ts`:
@@ -30,14 +33,17 @@
 
 **Testes:** cada RN-TAR e RN-NOT, com as mudanças aplicadas; um usuário que não é destinatário, criador nem master recebe 403 ao editar.
 
-- [ ] Commit.
+- RN-TAR-001 a RN-TAR-021 cobertas nos testes de serviço e esquema. RN-NOT-001 a RN-NOT-004 cobertas nos testes de atribuição, entrega APChat e sino.
+- A criação manual guarda o andamento e a atualização da publicação verifica a conclusão dentro da transação. A ligação do adaptador de tarefas às rotas e telas entra na 12.4.
+- [x] Commit.
 
 ## Tarefa 12.3 — Dashboards
-`dashboard-agenda.service.ts` e `dashboard-atendimento.service.ts`: os 12 indicadores da seção 8 do relatório, com consultas parametrizadas (o legado tinha SQL injection aqui) e as mudanças aplicadas.
+`dashboard-agenda.service.ts` e `dashboard-atendimento.service.ts`: indicadores da seção 8 do relatório, com consultas parametrizadas e escopo por escritório. Agendamento entrega seis indicadores. Atendimento entrega cinco, conforme o descarte de convênio em MUDANCAS §4/03 e §6.3, registrado em PEND-087.
 
 **Testes:** cada fórmula, com fixture; um filtro malicioso é recusado pelo Zod.
 
-- [ ] Commit.
+- As fixtures conferem os valores e contagens, o mês no fuso de São Paulo, os cancelamentos, as faltas, a seleção de agenda e o isolamento entre escritórios.
+- [x] Commit.
 
 ## Tarefa 12.4 — API e telas
 **Telas** (relatório §3.1–3.14):
@@ -53,8 +59,19 @@
 
 **Testes:** autorização; E2E "criar a tarefa a partir da publicação → mover no kanban até concluir → a publicação pergunta sobre a data de entrega".
 
-- [ ] Commit.
+- A criação pode partir da publicação ou do andamento. Cliente, processo e publicação mostram as tarefas vinculadas. O PDF e o carregamento por coluna usam o escopo da listagem. O Gantt mantém os rótulos visíveis durante a rolagem.
+- [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-TAR/NOT/PRF → teste.
+- [x] Tabela RN-TAR/NOT/PRF → teste.
 - [ ] Merge.
+
+| Regras | Testes |
+|---|---|
+| RN-TAR-001 a RN-TAR-008 | `packages/core/test/tarefas.test.ts` e `e2e/tarefas.spec.ts` |
+| RN-TAR-009 a RN-TAR-013 | `packages/core/test/tarefas.test.ts`, `apps/web/test/tarefas.test.ts` e `e2e/tarefas.spec.ts` |
+| RN-TAR-014 a RN-TAR-021 | `packages/core/test/tarefas.test.ts` e `packages/db/test/tarefas.test.ts` |
+| RN-NOT-001 | `packages/core/test/tarefas.test.ts` |
+| RN-NOT-002 | `packages/core/test/apchat-entregas.test.ts` |
+| RN-NOT-003 e RN-NOT-004 | `apps/web/test/topo.test.ts`, `apps/web/test/tarefas.test.ts` e `e2e/topo.spec.ts` |
+| RN-PRF-001 | `packages/db/test/tarefas.test.ts` e `apps/web/test/tarefas.test.ts` |
