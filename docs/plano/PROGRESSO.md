@@ -88,6 +88,7 @@
 | 2026-11-26 | 11.3 | Sincronização APMail a cada cinco minutos, reconciliação diária, limite por token e histórico por pessoa, caixa e escritório. Lint, typecheck, 629 testes e build passaram. | feat(apmail): sincronizar histórico por escritório |
 | 2026-11-27 | 11.4 | Prévia, envio com anexos, configuração SMTP, templates, envelope APMail e histórico integrado. Migrações 0033 e 0034, lint, typecheck, 639 testes, build e E2E focado passaram. | feat(email): disponibilizar envio e historico do APMail |
 | 2026-11-27 | Revisão 11 | SMTP com assinatura por remetente, outbox e tentativas. APMail com consultas pelo worker, atualização de caixas, envelope e histórico de clientes. Lint, typecheck, 639 testes, build e 30 E2E passaram. Cobertura do relatório 09: 48 de 48 RN, zero descartes. | test(email): concluir revisao da fase 11 |
+| 2026-11-27 | Merge 11 | Merge local na main em f6d2e5c. Lint, typecheck, 639 testes, build, 30 E2E e o verificador das 48 RN passaram após o merge. | docs(plano): registrar a validação da fase 11 na main |
 
 ## Autorrevisão da fase 11
 
