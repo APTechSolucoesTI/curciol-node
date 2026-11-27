@@ -7,7 +7,7 @@ type Transacao = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
 
 type NovaNotificacao = {
   escritorioId: number;
-  usuarioIds: number[];
+  usuarioIds: (number | bigint)[];
   titulo: string;
   mensagem: string;
   link?: string;
@@ -35,13 +35,13 @@ export async function notificar(
     criadoEm = new Date(),
   }: NovaNotificacao,
 ): Promise<void> {
-  const destinatarios = [...new Set(usuarioIds)];
+  const destinatarios = [...new Set(usuarioIds.map((id) => BigInt(id)))];
   if (!destinatarios.length) return;
 
   await tx.insert(notificacao).values(
     destinatarios.map((usuarioId) => ({
       escritorioId: BigInt(escritorioId),
-      usuarioId: BigInt(usuarioId),
+      usuarioId,
       titulo,
       mensagem,
       link: linkInterno(link),

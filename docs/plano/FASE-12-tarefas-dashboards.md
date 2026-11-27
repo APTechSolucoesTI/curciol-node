@@ -33,7 +33,9 @@
 
 **Testes:** cada RN-TAR e RN-NOT, com as mudanças aplicadas; um usuário que não é destinatário, criador nem master recebe 403 ao editar.
 
-- [ ] Commit.
+- RN-TAR-001 a RN-TAR-021 cobertas nos testes de serviço e esquema. RN-NOT-001 a RN-NOT-004 cobertas nos testes de atribuição, entrega APChat e sino.
+- A criação manual guarda o andamento e a atualização da publicação verifica a conclusão dentro da transação. A ligação do adaptador de tarefas às rotas e telas entra na 12.4.
+- [x] Commit.
 
 ## Tarefa 12.3 — Dashboards
 `dashboard-agenda.service.ts` e `dashboard-atendimento.service.ts`: os 12 indicadores da seção 8 do relatório, com consultas parametrizadas (o legado tinha SQL injection aqui) e as mudanças aplicadas.

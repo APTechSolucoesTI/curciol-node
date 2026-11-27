@@ -90,6 +90,7 @@
 | 2026-11-27 | Revisão 11 | SMTP com assinatura por remetente, outbox e tentativas. APMail com consultas pelo worker, atualização de caixas, envelope e histórico de clientes. Lint, typecheck, 639 testes, build e 30 E2E passaram. Cobertura do relatório 09: 48 de 48 RN, zero descartes. | test(email): concluir revisao da fase 11 |
 | 2026-11-27 | Merge 11 | Merge local na main em f6d2e5c. Lint, typecheck, 639 testes, build, 30 E2E e o verificador das 48 RN passaram após o merge. | docs(plano): registrar a validação da fase 11 na main |
 | 2026-11-27 | 12.1 | Dez tabelas de tarefas e preferências, vínculos por escritório, validação de horas e consulta por cliente. Migrações 0035 e 0036, lint, typecheck, 643 testes e build passaram. | feat(tarefas): criar esquema e consulta por cliente |
+| 2026-11-27 | 12.2 | Serviços de criação, status, permissões, comentários, horas, atribuição e prazos de publicações. Listagens com contadores e vínculos. Lint, typecheck, 653 testes e build passaram. O relatório 10 tem 26 de 26 regras com testes. | feat(tarefas): implementar serviços e regras do fluxo |
 
 ## Autorrevisão da fase 11
 

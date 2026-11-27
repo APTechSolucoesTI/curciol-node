@@ -51,11 +51,13 @@ export async function lerPublicacao(
   tx: TxProcessual,
   escritorioId: bigint,
   id: bigint,
+  bloquear = false,
 ) {
-  const [item] = await tx
+  const consulta = tx
     .select()
     .from(publicacao)
     .where(filtroPublicacao(escritorioId, id));
+  const [item] = await (bloquear ? consulta.for("update") : consulta);
   if (!item)
     throw new ErroNegocio(
       "publicacao_nao_encontrada",
@@ -71,12 +73,14 @@ export async function registrarMovimentacaoPublicacao(
   publicacaoId: bigint,
   processoId: bigint | null,
   descricao: string,
+  tarefaId?: bigint,
 ) {
   await tx.insert(publicacaoMovimentacao).values({
     escritorioId: BigInt(ctx.escritorioId),
     publicacaoId,
     processoId,
     descricao,
+    tarefaId,
     criadoEm: ctx.agora,
     criadoPor: autorProcessual(ctx),
   });
