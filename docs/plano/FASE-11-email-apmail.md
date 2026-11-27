@@ -45,7 +45,10 @@
 
 **Testes:** as RN-APM; o limitador não ultrapassa 300 por minuto (teste com relógio falso).
 
-- [ ] Commit.
+- O adaptador do worker cobre os três endpoints, com limite por token em janela móvel de 60 s e pausa por `Retry-After`. A sincronização grava o cursor após cada página concluída e refaz a leitura diariamente.
+- O serviço de histórico associa as conversas aos e-mails atuais da pessoa e limita a leitura às caixas do usuário no mesmo escritório. As rotas, a atualização das caixas a partir das telas, o envelope e a exibição sanitizada do corpo ficam na 11.4.
+
+- [x] Commit.
 
 ## Tarefa 11.4 — API e telas
 **Telas** (relatório §3.1–3.6):

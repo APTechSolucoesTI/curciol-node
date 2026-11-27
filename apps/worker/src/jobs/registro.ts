@@ -6,6 +6,7 @@ import { processarFilaELimparApchat } from "@curciol/core/mensageria/fila-contat
 import { processarLembretesAgendados } from "@curciol/core/mensageria/lembretes";
 import { vigiarRespostasApchat } from "@curciol/core/mensageria/respostas";
 import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
+import { sincronizarEscritoriosApmail } from "@curciol/core/apmail";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
 import {
@@ -20,6 +21,13 @@ export function registrarJobs(
   agendador.registrarJob(jobConferirSaldos);
   agendador.registrarJob(jobConverterDocumentos);
   agendador.registrarJob(jobExpurgarConversoes);
+  agendador.registrarJob({
+    nome: "apmail.sincronizar",
+    cron: "*/5 * * * *",
+    async executarComRegistro({ db, agora }) {
+      return await sincronizarEscritoriosApmail(db, agora) ? "erro" : "ok";
+    },
+  });
   agendador.registrarJob({
     nome: "apchat.vigiar_respostas",
     cron: "* * * * *",

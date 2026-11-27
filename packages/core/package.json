@@ -14,6 +14,7 @@
     "./preferencias": "./src/preferencias/lista.service.ts",
     "./outbox": "./src/mensageria/outbox.ts",
     "./email": "./src/mensageria/email.service.ts",
+    "./apmail": "./src/mensageria/apmail.service.ts",
     "./apchat": "./src/mensageria/apchat.ts",
     "./apchat/webhook": "./src/mensageria/apchat-webhook.ts",
     "./mensageria/templates": "./src/mensageria/template.service.ts",
