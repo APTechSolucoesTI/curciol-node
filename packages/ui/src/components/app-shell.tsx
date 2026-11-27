@@ -21,6 +21,8 @@ export function AppShell({
   actions,
   linkComponent,
   children,
+  menuFixo = true,
+  zoom = 100,
 }: {
   product?: string;
   groups?: NavigationGroup[];
@@ -28,11 +30,13 @@ export function AppShell({
   actions?: ReactNode;
   linkComponent?: ComponentProps<typeof AppSidebar>["linkComponent"];
   children: ReactNode;
+  menuFixo?: boolean;
+  zoom?: number;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh" style={zoom === 100 ? undefined : { zoom: zoom + "%" }}>
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2"
@@ -78,7 +82,8 @@ export function AppShell({
         }
       >
         {groups.length > 0 && (
-          <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] overflow-y-auto border-r border-border bg-sidebar p-3 text-sidebar-foreground lg:block">
+          <aside className={"hidden border-r border-border bg-sidebar p-3 text-sidebar-foreground lg:block " +
+            (menuFixo ? "sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto" : "")}>
             <AppSidebar
               groups={groups}
               currentPath={currentPath}

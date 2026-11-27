@@ -1,5 +1,7 @@
 import {
   andamento,
+  contratoPessoa,
+  contratoProcesso,
   notificacao,
   processo,
   publicacao,
@@ -18,6 +20,7 @@ import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   criarCliente,
+  criarContratoTeste,
   criarEscritorio,
   criarPessoa,
   garantirUsuarioTeste,
@@ -61,7 +64,7 @@ async function preparar(codigo: string) {
     permissoes: new Set([
       "tarefas:criar",
       "tarefas:ver",
-      "tarefas-configuracao:editar",
+      "configuracoes-tarefas-status-de-tarefas:editar",
     ]),
     agora: new Date("2026-11-19T17:37:05Z"),
     requestId: "tarefas-teste",
@@ -145,13 +148,11 @@ it("10/RN-TAR-001 10/RN-TAR-002 10/RN-TAR-004: criação manual, destinatário a
   await expect(
     criarTarefa(ctx, { ...entrada, usuarioDestinatarioId: 999n }),
   ).rejects.toMatchObject({ status: 422 });
-  await dbTeste
-    .insert(tarefaConfiguracao)
-    .values({
-      escritorioId,
-      temDtvalidacao: true,
-      dtvalidacaoObrigatoria: true,
-    });
+  await dbTeste.insert(tarefaConfiguracao).values({
+    escritorioId,
+    temDtvalidacao: true,
+    dtvalidacaoObrigatoria: true,
+  });
   await expect(criarTarefa(ctx, entrada)).rejects.toMatchObject({
     status: 422,
   });
@@ -346,13 +347,11 @@ it("10/RN-TAR-008 10/RN-TAR-013: clientes do escritório, exclusão segura e aut
     .insert(tarefaConfiguracao)
     .values({ escritorioId })
     .returning();
-  await dbTeste
-    .insert(tarefaUsuarioMaster)
-    .values({
-      escritorioId,
-      tarefaConfiguracaoId: config.id,
-      usuarioMasterId: 3n,
-    });
+  await dbTeste.insert(tarefaUsuarioMaster).values({
+    escritorioId,
+    tarefaConfiguracaoId: config.id,
+    usuarioMasterId: 3n,
+  });
   await editarTarefa(como(3), item.id, entrada);
   const livre = await criarTarefa(ctx, entrada);
   await excluirTarefa(como(3), livre.id);
@@ -471,17 +470,25 @@ it("10/RN-TAR-015 10/RN-TAR-016 10/RN-TAR-018 10/RN-TAR-021: contadores e filtro
   const { ctx, escritorioId, entrada, cancelado, prepararProcesso } =
     await preparar("tar-lista");
   const proc = await prepararProcesso();
+  const cliente = await criarCliente(dbTeste, escritorioId, {
+    nome: "Ágata de Teste",
+  });
+  const contrato = await criarContratoTeste(dbTeste, escritorioId);
+  await dbTeste
+    .insert(contratoProcesso)
+    .values({ escritorioId, contratoId: contrato.id, processoId: proc.id });
+  await dbTeste
+    .insert(contratoPessoa)
+    .values({ escritorioId, contratoId: contrato.id, clienteId: cliente.id });
   const [pub] = await dbTeste
     .insert(publicacao)
     .values({ escritorioId, processoId: proc.id })
     .returning();
-  await dbTeste
-    .insert(tarefaConfiguracao)
-    .values({
-      escritorioId,
-      temDtvalidacao: true,
-      dtvalidacaoObrigatoria: true,
-    });
+  await dbTeste.insert(tarefaConfiguracao).values({
+    escritorioId,
+    temDtvalidacao: true,
+    dtvalidacaoObrigatoria: true,
+  });
   const atrasada = await criarTarefa(ctx, {
     ...entrada,
     processoId: proc.id,
@@ -518,6 +525,11 @@ it("10/RN-TAR-015 10/RN-TAR-016 10/RN-TAR-018 10/RN-TAR-021: contadores e filtro
   });
   expect(lista.contadores).toEqual({ pendentes: 2, expirados: 1, aExpirar: 1 });
   expect(lista.itens.map(({ id }) => id)).toEqual([ativa.id, atrasada.id]);
+  expect(lista.itens.map(({ cliente }) => cliente)).toEqual([
+    "Ágata de Teste",
+    "Ágata de Teste",
+  ]);
+  expect((await listarTarefas(ctx, { clienteBusca: "agata" })).total).toBe(2);
   expect(
     (await listarTarefas(ctx, { processoId: proc.id })).itens.map(
       ({ id }) => id,

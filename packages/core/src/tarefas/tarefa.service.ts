@@ -1,8 +1,10 @@
 import {
   andamento,
+  jornal,
   pessoa,
   pessoaGrupo,
   pessoaPapelTipo,
+  processo,
   publicacao,
   publicacaoMovimentacao,
   tarefa,
@@ -27,6 +29,7 @@ import {
   registrarMovimentacaoPublicacao,
 } from "../processos/publicacao-vinculo.service.ts";
 import {
+  alertaPrazoTarefa,
   consultarSubtarefas,
   filtroTarefa,
   lerConfiguracaoTarefas,
@@ -199,6 +202,7 @@ async function notificarAtribuicao(tx: TxTarefa, ctx: Contexto, item: Tarefa) {
     link: "/tarefas/" + item.id,
     icone: "clipboard-list",
     criadoEm: ctx.agora,
+    criadoPor: BigInt(ctx.usuario.id),
   });
 }
 
@@ -372,7 +376,13 @@ export async function editarTarefa(
     const dados = await validarDados(
       tx,
       escritorioId,
-      entrada,
+      {
+        ...entrada,
+        prazoValidacao:
+          entrada.prazoValidacao === undefined
+            ? item.prazoValidacao
+            : entrada.prazoValidacao,
+      },
       vinculada?.prazo,
     );
     const [editada] = await tx
@@ -753,6 +763,70 @@ export async function consultarTarefa(ctx: Contexto, id: bigint) {
       .orderBy(asc(pessoa.nome), asc(pessoa.id)),
     podeEditarTarefa(ctx, db, item),
   ]);
+  const idsUsuarios = [
+    ...new Set(
+      [
+        item.usuarioDestinatarioId,
+        item.criadoPor,
+        item.atualizadoPor,
+        ...horas.map(({ criadoPor }) => criadoPor),
+        ...comentarios.map(({ criadoPor }) => criadoPor),
+        ...movimentacoes.map(({ criadoPor }) => criadoPor),
+      ].filter((id): id is bigint => id !== null),
+    ),
+  ];
+  const [usuarios, [vinculoPublicacao], [vinculoProcesso]] = await Promise.all([
+    db
+      .select({ id: usuario.id, nome: usuario.nome })
+      .from(usuarioEscritorio)
+      .innerJoin(usuario, eq(usuario.id, usuarioEscritorio.usuarioId))
+      .where(
+        and(
+          eq(usuarioEscritorio.escritorioId, escritorioId),
+          inArray(usuario.id, idsUsuarios),
+        ),
+      ),
+    item.publicacaoId === null
+      ? []
+      : db
+          .select({
+            numeroProcesso: publicacao.numeroProcesso,
+            numeroProcessoPrincipal: publicacao.numeroProcessoPrincipal,
+            processoId: publicacao.processoId,
+            dataDisponibilizacao: publicacao.dataDisponibilizacao,
+            dataTratamento: publicacao.dataTratamento,
+            jornal: jornal.nome,
+          })
+          .from(publicacao)
+          .leftJoin(
+            jornal,
+            and(
+              eq(jornal.escritorioId, escritorioId),
+              eq(jornal.id, publicacao.jornalId),
+            ),
+          )
+          .where(
+            and(
+              eq(publicacao.escritorioId, escritorioId),
+              eq(publicacao.id, item.publicacaoId),
+            ),
+          ),
+    item.processoId === null
+      ? []
+      : db
+          .select({
+            numero: sql<
+              string | null
+            >`coalesce(${processo.numeroCnjNumero}, ${processo.numeroOutro})`,
+          })
+          .from(processo)
+          .where(
+            and(
+              eq(processo.escritorioId, escritorioId),
+              eq(processo.id, item.processoId),
+            ),
+          ),
+  ]);
   const ativas = subtarefas.filter((sub) => !sub.cancelado);
   const duracaoMs = horas.reduce(
     (total, { dataFim, dataInicio }) =>
@@ -767,6 +841,11 @@ export async function consultarTarefa(ctx: Contexto, id: bigint) {
   return {
     tarefa: item,
     status,
+    alertaPrazo: alertaPrazoTarefa(
+      item.prazoEntrega,
+      status.fim,
+      dataISOEmSP(ctx.agora),
+    ),
     podeEditar,
     tarefaPrincipalId: vinculos[0]?.pai ?? null,
     subtarefas: {
@@ -779,5 +858,10 @@ export async function consultarTarefa(ctx: Contexto, id: bigint) {
     comentarios,
     movimentacoes,
     clientes,
+    nomesUsuarios: Object.fromEntries(
+      usuarios.map(({ id, nome }) => [String(id), nome]),
+    ),
+    publicacao: vinculoPublicacao ?? null,
+    numeroProcesso: vinculoProcesso?.numero ?? null,
   };
 }

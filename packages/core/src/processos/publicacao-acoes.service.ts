@@ -8,6 +8,8 @@ import {
   lerPublicacao,
   registrarMovimentacaoPublicacao,
 } from "./publicacao-vinculo.service.ts";
+import type { TarefasDaPublicacao } from "./prazo.service.ts";
+import { existeTarefaDaPublicacao } from "../tarefas/tarefa-publicacao.ts";
 
 type Publicacao = typeof publicacao.$inferSelect;
 
@@ -18,6 +20,7 @@ export function statusPublicacao(
 ) {
   if (item.dataEntrega)
     return { status: "Tarefa concluída", alerta: null } as const;
+  if (!item.prazo && tarefas > 0) return { status: "Em andamento", alerta: null } as const;
   if (!item.prazo)
     return {
       status: item.confirmaPrazo ? "Sem prazo" : "Não tratado",
@@ -39,10 +42,12 @@ export function statusPublicacao(
 export async function contarPublicacoes(ctx: ContextoPublicacoes) {
   const hoje = dataISOEmSP(ctx.agora);
   const limite = dataISOEmSP(somarDiasEmSP(hoje, 5));
+  const esc = BigInt(ctx.escritorioId);
+  const comTarefa = existeTarefaDaPublicacao(ctx.db, esc, publicacao.id);
   const [resumo] = await ctx.db
     .select({
       naoTratado:
-        sql<number>`count(*) filter (where ${publicacao.prazo} is null and not ${publicacao.confirmaPrazo} and ${publicacao.dataEntrega} is null)`.mapWith(
+        sql<number>`count(*) filter (where ${publicacao.prazo} is null and not ${publicacao.confirmaPrazo} and ${publicacao.dataEntrega} is null and not ${comTarefa})`.mapWith(
           Number,
         ),
       expirados:
@@ -55,7 +60,7 @@ export async function contarPublicacoes(ctx: ContextoPublicacoes) {
         ),
     })
     .from(publicacao)
-    .where(eq(publicacao.escritorioId, BigInt(ctx.escritorioId)));
+    .where(eq(publicacao.escritorioId, esc));
   return resumo;
 }
 
@@ -63,11 +68,12 @@ function atualizarSituacao(
   ctx: ContextoPublicacoes,
   id: bigint,
   acao: "confirmar" | "remover" | "verificar",
-  tarefas = 0,
+  tarefas: number | TarefasDaPublicacao = 0,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
-    const atual = await lerPublicacao(tx, escritorioId, id);
-    if (acao === "remover" && tarefas > 0)
+    const atual = await lerPublicacao(tx, escritorioId, id, acao === "remover");
+    if (acao === "remover" &&
+        (typeof tarefas === "number" ? tarefas : (await tarefas.listar(tx, escritorioId, id)).length) > 0)
       throw new ErroNegocio(
         "publicacao_possui_tarefa",
         "Remova a tarefa vinculada antes de remover o prazo.",
@@ -108,7 +114,7 @@ export const confirmarSemPrazo = (ctx: ContextoPublicacoes, id: bigint) =>
 export const removerPrazo = (
   ctx: ContextoPublicacoes,
   id: bigint,
-  tarefas: number,
+  tarefas: number | TarefasDaPublicacao,
 ) => atualizarSituacao(ctx, id, "remover", tarefas);
 export const alternarEtapaVerificada = (ctx: ContextoPublicacoes, id: bigint) =>
   atualizarSituacao(ctx, id, "verificar");
@@ -116,7 +122,6 @@ export const alternarEtapaVerificada = (ctx: ContextoPublicacoes, id: bigint) =>
 export function prepararTarefaDaPublicacao(
   item: Pick<Publicacao, "id" | "numeroProcesso" | "prazo">,
 ) {
-  // PENDENCIA PEND-044: a fase 12 usa estes dados na criação da tarefa.
   return {
     publicacaoId: item.id,
     titulo: item.numeroProcesso ?? "",

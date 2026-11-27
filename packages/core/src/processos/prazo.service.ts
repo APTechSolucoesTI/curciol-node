@@ -34,7 +34,6 @@ type RegraContagem = {
 };
 type Tarefa = { id: bigint; titulo: string; prazo: string | null };
 
-// PENDENCIA PEND-044: a fase 12 fornece a implementação sobre o cadastro de tarefas.
 export type TarefasDaPublicacao = {
   listar(
     tx: TxProcessual,

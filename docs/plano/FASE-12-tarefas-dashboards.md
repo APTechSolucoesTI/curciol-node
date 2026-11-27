@@ -59,8 +59,19 @@
 
 **Testes:** autorização; E2E "criar a tarefa a partir da publicação → mover no kanban até concluir → a publicação pergunta sobre a data de entrega".
 
-- [ ] Commit.
+- A criação pode partir da publicação ou do andamento. Cliente, processo e publicação mostram as tarefas vinculadas. O PDF e o carregamento por coluna usam o escopo da listagem. O Gantt mantém os rótulos visíveis durante a rolagem.
+- [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-TAR/NOT/PRF → teste.
+- [x] Tabela RN-TAR/NOT/PRF → teste.
 - [ ] Merge.
+
+| Regras | Testes |
+|---|---|
+| RN-TAR-001 a RN-TAR-008 | `packages/core/test/tarefas.test.ts` e `e2e/tarefas.spec.ts` |
+| RN-TAR-009 a RN-TAR-013 | `packages/core/test/tarefas.test.ts`, `apps/web/test/tarefas.test.ts` e `e2e/tarefas.spec.ts` |
+| RN-TAR-014 a RN-TAR-021 | `packages/core/test/tarefas.test.ts` e `packages/db/test/tarefas.test.ts` |
+| RN-NOT-001 | `packages/core/test/tarefas.test.ts` |
+| RN-NOT-002 | `packages/core/test/apchat-entregas.test.ts` |
+| RN-NOT-003 e RN-NOT-004 | `apps/web/test/topo.test.ts`, `apps/web/test/tarefas.test.ts` e `e2e/topo.spec.ts` |
+| RN-PRF-001 | `packages/db/test/tarefas.test.ts` e `apps/web/test/tarefas.test.ts` |

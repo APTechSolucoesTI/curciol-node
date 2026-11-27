@@ -54,9 +54,11 @@ function filtrar(
 export function WorkspaceShell({
   children,
   acesso,
+  preferencias,
 }: {
   children: ReactNode;
   acesso: Acesso;
+  preferencias: { zoom: number; menuFixado: boolean };
 }) {
   const usuario = {
     id: acesso.id,
@@ -73,6 +75,8 @@ export function WorkspaceShell({
   return (
     <PreferenciasTabelaProvider value={preferenciasTabela}>
       <AppShell
+        zoom={preferencias.zoom}
+        menuFixo={preferencias.menuFixado}
         groups={groups}
         currentPath={usePathname()}
         linkComponent={Link}

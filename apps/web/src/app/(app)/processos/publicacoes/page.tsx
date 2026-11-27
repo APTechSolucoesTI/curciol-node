@@ -26,6 +26,7 @@ export default async function PaginaPublicacoes({
           permissoes={{
             editar: pode("publicacoes:editar"),
             tarefa: pode("tarefas:criar"),
+            verTarefa: pode("tarefas:ver"),
             criarProcesso: pode("processos:criar") && pode("processos:ver"),
             editarProcesso: pode("processos:editar"),
             verProcesso: pode("processos:ver"),

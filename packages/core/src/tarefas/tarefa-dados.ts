@@ -7,12 +7,23 @@ import {
   tarefaVinculo,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { dataISOEmSP, somarDiasEmSP } from "@curciol/shared/datas";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Contexto } from "../contexto.ts";
 
 export type TxTarefa = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 type Consulta = Banco | TxTarefa;
 export type Tarefa = typeof tarefa.$inferSelect;
+
+export function limiteDePrazo(hoje: string) {
+  return dataISOEmSP(somarDiasEmSP(hoje, 5));
+}
+
+export function alertaPrazoTarefa(prazo: string, fim: boolean, hoje: string) {
+  if (fim) return null;
+  if (prazo < hoje) return "expirado";
+  return prazo <= limiteDePrazo(hoje) ? "a_expirar" : null;
+}
 
 export const tarefasDoEscritorio = (escritorioId: bigint) =>
   and(eq(tarefa.escritorioId, escritorioId), isNull(tarefa.excluidoEm));
@@ -101,6 +112,7 @@ export function consultarSubtarefas(
     .select({
       id: tarefa.id,
       titulo: tarefa.titulo,
+      status: tarefaStatus.nome,
       arquivado: tarefa.arquivado,
       fim: tarefaStatus.fim,
       cancelado: tarefaStatus.cancelado,

@@ -28,7 +28,7 @@ export async function exigirSessaoPagina() {
 
 export function destinoAposLogin(caminho: unknown) {
   return typeof caminho === "string" &&
-    (caminho === "/perfil" || menuPorHref.has(caminho))
+    (caminho === "/perfil" || caminho === "/perfil/preferencias" || caminho === "/notificacoes" || /^\/tarefas\/[1-9]\d{0,18}$/.test(caminho) || menuPorHref.has(caminho))
     ? caminho
     : "/";
 }

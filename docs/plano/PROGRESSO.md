@@ -92,6 +92,16 @@
 | 2026-11-27 | 12.1 | Dez tabelas de tarefas e preferências, vínculos por escritório, validação de horas e consulta por cliente. Migrações 0035 e 0036, lint, typecheck, 643 testes e build passaram. | feat(tarefas): criar esquema e consulta por cliente |
 | 2026-11-27 | 12.2 | Serviços de criação, status, permissões, comentários, horas, atribuição e prazos de publicações. Listagens com contadores e vínculos. Lint, typecheck, 653 testes e build passaram. O relatório 10 tem 26 de 26 regras com testes. | feat(tarefas): implementar serviços e regras do fluxo |
 | 2026-11-27 | 12.3 | Serviços dos dashboards de Agendamento e Atendimento com filtros validados, valores decimais e escopo por escritório. PEND-087 registra os cinco indicadores de Atendimento após o descarte de convênio. Lint, typecheck, 656 testes e build passaram. | feat(dashboard): calcular indicadores de agendamento e atendimento |
+| 2026-11-27 | 12.4 | API, lista, formulário, consulta, kanban, Gantt, PDF, configuração, preferências, notificações e dashboards. Fluxo da publicação até a entrega validado no navegador. | feat(tarefas): integrar API e telas de tarefas e dashboards |
+| 2026-11-27 | Revisão 12 | Lint, typecheck, 660 testes, build e 31 E2E passaram. Cobertura do relatório 10 com 26 de 26 regras e zero descartes. | feat(tarefas): integrar API e telas de tarefas e dashboards |
+
+## Autorrevisão da fase 12
+
+- As migrações 0035 e 0036 criam o esquema e os índices. A consulta de clientes inclui vínculos diretos e contratos do processo da tarefa ou da publicação. A edição preserva o status e a disponibilização. A movimentação de criação da subtarefa identifica a própria subtarefa. Os testes de serviço também conferem o total de horas, os limites de prazo e os arquivamentos em cascata.
+- A confirmação da entrega só aparece depois de uma transição bem-sucedida. O serviço revalida a conclusão das tarefas ao confirmar e usa o dia de São Paulo. As rotas de publicação consultam as tarefas persistidas para tratar a lista, a alteração de prazo e a remoção de prazo. Isso resolve PEND-044.
+- O kanban consulta cada coluna com os filtros ativos e a ordenação do serviço. O Gantt usa os dados de disponibilidade, validação, prazo e entrega do registro. O PDF A4 é produzido em memória e a seleção de IDs é conferida no escritório. O ciclo de edição e comentário mantém as regras de criador, destinatário e líder.
+- Os dashboards validam mês, ano e agenda. Todos os agregados respeitam o escritório e o filtro. O histórico do sino mantém escopo por destinatário, texto escapado e consultas condicionais por ETag no topo. A alteração de líderes tem permissão própria e trilha de auditoria. As cores cadastradas usam o formato hexadecimal validado. Tutoriais e convênio de Atendimento seguem o descarte no MUDANCAS.
+- PEND-085 a PEND-087 registram a preferência por usuário e escritório, a classificação de status por flags e o recorte dos indicadores. A revisão do relatório 10 conferiu as seções 9 e 10 e o diff da fase.
 
 ## Autorrevisão da fase 11
 

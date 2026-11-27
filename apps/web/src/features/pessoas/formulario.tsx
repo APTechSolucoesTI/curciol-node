@@ -49,6 +49,7 @@ import {
 } from "./grades";
 import { HistoricoApchat } from "../apchat/historico";
 import { HistoricoApmail } from "../email/apmail";
+import Link from "next/link";
 
 type Props = {
   secao: SecaoPessoa;
@@ -61,6 +62,7 @@ type Props = {
   podeCriar: boolean;
   podeCriarRepresentante?: boolean;
   podeEnviarArquivo?: boolean;
+  podeVerTarefas?: boolean;
   onMutacao: (ocupado: boolean) => void;
   onAbrir: (id: string) => void;
   onSalvo: (id: string, aba: string, aviso?: string, nome?: string) => void;
@@ -96,6 +98,7 @@ export function FormularioPessoa({
   podeCriar,
   podeCriarRepresentante,
   podeEnviarArquivo,
+  podeVerTarefas,
   onMutacao,
   onAbrir,
   onSalvo,
@@ -519,6 +522,7 @@ export function FormularioPessoa({
             ) : null}
             {secao === "clientes" && registro?.escritorioId && <TabsTrigger value="whatsapp">Histórico do WhatsApp</TabsTrigger>}
             {secao === "clientes" && registro?.escritorioId && <TabsTrigger value="atendimentos">Atendimentos</TabsTrigger>}
+            {secao === "clientes" && registro && podeVerTarefas && <TabsTrigger value="tarefas">Tarefas</TabsTrigger>}
           </TabsList>
           <fieldset disabled={!podeEditar || ocupado} className="min-w-0">
             <TabsContent value="dados" className="space-y-4">
@@ -815,6 +819,9 @@ export function FormularioPessoa({
           </TabsContent>}
           {secao === "clientes" && registro?.escritorioId && <TabsContent value="atendimentos">
             <HistoricoApmail key={registro.id} escritorioId={registro.escritorioId} clienteId={registro.id} />
+          </TabsContent>}
+          {secao === "clientes" && registro && podeVerTarefas && <TabsContent value="tarefas">
+            <Button variant="outline" asChild><Link href={"/tarefas/lista?cliente=" + registro.id}>Ver tarefas do cliente</Link></Button>
           </TabsContent>}
         </Tabs>
         {(podeEditar || (podeExcluir && registro)) && (

@@ -90,6 +90,9 @@ export function HeaderAcesso({
               Meu perfil
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/perfil/preferencias">Preferências do sistema</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => mudar()}>
             <LogOut aria-hidden="true" />
             Sair
