@@ -91,6 +91,7 @@
 | 2026-11-27 | Merge 11 | Merge local na main em f6d2e5c. Lint, typecheck, 639 testes, build, 30 E2E e o verificador das 48 RN passaram após o merge. | docs(plano): registrar a validação da fase 11 na main |
 | 2026-11-27 | 12.1 | Dez tabelas de tarefas e preferências, vínculos por escritório, validação de horas e consulta por cliente. Migrações 0035 e 0036, lint, typecheck, 643 testes e build passaram. | feat(tarefas): criar esquema e consulta por cliente |
 | 2026-11-27 | 12.2 | Serviços de criação, status, permissões, comentários, horas, atribuição e prazos de publicações. Listagens com contadores e vínculos. Lint, typecheck, 653 testes e build passaram. O relatório 10 tem 26 de 26 regras com testes. | feat(tarefas): implementar serviços e regras do fluxo |
+| 2026-11-27 | 12.3 | Serviços dos dashboards de Agendamento e Atendimento com filtros validados, valores decimais e escopo por escritório. PEND-087 registra os cinco indicadores de Atendimento após o descarte de convênio. Lint, typecheck, 656 testes e build passaram. | feat(dashboard): calcular indicadores de agendamento e atendimento |
 
 ## Autorrevisão da fase 11
 

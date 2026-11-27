@@ -38,11 +38,12 @@
 - [x] Commit.
 
 ## Tarefa 12.3 — Dashboards
-`dashboard-agenda.service.ts` e `dashboard-atendimento.service.ts`: os 12 indicadores da seção 8 do relatório, com consultas parametrizadas (o legado tinha SQL injection aqui) e as mudanças aplicadas.
+`dashboard-agenda.service.ts` e `dashboard-atendimento.service.ts`: indicadores da seção 8 do relatório, com consultas parametrizadas e escopo por escritório. Agendamento entrega seis indicadores. Atendimento entrega cinco, conforme o descarte de convênio em MUDANCAS §4/03 e §6.3, registrado em PEND-087.
 
 **Testes:** cada fórmula, com fixture; um filtro malicioso é recusado pelo Zod.
 
-- [ ] Commit.
+- As fixtures conferem os valores e contagens, o mês no fuso de São Paulo, os cancelamentos, as faltas, a seleção de agenda e o isolamento entre escritórios.
+- [x] Commit.
 
 ## Tarefa 12.4 — API e telas
 **Telas** (relatório §3.1–3.14):
