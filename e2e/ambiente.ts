@@ -3,6 +3,11 @@ import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 
 export const whatsappE2e = "5519999990000";
+export const emailE2e = "smtp-e2e@example.test";
+
+export function arquivosE2e() {
+  return resolve(process.cwd(), "../../.tooling/arquivos-e2e");
+}
 
 export function chaveCriptoE2e() {
   process.env.CURCIOL_CHAVE_CRIPTO_E2E ??= randomBytes(32).toString("hex");

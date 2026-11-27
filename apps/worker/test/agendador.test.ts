@@ -20,7 +20,11 @@ import { registrarJobs } from "../src/jobs/registro";
 it("carrega o registro de jobs no Node usado pelo worker", async () => {
   await promisify(execFile)(
     process.execPath,
-    ["--input-type=module", "-e", "await import('./src/jobs/registro.ts')"],
+    [
+      "--input-type=module",
+      "-e",
+      "await import('./src/jobs/registro.ts'); const { criarAdaptadorEmail } = await import('@curciol/core/email'); if (typeof criarAdaptadorEmail !== 'function') process.exitCode = 1;",
+    ],
     {
       cwd: fileURLToPath(new URL("../", import.meta.url)),
       windowsHide: true,
@@ -29,11 +33,18 @@ it("carrega o registro de jobs no Node usado pelo worker", async () => {
   );
 }, 25_000);
 
-it("registra as buscas diária e semanal com o calendário previsto", async () => {
+it("09/RN-APM-010: registra as sincronizações e buscas com o calendário previsto", async () => {
   const agendador = criarAgendador({ db: dbTeste });
   const registrar = vi.spyOn(agendador, "registrarJob");
   try {
     registrarJobs(agendador);
+    expect(registrar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nome: "apmail.sincronizar",
+        cron: "*/5 * * * *",
+        executarComRegistro: expect.any(Function),
+      }),
+    );
     expect(registrar).toHaveBeenCalledWith(
       expect.objectContaining({
         nome: "publicacoes.hoje",
@@ -60,9 +71,10 @@ it("registra as buscas diária e semanal com o calendário previsto", async () =
       ["apchat.fila_contatos", "*/5 * * * *"],
       ["mensagens.agendadas", "* * * * *"],
       ["mensagens-saida", "* * * * *"],
-    ]) expect(registrar).toHaveBeenCalledWith(
-      expect.objectContaining({ nome, cron, executar: expect.any(Function) }),
-    );
+    ])
+      expect(registrar).toHaveBeenCalledWith(
+        expect.objectContaining({ nome, cron, executar: expect.any(Function) }),
+      );
   } finally {
     await agendador.parar();
   }

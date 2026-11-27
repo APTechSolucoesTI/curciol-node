@@ -13,6 +13,9 @@
     "./notificacoes": "./src/notificacoes/notificacao.service.ts",
     "./preferencias": "./src/preferencias/lista.service.ts",
     "./outbox": "./src/mensageria/outbox.ts",
+    "./email": "./src/mensageria/email.service.ts",
+    "./apmail": "./src/mensageria/apmail.service.ts",
+    "./apmail/consultas": "./src/mensageria/apmail-consultas.ts",
     "./apchat": "./src/mensageria/apchat.ts",
     "./apchat/webhook": "./src/mensageria/apchat-webhook.ts",
     "./mensageria/templates": "./src/mensageria/template.service.ts",
@@ -84,6 +87,7 @@
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.0",
     "file-type": "^21.0.0",
+    "isomorphic-dompurify": "^4.9.0",
     "otplib": "^13.6.0",
     "pino": "^10.0.0"
   },

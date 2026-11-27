@@ -208,6 +208,7 @@ export const mensagemSaida = pgTable(
     ...colunasAuditoria(),
   },
   (t) => [
+    unique("mensagem_saida_local_uk").on(t.escritorioId, t.id),
     check("mensagem_saida_canal_ck", sql`${t.canal} in ('whatsapp', 'email')`),
     check(
       "mensagem_saida_status_ck",

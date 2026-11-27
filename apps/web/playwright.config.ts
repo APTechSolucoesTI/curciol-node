@@ -1,6 +1,5 @@
-import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { chaveCriptoE2e, urlBancoE2e, whatsappE2e } from "../../e2e/ambiente";
+import { arquivosE2e, chaveCriptoE2e, emailE2e, urlBancoE2e, whatsappE2e } from "../../e2e/ambiente";
 
 const url = "http://127.0.0.1:3102";
 const usarBuild = process.env.CURCIOL_E2E_BUILD === "1";
@@ -22,9 +21,9 @@ export default defineConfig({
       APP_URL: url,
       APP_ENV: "homologacao",
       APP_ENCRYPTION_KEY: chaveCriptoE2e(),
-      DESTINOS_TESTE: whatsappE2e,
+      DESTINOS_TESTE: [whatsappE2e, emailE2e].join(","),
       CURCIOL_E2E: usarBuild ? "0" : "1",
-      FILES_DIR: resolve(process.cwd(), "../../.tooling/arquivos-e2e"),
+      FILES_DIR: arquivosE2e(),
     },
     reuseExistingServer: false,
   },

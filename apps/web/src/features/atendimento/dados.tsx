@@ -92,7 +92,9 @@ export type Lista = {
 };
 export type ItemCliente = {
   id: string;
-  tipo: Ficha["tipo"];
+  tipo: Ficha["tipo"] | "APMAIL";
+  assunto?: string | null;
+  emails?: number | null;
   inicio: string | null;
   fim: string | null;
   profissional: string;

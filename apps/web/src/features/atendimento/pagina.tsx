@@ -46,6 +46,7 @@ import {
 } from "./dados";
 import { PainelFicha } from "./ficha";
 import { FormularioAnotacao } from "./formularios";
+import { apiApmail, ConversaApmail } from "../email/apmail";
 
 type Painel =
   | { tipo: "ficha"; id: string }
@@ -243,17 +244,20 @@ function FiltrosAtendimento({
 
 function HistoricoCliente({
   id,
+  escritorioId,
   versao,
   abrir,
   criar,
 }: {
   id: string;
+  escritorioId: number;
   versao: number;
   abrir: (id: string) => void;
   criar?: () => void;
 }) {
   const [pagina, setPagina] = useState(1);
   const [aba, setAba] = useState("lista");
+  const [conversa, setConversa] = useState<string>();
   const consulta = usarAtendimento<{
     itens: ItemCliente[];
     total: number;
@@ -261,16 +265,18 @@ function HistoricoCliente({
     pageSize: number;
   }>("clientes/" + id + "?page=" + pagina, versao);
   function entrada(item: ItemCliente, linhaDoTempo: boolean) {
+    const email = item.tipo === "APMAIL";
     return (
       <li
-        key={item.id}
+        key={item.tipo + "-" + item.id}
         className="flex flex-wrap items-start justify-between gap-3 p-3"
       >
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-sm font-semibold">
-            {item.tipo === "AVULSO" ? "Anotação" : "Atendimento"}{" "}
+            {email ? "APMail" : item.tipo === "AVULSO" ? "Anotação" : "Atendimento"}{" "}
             <span className="font-mono">#{item.id}</span>
           </p>
+          {email && <p className="text-sm">{item.assunto || "(sem assunto)"} · {item.emails} e-mail(s)</p>}
           <p className="text-sm">
             {item.profissional} {item.agenda && "· " + item.agenda}
           </p>
@@ -295,8 +301,8 @@ function HistoricoCliente({
           )}
         </div>
         {item.podeAbrir && (
-          <Button size="sm" variant="outline" onClick={() => abrir(item.id)}>
-            Acessar atendimento
+          <Button size="sm" variant="outline" onClick={() => email ? setConversa(item.id) : abrir(item.id)}>
+            {email ? "Ver conversa" : "Acessar atendimento"}
           </Button>
         )}
       </li>
@@ -363,17 +369,28 @@ function HistoricoCliente({
           )
         }
       </EstadoAtendimento>
+      <Sheet open={Boolean(conversa)} onOpenChange={(aberto) => { if (!aberto) setConversa(undefined); }}>
+        <SheetContent className="w-full overflow-y-auto sm:w-[70vw] sm:max-w-4xl">
+          <SheetHeader>
+            <SheetTitle>Conversa de e-mail</SheetTitle>
+            <SheetDescription>Histórico APMail do cliente</SheetDescription>
+          </SheetHeader>
+          {conversa && <ConversaApmail url={apiApmail(escritorioId, "historico/" + id + "/" + conversa)} />}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
 
 export function PaginaAtendimento({
   modoInicial,
+  escritorioId,
   fichaInicial,
   clienteInicial,
   acoes,
 }: {
   modoInicial: Modo;
+  escritorioId: number;
   fichaInicial?: string;
   clienteInicial?: string;
   acoes: Acoes;
@@ -692,6 +709,7 @@ export function PaginaAtendimento({
           {painel?.tipo === "cliente" && (
             <HistoricoCliente
               id={painel.id}
+              escritorioId={escritorioId}
               versao={versao}
               abrir={(id) => abrir({ tipo: "ficha", id })}
               criar={

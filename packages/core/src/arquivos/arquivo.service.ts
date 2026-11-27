@@ -302,7 +302,7 @@ export async function podeBaixarArquivoGenerico(
 }
 
 export async function abrirArquivo(
-  ctx: Contexto,
+  ctx: { db: Contexto["db"]; escritorioId: number | bigint },
   id: string,
   autorizar: (registro: RegistroArquivo) => Promise<boolean>,
 ): Promise<Response> {

@@ -3,6 +3,7 @@ export * from "./agenda.ts";
 export * from "./atendimento.ts";
 export * from "./contratos.ts";
 export * from "./documentos.ts";
+export * from "./email.ts";
 export * from "./financeiro.ts";
 export * from "./geografia.ts";
 export * from "./levantamentos.ts";

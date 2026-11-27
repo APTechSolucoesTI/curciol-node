@@ -1,5 +1,6 @@
 "use client";
 
+import { tamanhoEmail } from "@curciol/shared/email";
 import {
   Button,
   ConfigurableTable,
@@ -27,6 +28,8 @@ import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { requisitar } from "../../lib/api-cliente";
+import { useDadosEmail } from "../email/apmail";
+import { CorpoEmail } from "../email/corpo-email";
 import {
   apiApchat,
   consultaInicial,
@@ -77,7 +80,15 @@ type Modelo = Omit<Campos, "categoria"> & {
   origem: "META" | "CURCIOL";
   readonly: boolean;
   metaStatus?: string;
+  assinaturaModo?: "PADRAO" | "OUTRA" | "NENHUMA";
+  botaoConfirmarTexto?: string | null;
+  botaoConfirmarCor?: string | null;
+  botaoCancelarTexto?: string | null;
+  botaoCancelarCor?: string | null;
 };
+type AnexoEmail = { id: string; nomeOriginal: string; tamanho: number };
+type ExtrasSalvos = { assinatura: string | null; anexos: AnexoEmail[] };
+type PreviaEmail = { assunto: string; html: string; avisos: string[]; anexos: AnexoEmail[] };
 type Ramo = { id: string; descricao: string; categoria: Categoria };
 type CategoriaResposta = "CONFIRMADO" | "CANCELAMENTO";
 const camposResposta = {
@@ -373,6 +384,24 @@ function FormularioTemplate({
     modelo?.readonly || meta ? modelo.tipoTemplate : campos.tipoTemplate;
   const categoria = campos.categoria;
   const confirma = canal === "WHATSAPP" && categoria === "CONFIRMACAO";
+  const arquivosUrl = url.replace("/api/apchat/", "/api/email/");
+  const extrasSalvos = useDadosEmail<ExtrasSalvos>(modelo?.tipoTemplate === "EMAIL" ? arquivosUrl + "/" + modelo.id : null);
+  const [extras, setExtras] = useState({
+    assinaturaModo: modelo?.assinaturaModo ?? "PADRAO",
+    botaoConfirmarTexto: modelo?.botaoConfirmarTexto ?? "Confirmar presença",
+    botaoConfirmarCor: modelo?.botaoConfirmarCor ?? "#2e7d32",
+    botaoCancelarTexto: modelo?.botaoCancelarTexto ?? "Cancelar agendamento",
+    botaoCancelarCor: modelo?.botaoCancelarCor ?? "#c62828",
+  });
+  const [arquivoAssinatura, setArquivoAssinatura] = useState<File>();
+  const [anexosNovos, setAnexosNovos] = useState<File[]>([]);
+  const [anexosTirados, setAnexosTirados] = useState<Set<string>>(new Set());
+  const [previaEmail, setPreviaEmail] = useState<PreviaEmail>();
+  const temBotoesEmail = categoria === "CONFIRMACAO" &&
+    /(?:\{\{\s*\$?|\{\$)(?:botoes|link_confirmacao|link_cancelamento)(?:\s*\}\}|\})/iu.test(campos.template);
+  const entradaEmailPrevia = JSON.stringify({ ...corpoForm({
+    ...campos, tipoTemplate: "EMAIL", descricao: campos.descricao || "Prévia",
+  }), email: extras });
   const ramosDisponiveis = [
     ...new Map(
       [...ramosNovos, ...ramos].map((ramo) => [ramo.id, ramo]),
@@ -422,6 +451,33 @@ function FormularioTemplate({
     };
   }, [canal, entradaPrevia, previaAberta, url, versaoPrevia]);
 
+  useEffect(() => {
+    if (!previaAberta || canal !== "EMAIL") return;
+    const controle = new AbortController();
+    const espera = ultimaVersao.current === versaoPrevia ? 800 : 0;
+    ultimaVersao.current = versaoPrevia;
+    const timer = setTimeout(() => {
+      setPreviaCarregando(true);
+      setErroPrevia("");
+      void requisitar<PreviaEmail>(url + (modelo?.tipoTemplate === "EMAIL" ? "/" + modelo.id : "") + "/previa", {
+        method: "POST", body: entradaEmailPrevia, signal: controle.signal,
+      }).then((resposta) => {
+        if (!controle.signal.aborted) setPreviaEmail(resposta);
+      }, (falha: unknown) => {
+        if (!controle.signal.aborted) setErroPrevia(erroApchat(falha));
+      }).finally(() => {
+        if (!controle.signal.aborted) setPreviaCarregando(false);
+      });
+    }, espera);
+    return () => { controle.abort(); clearTimeout(timer); };
+  }, [canal, entradaEmailPrevia, modelo?.id, modelo?.tipoTemplate, previaAberta, url, versaoPrevia]);
+
+  async function enviarArquivo(arquivo: File, recurso: string) {
+    const formulario = new FormData();
+    formulario.append("arquivo", arquivo);
+    return (await requisitar<{ id: string }>(arquivosUrl + "/" + recurso, { method: "POST", body: formulario })).id;
+  }
+
   async function salvar(valores: Campos) {
     if (ocupada.current) return;
     ocupada.current = true;
@@ -433,10 +489,17 @@ function FormularioTemplate({
         modelo?.readonly || meta ? modelo.tipoTemplate : valores.tipoTemplate,
     };
     try {
+      const email = dados.tipoTemplate === "EMAIL" ? {
+        ...extras,
+        assinaturaVersaoId: arquivoAssinatura && extras.assinaturaModo === "OUTRA"
+          ? await enviarArquivo(arquivoAssinatura, "assinatura") : undefined,
+        manter: extrasSalvos.dados?.anexos.filter(({ id }) => !anexosTirados.has(id)).map(({ id }) => id),
+        novos: await Promise.all(anexosNovos.map((anexo) => enviarArquivo(anexo, "anexos"))),
+      } : undefined;
       await enviarApchat(
         url + (modelo ? "/" + modelo.id : ""),
         modelo ? "PUT" : "POST",
-        corpoForm(dados),
+        { ...corpoForm(dados), email },
       );
       atualizar();
       fechar();
@@ -600,7 +663,72 @@ function FormularioTemplate({
             <label className="flex min-h-10 items-center gap-2 text-sm">
               <input type="checkbox" {...register("habilitado")} /> Habilitado
             </label>
+            {canal === "EMAIL" && <div className="space-y-3 sm:col-span-2">
+              {temBotoesEmail && <div className="space-y-2">
+                <h3 className="text-sm font-semibold">Botões do cliente</h3>
+                {([
+                  ["botaoConfirmarTexto", "botaoConfirmarCor", "Texto do botão que confirma"],
+                  ["botaoCancelarTexto", "botaoCancelarCor", "Texto do botão que cancela"],
+                ] as const).map(([texto, cor, rotulo]) => <div key={texto} className="flex flex-wrap items-end gap-2">
+                  <label className="min-w-44 flex-1 space-y-1 text-sm"><span>{rotulo}</span>
+                    <Input maxLength={60} value={extras[texto]} onChange={(evento) => setExtras({ ...extras, [texto]: evento.target.value })} />
+                  </label>
+                  <label className="space-y-1 text-sm"><span>Cor</span>
+                    <Input aria-label={"Cor · " + rotulo} type="color" className="w-16" value={extras[cor]} onChange={(evento) => setExtras({ ...extras, [cor]: evento.target.value })} />
+                  </label>
+                </div>)}
+              </div>}
+              <label className="block space-y-1 text-sm"><span>Assinatura</span>
+                <select className={select} value={extras.assinaturaModo} onChange={(evento) =>
+                  setExtras({ ...extras, assinaturaModo: evento.target.value as typeof extras.assinaturaModo })}>
+                  <option value="PADRAO">Padrão do escritório</option>
+                  <option value="OUTRA">Outra</option>
+                  <option value="NENHUMA">Sem assinatura</option>
+                </select>
+              </label>
+              {extras.assinaturaModo === "OUTRA" && <label className="block space-y-1 text-sm">
+                <span>Arquivo da assinatura</span>
+                {extrasSalvos.dados?.assinatura && <span className="block text-muted-foreground">Atual · {extrasSalvos.dados.assinatura}</span>}
+                <Input type="file" accept=".png,.jpg,.jpeg,.gif,.html,.htm,.zip" onChange={(evento) => setArquivoAssinatura(evento.target.files?.[0])} />
+              </label>}
+              <p className="text-sm font-medium">Anexos do template</p>
+              {extrasSalvos.dados?.anexos.map((anexo) => <label key={anexo.id} className="flex min-h-10 items-center gap-2 text-sm">
+                <input type="checkbox" checked={!anexosTirados.has(anexo.id)} onChange={(evento) => {
+                  const proximos = new Set(anexosTirados);
+                  if (evento.target.checked) proximos.delete(anexo.id); else proximos.add(anexo.id);
+                  setAnexosTirados(proximos);
+                }} /> {anexo.nomeOriginal} · {tamanhoEmail(anexo.tamanho)}
+              </label>)}
+              {Boolean(extrasSalvos.erro) && <p className="text-sm text-destructive" role="alert">{erroApchat(extrasSalvos.erro)}</p>}
+              <label className="block space-y-1 text-sm">
+                <span>Acrescentar anexos (10 MB cada, 20 MB no total)</span>
+                <Input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.txt,.zip"
+                  onChange={(evento) => setAnexosNovos(Array.from(evento.target.files ?? []))} />
+              </label>
+            </div>}
           </div>
+          {canal === "EMAIL" && <section className="min-w-0 space-y-2 self-start rounded-lg border bg-muted/50 p-3">
+            <h3 className="text-base font-semibold">Prévia do e-mail (como o cliente vê)</h3>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => {
+                setPreviaAberta(!previaAberta);
+                atualizarPrevia((versao) => versao + 1);
+              }}>{previaAberta ? "Ocultar prévia" : "Mostrar prévia"}</Button>
+              {previaAberta && <Button type="button" variant="outline" onClick={() => atualizarPrevia((versao) => versao + 1)}>Atualizar prévia</Button>}
+            </div>
+            {previaAberta && previaCarregando && <p role="status" className="text-sm">Atualizando prévia…</p>}
+            {previaAberta && erroPrevia && <p role="alert" className="text-sm text-destructive">{erroPrevia}</p>}
+            {previaAberta && previaEmail && <>
+              <p className="text-sm font-semibold">Assunto · {previaEmail.assunto}</p>
+              <CorpoEmail titulo="Prévia do template de e-mail" html={previaEmail.html} />
+              {previaEmail.avisos.map((aviso) => <p key={aviso} className="text-sm text-muted-foreground">{aviso}</p>)}
+              {arquivoAssinatura && <p className="text-sm">A assinatura nova aparece na prévia depois de salvar o template.</p>}
+              {previaEmail.anexos.filter(({ id }) => !anexosTirados.has(id)).map((anexo) =>
+                <p key={anexo.id} className="text-sm">{anexo.nomeOriginal} · {tamanhoEmail(anexo.tamanho)}</p>
+              )}
+              {anexosNovos.map((anexo, indice) => <p key={indice} className="rounded border border-dashed p-2 text-sm">{anexo.name} · {tamanhoEmail(anexo.size)} (novo)</p>)}
+            </>}
+          </section>}
           {canal === "WHATSAPP" && (
             <section className="min-w-0 self-start rounded-lg border bg-muted/50 p-3">
               <h3 className="mb-2 text-base font-semibold">

@@ -83,6 +83,17 @@
 | 2026-11-26 | Revisão 10 | Cadastro a partir da conversa de contato sem vínculo, com papéis autorizados, preenchimento inicial e retorno à conversa após salvar. Lint, typecheck, 611 testes, build, 27 E2E e verificador das 68 RN passaram. | feat(apchat): abrir cadastro pela conversa do contato |
 | 2026-11-26 | Revisão 10 | Criação de templates de resposta no editor, com variáveis, seleção automática e preservação do rascunho. Lint, typecheck, 612 testes, build, 28 E2E e verificador das 68 RN passaram. | feat(apchat): criar templates de resposta pelo editor |
 | 2026-11-26 | Revisão 10 | Confirmação para ignorar contatos na conversa e na listagem, com cancelamento, recuperação de falha e restauração. Lint, typecheck, 613 testes, build, 29 E2E e verificador das 68 RN passaram. | fix(apchat): confirmar antes de ignorar contatos |
+| 2026-11-26 | 11.1 | Esquema SMTP e APMail, assinatura por remetente com histórico, tentativas de envio e índices de consulta por escritório. Migrações 0031 e 0032, lint, typecheck, 617 testes e build passaram. | feat(email): criar esquema de e-mail e APMail |
+| 2026-11-26 | 11.2 | Envio SMTP autenticado pelo outbox, assinaturas, anexos e histórico de tentativas. Lint, typecheck, 624 testes e build passaram. | feat(email): enviar mensagens e lembretes por SMTP |
+| 2026-11-26 | 11.3 | Sincronização APMail a cada cinco minutos, reconciliação diária, limite por token e histórico por pessoa, caixa e escritório. Lint, typecheck, 629 testes e build passaram. | feat(apmail): sincronizar histórico por escritório |
+| 2026-11-27 | 11.4 | Prévia, envio com anexos, configuração SMTP, templates, envelope APMail e histórico integrado. Migrações 0033 e 0034, lint, typecheck, 639 testes, build e E2E focado passaram. | feat(email): disponibilizar envio e historico do APMail |
+| 2026-11-27 | Revisão 11 | SMTP com assinatura por remetente, outbox e tentativas. APMail com consultas pelo worker, atualização de caixas, envelope e histórico de clientes. Lint, typecheck, 639 testes, build e 30 E2E passaram. Cobertura do relatório 09: 48 de 48 RN, zero descartes. | test(email): concluir revisao da fase 11 |
+
+## Autorrevisão da fase 11
+
+- Conferidos o plano, as migrações 0031 a 0034, os adaptadores, os serviços, as rotas, as telas e o diff da fase. O teste de navegador confirma prévia, envio com anexo, status e download. A asserção aguarda o intervalo de atualização do histórico.
+- Revisitados os casos de borda e riscos do relatório 09. As assinaturas preservam versões, e-mail e APMail usam credenciais por escritório e o histórico respeita as caixas. Os corpos renderizados usam limpeza de HTML e iframe com CSP. A fila registra tentativa e falha e a consulta APMail usa cursor durável.
+- O mapa da fase liga 48 RN aos testes. As decisões sobre versões, repetição de envio, consultas e armazenamento estão em PEND-076 a PEND-084. A cota acumulada de armazenamento ficou registrada em PEND-084 para definição.
 
 ## Autorrevisão PRE.1
 
