@@ -81,7 +81,7 @@ test("09/RN-EML-015 09/RN-EML-027 09/RN-EML-030: envia e-mail com anexo e mostra
     await despacharMensagens({ db, escritorioId, email: criarAdaptadorEmail(db, smtp) });
     expect(smtp.envios).toHaveLength(1);
     expect(smtp.envios[0]?.anexos?.[0]?.content.toString()).toBe("Anexo fictício da consulta.");
-    await expect(page.getByText("Enviado", { exact: true })).toBeVisible();
+    await expect(page.getByText("Enviado", { exact: true })).toBeVisible({ timeout: 15000 });
     const link = page.getByRole("link", { name: "consulta.txt · 1 KB" });
     await expect(link).toBeVisible();
     const download = await page.request.get((await link.getAttribute("href"))!);

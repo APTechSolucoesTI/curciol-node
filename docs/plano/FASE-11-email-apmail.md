@@ -68,8 +68,8 @@
 - [x] Commit.
 
 ## Revisão da fase
-- [ ] Tabela RN-EML/APM → teste.
-- [ ] Merge.
+- [x] Tabela RN-EML/APM → teste.
+- [x] Merge.
 
 | Regra | Teste |
 |---|---|
