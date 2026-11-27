@@ -8,6 +8,7 @@ import {
   emailAnexo,
   emailAssinatura,
   emailAssinaturaVersao,
+  emailEnvio,
   escritorio,
   escritorioIntegracao,
   estadoAgenda,
@@ -15,6 +16,7 @@ import {
   mensagemAgendada,
   mensagemAgendadaAnexo,
   mensagemAnexo,
+  mensagemSaida,
   pessoa,
   pessoaContato,
   templateEscritorio,
@@ -31,7 +33,8 @@ import {
   type Smtp,
 } from "@curciol/integrations/smtp";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { extrasEmail } from "@curciol/shared/email";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { fileTypeFromBuffer } from "file-type";
 import DOMPurify from "isomorphic-dompurify";
 import { z } from "zod";
@@ -46,7 +49,7 @@ import { enfileirarMensagem, type AdaptadorSaida } from "./outbox.ts";
 import {
   normalizarVariaveis,
   type VariaveisTemplate,
-} from "./template.service.ts";
+} from "./variaveis-template.ts";
 
 type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 const integracao = escritorioIntegracao;
@@ -81,7 +84,7 @@ const imagemEmDados =
   /^data:image\/(png|jpeg|gif);base64,([\da-z+/]+={0,2})$/iu;
 
 export async function salvarConfiguracaoSmtp(
-  db: Banco,
+  db: Banco | Transacao,
   escritorioId: bigint,
   entrada: ConfiguracaoSmtp,
 ) {
@@ -120,6 +123,47 @@ export async function carregarConfiguracaoSmtp(
   } catch {
     throw semSmtp();
   }
+}
+
+export async function consultarAssinaturaSmtp(ctx: Contexto, remetente: string) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const [versao] = await ctx.db.select({
+    html: emailAssinaturaVersao.html,
+    arquivoId: emailAssinaturaVersao.arquivoId,
+    nome: emailAssinaturaVersao.nomeOriginal,
+  }).from(emailAssinatura)
+    .innerJoin(emailAssinaturaVersao, and(
+      eq(emailAssinaturaVersao.escritorioId, escritorioId),
+      eq(emailAssinaturaVersao.assinaturaId, emailAssinatura.id),
+    ))
+    .where(and(
+      eq(emailAssinatura.escritorioId, escritorioId),
+      eq(emailAssinatura.emailRemetente, remetente),
+      eq(emailAssinatura.ativa, true),
+      eq(emailAssinaturaVersao.padrao, true),
+    )).orderBy(desc(emailAssinaturaVersao.id)).limit(1);
+  if (!versao) return null;
+  return renderizarAssinaturaPrevia(ctx, versao);
+}
+
+async function renderizarAssinaturaPrevia(
+  ctx: { db: Banco; escritorioId: bigint | number },
+  versao: { html: string; arquivoId: string | null; nome: string },
+) {
+  let html = versao.html;
+  if (versao.arquivoId) {
+    const imagem = await abrirArquivo(ctx, versao.arquivoId, async () => true);
+    html = html.replace("cid:" + cidAssinatura, "data:" + imagem.headers.get("content-type") + ";base64," +
+      Buffer.from(await imagem.arrayBuffer()).toString("base64"));
+  }
+  return { nome: versao.nome, html: sanitizarPrevia(html) };
+}
+
+export async function removerAssinaturaSmtp(ctx: Contexto, remetente: string) {
+  if (!ctx.usuario.isAdmin)
+    throw new ErroNegocio("email_assinatura_permissao", "Somente o administrador pode alterar a assinatura.", 403);
+  await ctx.db.update(emailAssinatura).set({ ativa: false, atualizadoEm: ctx.agora, atualizadoPor: BigInt(ctx.usuario.id) })
+    .where(and(eq(emailAssinatura.escritorioId, BigInt(ctx.escritorioId)), eq(emailAssinatura.emailRemetente, remetente)));
 }
 
 function escapar(texto: string) {
@@ -169,6 +213,13 @@ const opcoesHtml = {
   ],
   FORBID_ATTR: ["srcset", "style", "background"],
 };
+
+function sanitizarPrevia(html: string) {
+  return DOMPurify.sanitize(html, {
+    ...opcoesHtml,
+    FORBID_ATTR: ["href", "target", "srcset", "background", "tabindex"],
+  });
+}
 
 export function montarEmail({
   assunto,
@@ -291,8 +342,10 @@ export async function salvarAssinaturaEmail(
   ctx: Contexto,
   email: string,
   entrada: UploadEmail,
+  modo: "padrao" | "avulsa" = "padrao",
+  naGravacao?: (tx: Transacao) => Promise<void>,
 ) {
-  if (!ctx.usuario.isAdmin)
+  if (modo === "padrao" && !ctx.usuario.isAdmin)
     throw new ErroNegocio(
       "email_assinatura_permissao",
       "Somente o administrador pode alterar a assinatura.",
@@ -323,6 +376,7 @@ export async function salvarAssinaturaEmail(
   const escritorioId = BigInt(ctx.escritorioId);
   const criadoPor = BigInt(ctx.usuario.id);
   const gravar = async (tx: Transacao, html: string, arquivoId?: string) => {
+    if (naGravacao) await naGravacao(tx);
     const [assinatura] = await tx
       .insert(emailAssinatura)
       .values({
@@ -332,7 +386,7 @@ export async function salvarAssinaturaEmail(
       })
       .onConflictDoUpdate({
         target: [emailAssinatura.escritorioId, emailAssinatura.emailRemetente],
-        set: { ativa: true, atualizadoEm: ctx.agora, atualizadoPor: criadoPor },
+        set: { ...(modo === "padrao" ? { ativa: true } : {}), atualizadoEm: ctx.agora, atualizadoPor: criadoPor },
       })
       .returning({ id: emailAssinatura.id });
     const [versao] = await tx
@@ -344,6 +398,7 @@ export async function salvarAssinaturaEmail(
         nomeOriginal: nomeSeguro(entrada.nome),
         html,
         tipo: imagem ? "IMAGEM" : "HTML",
+        padrao: modo === "padrao",
         criadoPor,
       })
       .returning();
@@ -441,6 +496,19 @@ export async function salvarAssinaturaEmail(
   if (!conteudo.textContent?.trim() && !conteudo.querySelector("img[src]"))
     throw erro("email_assinatura_vazia", "A assinatura está vazia.");
   return ctx.db.transaction((tx) => gravar(tx, conteudo.innerHTML));
+}
+
+export async function salvarSmtpComAssinatura(
+  ctx: Contexto,
+  config: ConfiguracaoSmtp,
+  assinatura?: UploadEmail,
+) {
+  const salvar = (tx: Transacao) => salvarConfiguracaoSmtp(tx, BigInt(ctx.escritorioId), config);
+  if (assinatura) {
+    await salvarAssinaturaEmail(ctx, config.emailRemetente, assinatura, "padrao", salvar);
+  } else {
+    await ctx.db.transaction(salvar);
+  }
 }
 
 // PENDENCIA PEND-079: anexar imagens locais por CID, sem publicá-las na web.
@@ -553,9 +621,154 @@ async function lerAnexos(
   return validos;
 }
 
+type ExtrasEmail = z.output<typeof extrasEmail>;
+type TemplateEmail = typeof templateEscritorio.$inferSelect;
+
+export function sanitizarTemplateEmail(html: string) {
+  return DOMPurify.sanitize(
+    normalizarVariaveis(html)
+      .replace(/\{\{(?:usuario|senha)\}\}/giu, "{{link_primeiro_acesso}}")
+      .replace(/<a\b[^>]*\bhref\s*=\s*(["'])\{\{(link_confirmacao|link_cancelamento)\}\}\1[^>]*>[\s\S]*?<\/a\s*>/giu,
+        (_ancora, _aspas, chave) => "{{" + chave + "}}"),
+    opcoesHtml,
+  );
+}
+
+function anexosDoModelo(db: Banco | Transacao, escritorioId: bigint, templateId: bigint) {
+  return db.select({ id: templateEscritorioAnexo.arquivoId }).from(templateEscritorioAnexo)
+    .where(and(eq(templateEscritorioAnexo.escritorioId, escritorioId), eq(templateEscritorioAnexo.templateEscritorioId, templateId)))
+    .orderBy(templateEscritorioAnexo.ordem, templateEscritorioAnexo.id);
+}
+
+export async function consultarExtrasTemplateEmail(ctx: Contexto, templateId: bigint) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const [modelo] = await ctx.db.select({
+    id: templateEscritorio.id, assinatura: emailAssinaturaVersao.nomeOriginal,
+    html: emailAssinaturaVersao.html, arquivoId: emailAssinaturaVersao.arquivoId,
+  }).from(templateEscritorio).leftJoin(emailAssinaturaVersao, and(
+    eq(emailAssinaturaVersao.escritorioId, escritorioId),
+    eq(emailAssinaturaVersao.id, templateEscritorio.assinaturaVersaoId),
+  )).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId), eq(templateEscritorio.id, templateId),
+    eq(templateEscritorio.tipoTemplate, "EMAIL"), isNull(templateEscritorio.excluidoEm),
+  ));
+  if (!modelo) throw new ErroNegocio("email_template", "Template de e-mail não encontrado.", 404);
+  const anexos = await anexosDoModelo(ctx.db, escritorioId, templateId);
+  return {
+    assinatura: modelo.assinatura,
+    htmlAssinatura: modelo.html && modelo.assinatura
+      ? (await renderizarAssinaturaPrevia(ctx, { html: modelo.html, arquivoId: modelo.arquivoId, nome: modelo.assinatura })).html
+      : null,
+    anexos: (await lerAnexos(ctx.db, escritorioId, anexos.map(({ id }) => id)))
+      .map(({ id, nomeOriginal, tamanho }) => ({ id, nomeOriginal, tamanho })),
+  };
+}
+
+export async function gravarExtrasTemplateEmail(
+  tx: Transacao, modelo: TemplateEmail, origemEmail: boolean, extras?: ExtrasEmail, usuarioId?: bigint,
+) {
+  const { escritorioId, id } = modelo;
+  if (modelo.tipoTemplate === "EMAIL" && !extras) return modelo;
+  if (modelo.tipoTemplate !== "EMAIL" && !origemEmail) return modelo;
+  const entrada = modelo.tipoTemplate === "EMAIL" ? extras : undefined;
+  const modo = entrada?.assinaturaModo ?? "PADRAO";
+  let versaoId = modelo.assinaturaVersaoId;
+  if (modo === "OUTRA" && entrada?.assinaturaVersaoId) {
+    const [versao] = await tx.select({ id: emailAssinaturaVersao.id }).from(emailAssinaturaVersao).where(and(
+      eq(emailAssinaturaVersao.escritorioId, escritorioId),
+      eq(emailAssinaturaVersao.id, BigInt(entrada.assinaturaVersaoId)),
+      eq(emailAssinaturaVersao.padrao, false),
+      usuarioId == null ? sql`false` : eq(emailAssinaturaVersao.criadoPor, usuarioId),
+    ));
+    if (!versao) throw new ErroNegocio("email_assinatura", "Arquivo da assinatura não encontrado.", 404);
+    versaoId = versao.id;
+  }
+  if (modo === "OUTRA" && versaoId == null && modelo.assinaturaId == null)
+    throw erro("email_assinatura", 'Escolha o arquivo da assinatura (opção "Outra").');
+  const antigos = new Set((await anexosDoModelo(tx, escritorioId, id)).map(({ id }) => id));
+  const novos = entrada?.novos ?? [];
+  const manter = entrada ? [...antigos].filter((id) => !entrada.manter || entrada.manter.includes(id)) : [];
+  const anexos = [...new Set([...manter, ...novos])];
+  for (const anexo of await lerAnexos(tx, escritorioId, anexos)) {
+    if (!antigos.has(anexo.id) && (usuarioId == null || anexo.criadoPor !== usuarioId))
+      throw new ErroNegocio("email_anexo_nao_encontrado", "Arquivo do anexo não encontrado.", 404);
+  }
+  await tx.delete(templateEscritorioAnexo).where(and(
+    eq(templateEscritorioAnexo.escritorioId, escritorioId), eq(templateEscritorioAnexo.templateEscritorioId, id),
+  ));
+  if (anexos.length) await tx.insert(templateEscritorioAnexo).values(anexos.map((arquivoId, ordem) => ({
+    escritorioId, templateEscritorioId: id, arquivoId, ordem,
+  })));
+  const [resultado] = await tx.update(templateEscritorio).set({
+    assinaturaModo: modo,
+    assinaturaId: modo === "OUTRA" && versaoId == null ? modelo.assinaturaId : null,
+    assinaturaVersaoId: modo === "OUTRA" ? versaoId : null,
+    botaoConfirmarTexto: entrada?.botaoConfirmarTexto || null,
+    botaoConfirmarCor: entrada?.botaoConfirmarCor ?? null,
+    botaoCancelarTexto: entrada?.botaoCancelarTexto || null,
+    botaoCancelarCor: entrada?.botaoCancelarCor ?? null,
+  }).where(and(eq(templateEscritorio.escritorioId, escritorioId), eq(templateEscritorio.id, id))).returning();
+  return resultado;
+}
+
+export async function preverTemplateEmail(
+  ctx: Contexto,
+  entrada: { titulo?: string | null; template?: string | null; categoria?: string | null; email?: ExtrasEmail },
+  templateId?: bigint,
+) {
+  const modelo = templateId ? await consultarExtrasTemplateEmail(ctx, templateId) : null;
+  const extras = entrada.email;
+  const smtp = await carregarConfiguracaoSmtp(ctx.db, BigInt(ctx.escritorioId)).catch((falha: unknown) => {
+    if (falha instanceof ErroNegocio && falha.codigo === "smtp_nao_configurado") return null;
+    throw falha;
+  });
+  const modo = extras?.assinaturaModo ?? "PADRAO";
+  const assinatura = smtp && modo === "PADRAO" ? await consultarAssinaturaSmtp(ctx, smtp.emailRemetente) : null;
+  const texto = sanitizarTemplateEmail(entrada.template || "");
+  const confirma = entrada.categoria === "CONFIRMACAO";
+  const link = "https://previa.invalid/";
+  const temBotoes = /\{\{(?:botoes|link_confirmacao|link_cancelamento)\}\}/u.test(texto);
+  const pronto = montarEmail({
+    assunto: entrada.titulo || "(sem assunto)", corpo: texto || "(sem mensagem)",
+    assinatura: modo === "OUTRA" ? (modelo?.htmlAssinatura ?? undefined) : assinatura?.html,
+    botoes: confirma ? {
+      confirmar: { url: link + "confirmar", texto: extras?.botaoConfirmarTexto, cor: extras?.botaoConfirmarCor },
+      cancelar: { url: link + "cancelar", texto: extras?.botaoCancelarTexto, cor: extras?.botaoCancelarCor },
+    } : undefined,
+  });
+  const html = DOMPurify.sanitize(pronto.html, { ...opcoesHtml, RETURN_DOM_FRAGMENT: true });
+  const documento = html.ownerDocument;
+  const textoHtml = documento.createTreeWalker(html, 4);
+  const nos: Node[] = [];
+  for (let no = textoHtml.nextNode(); no; no = textoHtml.nextNode()) nos.push(no);
+  for (const no of nos) {
+    const partes = (no.textContent ?? "").split(/(\{\{[a-z_][a-z_0-9]*\}\})/giu);
+    if (partes.length === 1) continue;
+    const fragmento = documento.createDocumentFragment();
+    partes.forEach((parte, indice) => {
+      if (indice % 2 === 0) fragmento.append(parte);
+      else {
+        const destaque = documento.createElement("mark");
+        destaque.textContent = parte;
+        fragmento.append(destaque);
+      }
+    });
+    no.parentNode?.replaceChild(fragmento, no);
+  }
+  const corpo = documento.createElement("div");
+  corpo.append(html);
+  for (const a of corpo.querySelectorAll("a")) a.setAttribute("href", "#");
+  const avisos = [
+    confirma && !temBotoes ? "Use {{botoes}} para que o cliente possa confirmar ou cancelar pelo e-mail." : "",
+    modo === "PADRAO" && !assinatura ? "O escritório ainda não tem assinatura padrão." : "",
+    modo === "OUTRA" && !modelo?.assinatura ? 'Escolha o arquivo da assinatura (opção "Outra").' : "",
+  ].filter(Boolean);
+  return { assunto: pronto.assunto, html: corpo.innerHTML, avisos, anexos: modelo?.anexos ?? [] };
+}
+
 type EntradaEmail = {
   agendamentoId: bigint;
-  templateId: bigint;
+  templateId?: bigint;
   destino?: string;
   usuarioId?: bigint;
   enviarEm?: Date;
@@ -564,18 +777,18 @@ type EntradaEmail = {
     corpo: string;
     usarAnexos?: string[];
     novosAnexos?: string[];
-    assinatura?: "PADRAO" | "NENHUMA";
+    assinatura?: "PADRAO" | "TEMPLATE" | "ARQUIVO" | "NENHUMA";
+    assinaturaVersaoId?: bigint;
   };
 };
 
-export async function enfileirarEmailAgendamento(
-  db: Banco,
+async function dadosEmailAgendamento(
+  tx: Banco | Transacao,
   escritorioId: bigint,
-  entrada: EntradaEmail,
-  agora = new Date(),
+  agendamentoId: bigint,
+  bloquear = false,
 ) {
-  return db.transaction(async (tx) => {
-    const [dados] = await tx
+    const consulta = tx
       .select({
         reserva: agendamento,
         cliente: pessoa,
@@ -614,60 +827,217 @@ export async function enfileirarEmailAgendamento(
       .where(
         and(
           eq(agendamento.escritorioId, escritorioId),
-          eq(agendamento.id, entrada.agendamentoId),
+          eq(agendamento.id, agendamentoId),
           isNull(agendamento.excluidoEm),
         ),
-      )
-      .for("share", { of: [agendamento, pessoa] });
+      );
+    const [dados] = await (bloquear ? consulta.for("share", { of: [agendamento, pessoa] }) : consulta);
     if (!dados)
       throw new ErroNegocio(
         "agendamento_nao_encontrado",
         "Agendamento não encontrado.",
         404,
       );
-    if (!dados.cliente.aceitaReceberMensagensWhatsapp)
+    return dados;
+}
+
+function categoriaEmail(estado: string) {
+  if (estado === "agendado") return "CONFIRMACAO";
+  if (estado === "confirmado") return "LEMBRETE";
+  return null;
+}
+
+function modelosDoEstado(
+  db: Banco | Transacao,
+  escritorioId: bigint,
+  categoria: "CONFIRMACAO" | "LEMBRETE",
+  templateId?: bigint,
+) {
+  return db.select().from(templateEscritorio).where(and(
+    eq(templateEscritorio.escritorioId, escritorioId),
+    templateId === undefined ? undefined : eq(templateEscritorio.id, templateId),
+    eq(templateEscritorio.tipoTemplate, "EMAIL"),
+    ne(templateEscritorio.chave, "EMAIL_CREDENCIAIS"),
+    eq(templateEscritorio.categoria, categoria),
+    eq(templateEscritorio.habilitado, true),
+    isNull(templateEscritorio.excluidoEm),
+  )).orderBy(templateEscritorio.descricao, templateEscritorio.id);
+}
+
+export async function consultarEmailAgendamento(ctx: Contexto, agendamentoId: bigint) {
+  const { db } = ctx;
+  const escritorioId = BigInt(ctx.escritorioId);
+  const dados = await dadosEmailAgendamento(db, escritorioId, agendamentoId);
+  const categoria = categoriaEmail(dados.estado.codigo);
+  const status = sql<string | null>`
+    case when ${mensagemSaida.status} in ('falhou', 'bloqueado_ambiente') then coalesce((
+      select ${emailEnvio.status} from ${emailEnvio}
+      where ${emailEnvio.escritorioId} = ${escritorioId}
+        and ${emailEnvio.mensagemSaidaId} = ${mensagemSaida.id}
+      order by ${emailEnvio.criadoEm} desc, ${emailEnvio.id} desc limit 1
+    ), ${mensagemSaida.status}) else ${mensagemSaida.status} end`;
+  const [modelos, contatos, historico] = await Promise.all([
+    categoria ? modelosDoEstado(db, escritorioId, categoria) : [],
+    db.select({ email: pessoaContato.email, nome: pessoaContato.nome })
+      .from(pessoaContato).where(and(
+        eq(pessoaContato.escritorioId, escritorioId),
+        eq(pessoaContato.pessoaId, dados.cliente.id),
+      )).orderBy(desc(pessoaContato.principal), pessoaContato.id),
+    db.select({
+      id: mensagem.id, assunto: mensagem.titulo, destino: mensagem.destino,
+      criadoEm: mensagem.criadoEm, status,
+      erro: mensagemSaida.erro, tentativas: mensagemSaida.tentativas,
+    }).from(mensagem)
+      .leftJoin(mensagemSaida, and(
+        eq(mensagemSaida.escritorioId, escritorioId),
+        eq(mensagemSaida.origemId, mensagem.id),
+        inArray(mensagemSaida.origemTipo, ["mensagem", "lembrete_email"]),
+        eq(mensagemSaida.canal, "email"),
+      )).where(and(
+        eq(mensagem.escritorioId, escritorioId),
+        eq(mensagem.agendamentoId, agendamentoId),
+        eq(mensagem.tipoMensagem, "EMAIL"),
+      )).orderBy(desc(mensagem.id)).limit(100),
+  ]);
+  const ids = historico.map(({ id }) => id);
+  const anexos = ids.length ? await db.select({
+    mensagemId: mensagemAnexo.mensagemId, id: arquivo.id,
+    nome: arquivo.nomeOriginal, tamanho: arquivo.tamanho,
+  }).from(mensagemAnexo).innerJoin(arquivo, and(
+    eq(arquivo.id, mensagemAnexo.arquivoId), eq(arquivo.escritorioId, escritorioId),
+  )).where(and(eq(mensagemAnexo.escritorioId, escritorioId), inArray(mensagemAnexo.mensagemId, ids))) : [];
+  const porMensagem = new Map<bigint, typeof anexos>();
+  for (const anexo of anexos) {
+    const grupo = porMensagem.get(anexo.mensagemId) ?? [];
+    grupo.push(anexo);
+    porMensagem.set(anexo.mensagemId, grupo);
+  }
+  const emails = new Map<string, string>();
+  for (const contato of [{ email: dados.cliente.email, nome: dados.cliente.nome }, ...contatos]) {
+    const email = contato.email?.trim().toLowerCase();
+    if (email && formatoEmail.safeParse(email).success && !emails.has(email))
+      emails.set(email, contato.nome ?? email);
+  }
+  return {
+    categoria,
+    inicio: dados.reserva.dtInicial,
+    aceitou: dados.cliente.aceitaReceberMensagensWhatsapp,
+    teste: process.env.APP_ENV !== "producao",
+    contatos: [...emails].map(([email, nome]) => ({ email, nome })),
+    modelos: modelos.map(({ id, descricao, titulo, template, assinaturaModo }) => ({ id, nome: descricao, titulo, template, assinaturaModo })),
+    historico: historico.map((item) => ({ ...item, anexos: porMensagem.get(item.id) ?? [] })),
+  };
+}
+
+export async function baixarAnexoEmail(
+  ctx: Contexto,
+  agendamentoId: bigint,
+  mensagemId: bigint,
+  arquivoId: string,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  return abrirArquivo(ctx, arquivoId, async () => {
+    const [anexo] = await ctx.db.select({ id: mensagemAnexo.arquivoId }).from(mensagemAnexo)
+      .innerJoin(mensagem, and(eq(mensagem.id, mensagemAnexo.mensagemId), eq(mensagem.escritorioId, escritorioId)))
+      .where(and(
+        eq(mensagemAnexo.escritorioId, escritorioId),
+        eq(mensagemAnexo.arquivoId, arquivoId),
+        eq(mensagem.id, mensagemId),
+        eq(mensagem.agendamentoId, agendamentoId),
+        eq(mensagem.tipoMensagem, "EMAIL"),
+      ));
+    return Boolean(anexo);
+  });
+}
+
+export async function consultarHistoricoEmail(ctx: Contexto, agendamentoId: bigint, mensagemId: bigint) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const { db } = ctx;
+  const [registro] = await db.select({
+    assunto: mensagem.titulo, html: mensagem.template, saidaId: mensagemSaida.id,
+    assinatura: emailAssinaturaVersao.html, arquivoId: emailAssinaturaVersao.arquivoId,
+    assinaturaNome: emailAssinaturaVersao.nomeOriginal,
+  }).from(mensagem)
+    .leftJoin(mensagemSaida, and(
+      eq(mensagemSaida.escritorioId, escritorioId), eq(mensagemSaida.origemId, mensagem.id),
+      inArray(mensagemSaida.origemTipo, ["mensagem", "lembrete_email"]), eq(mensagemSaida.canal, "email"),
+    ))
+    .leftJoin(emailAssinaturaVersao, and(eq(emailAssinaturaVersao.escritorioId, escritorioId),
+      eq(emailAssinaturaVersao.id, mensagem.assinaturaId)))
+    .where(and(
+      eq(mensagem.escritorioId, escritorioId), eq(mensagem.agendamentoId, agendamentoId),
+      eq(mensagem.id, mensagemId), eq(mensagem.tipoMensagem, "EMAIL"),
+    ));
+  if (!registro) throw new ErroNegocio("email_historico", "E-mail não encontrado.", 404);
+  const assinatura = registro.assinatura && registro.assinaturaNome
+    ? await renderizarAssinaturaPrevia(ctx, {
+      html: registro.assinatura, arquivoId: registro.arquivoId, nome: registro.assinaturaNome,
+    }) : null;
+  const tentativas = registro.saidaId ? await db.select({
+    tentativa: emailEnvio.tentativa, status: emailEnvio.status, erro: emailEnvio.erro, feitoEm: emailEnvio.criadoEm,
+  }).from(emailEnvio).where(and(
+    eq(emailEnvio.escritorioId, escritorioId), eq(emailEnvio.mensagemSaidaId, registro.saidaId),
+  )).orderBy(emailEnvio.criadoEm, emailEnvio.id) : [];
+  const html = sanitizarPrevia(registro.html ?? "");
+  return { assunto: registro.assunto, html: html + (assinatura ? "<hr>" + assinatura.html : ""), tentativas };
+}
+
+export async function enfileirarEmailAgendamento(
+  db: Banco,
+  escritorioId: bigint,
+  entrada: EntradaEmail,
+  agora = new Date(),
+) {
+  const resultado = await prepararEmailAgendamento(db, escritorioId, entrada, agora, false);
+  if (typeof resultado !== "bigint") throw new Error("O e-mail não foi colocado na fila.");
+  return resultado;
+}
+
+export async function preverEmailAgendamento(ctx: Contexto, entrada: EntradaEmail) {
+  return prepararEmailAgendamento(ctx.db, BigInt(ctx.escritorioId), entrada, ctx.agora, true);
+}
+
+async function prepararEmailAgendamento(
+  db: Banco,
+  escritorioId: bigint,
+  entrada: EntradaEmail,
+  agora: Date,
+  previa: boolean,
+) {
+  return db.transaction(async (tx) => {
+    const dados = await dadosEmailAgendamento(tx, escritorioId, entrada.agendamentoId, !previa);
+    if (!previa && !dados.cliente.aceitaReceberMensagensWhatsapp)
       throw erro(
         "email_sem_autorizacao",
         "O cliente não autorizou receber mensagens.",
       );
     const smtp = await carregarConfiguracaoSmtp(tx, escritorioId);
-    const categoria =
-      dados.estado.codigo === "agendado"
-        ? "CONFIRMACAO"
-        : dados.estado.codigo === "confirmado"
-          ? "LEMBRETE"
-          : null;
+    const categoria = categoriaEmail(dados.estado.codigo);
     if (!categoria)
       throw erro(
         "email_estado",
         "Só é possível enviar mensagem com o agendamento Agendado ou Confirmado.",
       );
-    const [modelo] = await tx
-      .select()
-      .from(templateEscritorio)
-      .where(
-        and(
-          eq(templateEscritorio.escritorioId, escritorioId),
-          eq(templateEscritorio.id, entrada.templateId),
-          eq(templateEscritorio.tipoTemplate, "EMAIL"),
-          eq(templateEscritorio.categoria, categoria),
-          eq(templateEscritorio.habilitado, true),
-          isNull(templateEscritorio.excluidoEm),
-        ),
-      );
-    if (!modelo)
+    const [selecionado] = entrada.templateId === undefined ? [] :
+      await modelosDoEstado(tx, escritorioId, categoria, entrada.templateId);
+    if (!selecionado && (entrada.templateId !== undefined || !entrada.manual))
       throw new ErroNegocio(
         "email_template",
         "Template de e-mail não encontrado.",
         404,
       );
+    const modelo = selecionado ?? {
+      id: null, titulo: null, template: null, assinaturaModo: "PADRAO" as const,
+      assinaturaId: null, assinaturaVersaoId: null, botaoConfirmarTexto: null,
+      botaoConfirmarCor: null, botaoCancelarTexto: null, botaoCancelarCor: null,
+    };
     const principal = dados.cliente.email?.trim().toLowerCase();
     const informado = entrada.destino?.trim().toLowerCase();
     const producao = process.env.APP_ENV === "producao";
-    const destino = informado || (producao ? principal : undefined);
-    if (!destino || !formatoEmail.safeParse(destino).success)
+    const destino = informado || (producao ? principal : undefined) || "";
+    if (!previa && !formatoEmail.safeParse(destino).success)
       throw erro("email_destino", "Informe um endereço de e-mail válido.");
-    if (producao && destino !== principal) {
+    if (!previa && producao && destino !== principal) {
       const [contato] = await tx
         .select({ id: pessoaContato.id })
         .from(pessoaContato)
@@ -685,7 +1055,7 @@ export async function enfileirarEmailAgendamento(
         );
     }
     if (
-      !producao &&
+      !previa && !producao &&
       (!podeEnviar(destino, "email") ||
         (await emailCadastrado(tx, escritorioId, destino)))
     )
@@ -694,14 +1064,18 @@ export async function enfileirarEmailAgendamento(
         "Use um endereço autorizado para teste que não esteja cadastrado como contato.",
       );
 
-    const modoAssinatura = entrada.manual?.assinatura ?? modelo.assinaturaModo;
+    const manual = entrada.manual?.assinatura;
+    const modoAssinatura = manual === "TEMPLATE" ? "OUTRA" : manual ?? modelo.assinaturaModo;
+    const versaoEscolhida = modoAssinatura === "ARQUIVO" ? entrada.manual?.assinaturaVersaoId : modelo.assinaturaVersaoId;
     const [assinatura] =
       modoAssinatura === "NENHUMA" ||
-      (modoAssinatura === "OUTRA" && modelo.assinaturaId == null)
+      (modoAssinatura === "ARQUIVO" && (previa || versaoEscolhida == null)) ||
+      (modoAssinatura === "OUTRA" && modelo.assinaturaId == null && versaoEscolhida == null)
         ? []
         : await tx
             .select({
               id: emailAssinaturaVersao.id,
+              nome: emailAssinaturaVersao.nomeOriginal,
               html: emailAssinaturaVersao.html,
               tipo: emailAssinaturaVersao.tipo,
               arquivoId: emailAssinaturaVersao.arquivoId,
@@ -712,20 +1086,26 @@ export async function enfileirarEmailAgendamento(
               and(
                 eq(emailAssinatura.escritorioId, escritorioId),
                 eq(emailAssinatura.id, emailAssinaturaVersao.assinaturaId),
-                eq(emailAssinatura.ativa, true),
               ),
             )
             .where(
               and(
                 eq(emailAssinaturaVersao.escritorioId, escritorioId),
                 eq(emailAssinatura.emailRemetente, smtp.emailRemetente),
-                modoAssinatura === "OUTRA" && modelo.assinaturaId
-                  ? eq(emailAssinatura.id, modelo.assinaturaId)
-                  : undefined,
+                modoAssinatura === "PADRAO" ? eq(emailAssinatura.ativa, true) : undefined,
+                versaoEscolhida != null && modoAssinatura !== "PADRAO"
+                  ? eq(emailAssinaturaVersao.id, versaoEscolhida)
+                  : eq(emailAssinaturaVersao.padrao, true),
+                modoAssinatura === "OUTRA" && modelo.assinaturaId != null && versaoEscolhida == null
+                  ? eq(emailAssinatura.id, modelo.assinaturaId) : undefined,
+                modoAssinatura === "ARQUIVO" && entrada.usuarioId != null
+                  ? eq(emailAssinaturaVersao.criadoPor, entrada.usuarioId) : undefined,
               ),
             )
             .orderBy(desc(emailAssinaturaVersao.id))
             .limit(1);
+    if (!previa && modoAssinatura === "ARQUIVO" && (!assinatura || entrada.usuarioId == null))
+      throw erro("email_assinatura_avulsa", "Escolha um arquivo para a assinatura deste envio.");
     const { unidade, reserva } = dados;
     if (
       entrada.enviarEm &&
@@ -739,12 +1119,12 @@ export async function enfileirarEmailAgendamento(
         "email_lembrete_horario",
         "Agende o lembrete antes do horário da consulta.",
       );
-    if (assinatura && !unidade.urlSistema)
+    if (!previa && assinatura && !unidade.urlSistema)
       throw erro(
         "email_url_assinatura",
         "Informe a URL do sistema no cadastro do escritório (Configurações) para enviar a assinatura.",
       );
-    const assinaturaPronta = assinatura
+    const assinaturaPronta = assinatura && !previa
       ? prepararImagensAssinatura(assinatura.html, unidade.urlSistema!)
       : undefined;
     const corpo = entrada.manual?.corpo ?? modelo.template ?? "";
@@ -760,6 +1140,7 @@ export async function enfileirarEmailAgendamento(
           ))
       )
         return "";
+      if (previa) return "https://previa.invalid/" + acao;
       const { emitirLinkAgendamento } =
         await import("../agenda/link-agendamento.service.ts");
       const token = await emitirLinkAgendamento(
@@ -804,7 +1185,9 @@ export async function enfileirarEmailAgendamento(
     const pronto = montarEmail({
       assunto: entrada.manual?.assunto ?? modelo.titulo ?? "",
       corpo,
-      assinatura: assinaturaPronta?.html,
+      assinatura: previa && assinatura
+        ? (await renderizarAssinaturaPrevia({ db, escritorioId }, assinatura)).html
+        : assinaturaPronta?.html,
       botoes:
         categoria === "CONFIRMACAO"
           ? {
@@ -843,16 +1226,7 @@ export async function enfileirarEmailAgendamento(
         link_cancelamento: cancelar,
       },
     });
-    const anexosPadrao = await tx
-      .select({ id: templateEscritorioAnexo.arquivoId })
-      .from(templateEscritorioAnexo)
-      .where(
-        and(
-          eq(templateEscritorioAnexo.escritorioId, escritorioId),
-          eq(templateEscritorioAnexo.templateEscritorioId, modelo.id),
-        ),
-      )
-      .orderBy(templateEscritorioAnexo.ordem, templateEscritorioAnexo.id);
+    const anexosPadrao = modelo.id == null ? [] : await anexosDoModelo(tx, escritorioId, modelo.id);
     const ids = [
       ...new Set([
         ...anexosPadrao
@@ -865,7 +1239,8 @@ export async function enfileirarEmailAgendamento(
         ...(entrada.manual?.novosAnexos ?? []),
       ]),
     ];
-    for (const anexo of await lerAnexos(tx, escritorioId, ids)) {
+    const anexos = await lerAnexos(tx, escritorioId, ids);
+    for (const anexo of anexos) {
       if (
         !anexosPadrao.some(({ id }) => id === anexo.id) &&
         (entrada.usuarioId == null || anexo.criadoPor !== entrada.usuarioId)
@@ -875,6 +1250,7 @@ export async function enfileirarEmailAgendamento(
           "Arquivo do anexo não encontrado. Envie de novo.",
           404,
         );
+      if (previa) continue;
       const leitura = await abrirArquivo(
         { db, escritorioId },
         anexo.id,
@@ -882,6 +1258,10 @@ export async function enfileirarEmailAgendamento(
       );
       await leitura.body?.cancel();
     }
+    if (previa) return {
+      assunto: pronto.assunto, html: sanitizarPrevia(pronto.html),
+      anexos: anexos.map(({ id, nomeOriginal, tamanho }) => ({ id, nomeOriginal, tamanho })),
+    };
     const [registro] = await tx
       .insert(mensagem)
       .values({

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ResolverSessao } from "@curciol/core/contexto";
+import { lerEnvelopeApmail } from "@curciol/core/apmail/consultas";
 import { consultarTopoApchat } from "@curciol/core/apchat/topo";
 import {
   consultarTopo,
@@ -12,11 +13,13 @@ export function criarTopo(
   consultarApchat = consultarTopoApchat,
 ) {
   return rota({ resolverSessao }, async (ctx, _, request) => {
-    const [notificacoes, apchat] = await Promise.all([
+    const [notificacoes, apchat, apmail] = await Promise.all([
       consultarTopo(ctx),
       consultarApchat(ctx).catch(() => null),
+      lerEnvelopeApmail(ctx).catch(() => null),
     ]);
-    const topo = apchat ? { ...notificacoes, apchat } : notificacoes;
+    const topo = { ...notificacoes, ...(apchat ? { apchat } : {}),
+      ...(apmail ? { apmail: { ...apmail, escritorioId: ctx.escritorioId } } : {}) };
     const etag =
       '"' +
       createHash("sha256")

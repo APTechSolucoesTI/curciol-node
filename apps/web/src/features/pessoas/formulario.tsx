@@ -48,6 +48,7 @@ import {
   RepresentantesPessoa,
 } from "./grades";
 import { HistoricoApchat } from "../apchat/historico";
+import { HistoricoApmail } from "../email/apmail";
 
 type Props = {
   secao: SecaoPessoa;
@@ -517,6 +518,7 @@ export function FormularioPessoa({
               </TabsTrigger>
             ) : null}
             {secao === "clientes" && registro?.escritorioId && <TabsTrigger value="whatsapp">Histórico do WhatsApp</TabsTrigger>}
+            {secao === "clientes" && registro?.escritorioId && <TabsTrigger value="atendimentos">Atendimentos</TabsTrigger>}
           </TabsList>
           <fieldset disabled={!podeEditar || ocupado} className="min-w-0">
             <TabsContent value="dados" className="space-y-4">
@@ -810,6 +812,9 @@ export function FormularioPessoa({
           </fieldset>
           {secao === "clientes" && registro?.escritorioId && <TabsContent value="whatsapp">
             <HistoricoApchat key={registro.id} escritorioId={registro.escritorioId} clienteId={registro.id} />
+          </TabsContent>}
+          {secao === "clientes" && registro?.escritorioId && <TabsContent value="atendimentos">
+            <HistoricoApmail key={registro.id} escritorioId={registro.escritorioId} clienteId={registro.id} />
           </TabsContent>}
         </Tabs>
         {(podeEditar || (podeExcluir && registro)) && (

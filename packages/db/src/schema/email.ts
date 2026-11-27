@@ -62,6 +62,7 @@ export const emailAssinaturaVersao = pgTable(
     nomeOriginal: varchar("nome_original", { length: 255 }).notNull(),
     tipo: varchar("tipo", { length: 10, enum: ["HTML", "IMAGEM"] }).notNull(),
     html: text("html").notNull(),
+    padrao: boolean("padrao").default(true).notNull(),
     ...colunasAuditoria(),
   },
   (t) => [
@@ -290,3 +291,23 @@ export const apmailSincronizacao = pgTable(
   },
   (t) => [primaryKey({ columns: [t.escritorioId, t.chave] })],
 );
+
+export const apmailConsulta = pgTable("apmail_consulta", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  escritorioId: unidade(),
+  usuarioId: id("usuario_id").notNull(),
+  operacao: text("operacao", { enum: ["envelope", "caixa", "mensagem", "teste", "conferir", "ligar"] }).notNull(),
+  alvo: text("alvo").default("").notNull(),
+  resultado: jsonb("resultado").$type<Record<string, unknown>>(),
+  concluidaEm: instante("concluida_em"),
+  ...colunasAuditoria(),
+}, (t) => [
+  foreignKey({
+    name: "apmail_consulta_usuario_fk",
+    columns: [t.usuarioId, t.escritorioId],
+    foreignColumns: [usuarioEscritorio.usuarioId, usuarioEscritorio.escritorioId],
+  }).onDelete("cascade"),
+  index("apmail_consulta_pendente_idx").on(t.criadoEm).where(sql`${t.concluidaEm} is null`),
+  index("apmail_consulta_usuario_idx").on(t.escritorioId, t.usuarioId, t.operacao, t.criadoEm),
+  unique("apmail_consulta_aguardando_uk").on(t.escritorioId, t.usuarioId, t.operacao, t.alvo),
+]);

@@ -15,6 +15,7 @@
     "./outbox": "./src/mensageria/outbox.ts",
     "./email": "./src/mensageria/email.service.ts",
     "./apmail": "./src/mensageria/apmail.service.ts",
+    "./apmail/consultas": "./src/mensageria/apmail-consultas.ts",
     "./apchat": "./src/mensageria/apchat.ts",
     "./apchat/webhook": "./src/mensageria/apchat-webhook.ts",
     "./mensageria/templates": "./src/mensageria/template.service.ts",

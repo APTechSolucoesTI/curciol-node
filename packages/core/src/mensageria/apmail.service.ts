@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Banco } from "@curciol/db";
 import {
   apmailConversa,
+  apmailConsulta,
   apmailConversaEmail,
   apmailMensagem,
   apmailSincronizacao,
@@ -24,7 +25,8 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, asc, eq, exists, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { buscarDestinatariosAdmin } from "../acesso/destinatarios-admin.ts";
-import { decifrar } from "../cripto.ts";
+import { cifrar, decifrar } from "../cripto.ts";
+export { limparCorpoApmail, caminhoCaixaApmail } from "./apmail-html.ts";
 
 const emailValido = z.email().max(255);
 const configuracao = z.object({
@@ -39,6 +41,7 @@ type HistoricoApmail = {
   pessoaId: bigint;
 };
 type EscopoUsuario = Omit<HistoricoApmail, "pessoaId">;
+type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 type CriarClienteApmail = typeof criarApmailHttp;
 type Secao = "incremental" | "reconciliacao";
 const diaMs = 24 * 60 * 60 * 1000;
@@ -52,7 +55,7 @@ function enderecos(emails: (string | null | undefined)[]) {
   return [...new Set(emails.map(normalizarEmail).filter((email) => email !== null))];
 }
 
-async function buscarIntegracao(db: Banco, escritorioId: bigint) {
+async function buscarIntegracao(db: Banco | Transacao, escritorioId: bigint) {
   const [integracao] = await db
     .select({ config: escritorioIntegracao.config, segredo: escritorioIntegracao.segredoCifrado })
     .from(escritorioIntegracao)
@@ -65,7 +68,7 @@ async function buscarIntegracao(db: Banco, escritorioId: bigint) {
   return integracao;
 }
 
-async function configuracaoApmail(db: Banco, escritorioId: bigint) {
+export async function configuracaoApmail(db: Banco | Transacao, escritorioId: bigint) {
   const integracao = await buscarIntegracao(db, escritorioId);
   if (!integracao) return null;
   try {
@@ -78,14 +81,53 @@ async function configuracaoApmail(db: Banco, escritorioId: bigint) {
   }
 }
 
+export async function salvarConfiguracaoApmail(
+  db: Banco,
+  escritorioId: bigint,
+  entrada: { baseUrl: string; emailIntegracao?: string; token?: string },
+) {
+  const base = new URL(entrada.baseUrl);
+  if (!["https:", "http:"].includes(base.protocol) || base.username || base.password || base.search || base.hash)
+    throw new ErroNegocio("apmail_url", "URL do APMail inválida.", 422);
+  await db.transaction(async (tx) => {
+    await bloquearApmail(tx, escritorioId);
+    const anterior = await configuracaoApmail(tx, escritorioId);
+    const token = entrada.token?.trim() || anterior?.token;
+    if (!token) throw new ErroNegocio("apmail_token", "Informe o token do APMail.", 422);
+    const config = {
+      baseUrl: base.href.replace(/\/+$/u, ""),
+      emailIntegracao: entrada.emailIntegracao?.toLowerCase() || null,
+      historicoSomenteEmails: anterior?.historicoSomenteEmails,
+    };
+    const segredoCifrado = cifrar(token);
+    await tx.insert(escritorioIntegracao).values({
+      escritorioId, tipo: "apmail", config, segredoCifrado,
+    }).onConflictDoUpdate({
+      target: [escritorioIntegracao.escritorioId, escritorioIntegracao.tipo],
+      set: { config, segredoCifrado },
+    });
+    if (anterior && (anterior.token !== token || anterior.baseUrl !== config.baseUrl)) {
+      await tx.update(apmailUsuario).set({ caixas: [], caixasEm: null, situacao: null, conferidoEm: null })
+        .where(eq(apmailUsuario.escritorioId, escritorioId));
+      await tx.delete(apmailConsulta).where(eq(apmailConsulta.escritorioId, escritorioId));
+    }
+  });
+}
+
 function emailsDoHistorico(valores?: string[]) {
   return valores?.length ? new Set(enderecos(valores)) : null;
 }
 
-async function usuarioApmail({ db, escritorioId, usuarioId }: EscopoUsuario) {
+export async function bloquearApmail(tx: Transacao, escritorioId: bigint) {
+  await tx.select({ id: escritorio.id }).from(escritorio)
+    .where(eq(escritorio.id, escritorioId)).for("no key update");
+}
+
+export async function usuarioApmail({ db, escritorioId, usuarioId }: Omit<EscopoUsuario, "db"> & { db: Banco | Transacao }) {
   const [dados] = await db.select({
     email: usuario.email,
     emailApmail: apmailUsuario.email,
+    avisos: apmailUsuario.avisos,
     caixas: apmailUsuario.caixas,
     caixasEm: apmailUsuario.caixasEm,
   })
@@ -471,16 +513,21 @@ function conversaDaPessoa(db: Banco, escritorioId: bigint, emails: string[]) {
     )));
 }
 
-export async function listarConversasApmail(escopo: HistoricoApmail) {
+export async function filtroConversasApmail(escopo: HistoricoApmail) {
   const { db, escritorioId } = escopo;
   const emails = await emailsDaPessoa(escopo);
   const vinculo = await usuarioApmail(escopo);
-  if (!emails.length || !vinculo?.caixas.length) return [];
-  return db.select().from(apmailConversa).where(and(
+  if (!emails.length || !vinculo?.caixas.length) return sql`false`;
+  return and(
     eq(apmailConversa.escritorioId, escritorioId),
     inArray(apmailConversa.caixaId, vinculo.caixas),
     conversaDaPessoa(db, escritorioId, emails),
-  )).orderBy(sql`${apmailConversa.inicioEm} desc nulls last`, sql`${apmailConversa.id} desc`)
+  );
+}
+
+export async function listarConversasApmail(escopo: HistoricoApmail) {
+  return escopo.db.select().from(apmailConversa).where(await filtroConversasApmail(escopo))
+    .orderBy(sql`${apmailConversa.inicioEm} desc nulls last`, sql`${apmailConversa.id} desc`)
     .limit(500);
 }
 

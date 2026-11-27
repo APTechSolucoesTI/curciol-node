@@ -1,0 +1,4 @@
+ALTER TABLE "email_assinatura_versao" ADD COLUMN "padrao" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "template_escritorio" ADD COLUMN "assinatura_versao_id" bigint;--> statement-breakpoint
+ALTER TABLE "template_escritorio" ADD CONSTRAINT "template_assinatura_versao_fk" FOREIGN KEY ("escritorio_id","assinatura_versao_id") REFERENCES "public"."email_assinatura_versao"("escritorio_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "template_assinatura_versao_idx" ON "template_escritorio" USING btree ("escritorio_id","assinatura_versao_id");

@@ -61,8 +61,63 @@
 
 **Testes:** autorização; E2E com o fake "enviar e-mail com anexo → status enviado".
 
-- [ ] Commit.
+- A API usa os vínculos da agenda e do cliente para autorizar prévia, envio, histórico e download. A tela mostra o status do outbox e as tentativas do SMTP.
+- O envelope e as ações do APMail passam pelo worker. A aba Atendimentos reúne conversas e atendimentos por data, com acesso às conversas limitado às caixas autorizadas.
+- As migrações 0033 e 0034 acrescentam a fila de consultas e permitem vincular versões avulsas às assinaturas dos templates.
+
+- [x] Commit.
 
 ## Revisão da fase
 - [ ] Tabela RN-EML/APM → teste.
 - [ ] Merge.
+
+| Regra | Teste |
+|---|---|
+| RN-APM-001 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-002 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-003 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-004 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-005 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-006 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-007 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-008 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-010 | [agendador.test.ts](../../apps/worker/test/agendador.test.ts), [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-011 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-012 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-013 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-020 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-021 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-APM-030 | [email.test.ts](../../apps/web/test/email.test.ts), [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-031 | [email.test.ts](../../apps/web/test/email.test.ts), [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-032 | [apmail.test.ts](../../packages/core/test/apmail.test.ts) |
+| RN-APM-040 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-EML-001 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-002 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-003 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-004 | [outbox.test.ts](../../packages/core/test/outbox.test.ts), [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-005 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-006 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-007 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-008 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-009 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-010 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-011 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-012 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-013 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-014 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-015 | [email.test.ts](../../apps/web/test/email.test.ts), [email.spec.ts](../../e2e/email.spec.ts) |
+| RN-EML-016 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-017 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-018 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-019 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-020 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-021 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-022 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-EML-023 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-024 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-025 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-026 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-EML-027 | [email.spec.ts](../../e2e/email.spec.ts), [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-028 | [email.test.ts](../../packages/core/test/email.test.ts) |
+| RN-EML-029 | [email.test.ts](../../apps/web/test/email.test.ts) |
+| RN-EML-030 | [email.spec.ts](../../e2e/email.spec.ts) |

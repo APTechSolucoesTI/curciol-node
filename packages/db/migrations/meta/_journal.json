@@ -232,6 +232,20 @@
       "when": 1795722022941,
       "tag": "0032_auditoria_apmail",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795740310074,
+      "tag": "0033_apmail-consultas",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795776232294,
+      "tag": "0034_assinaturas-avulsas",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,7 @@ import { useForm } from "react-hook-form";
 import { formatarCnpj, schemaEscritorio } from "@curciol/shared/escritorio";
 import { api, ErroEscritorio, requisitar } from "./dados";
 import { ConfiguracaoApchat } from "../apchat/configuracao";
+import { ConfiguracaoApmail, ConfiguracaoSmtp } from "../email/configuracao";
 
 type Campo = {
   nome: keyof typeof schemaEscritorio.shape;
@@ -321,6 +322,8 @@ export function FormularioEscritorio({
             ))}
           </FormSection>
           {podeConfigurarApchat && <ConfiguracaoApchat escritorioId={registro.id} inicial={registro.integracoes.apchat} />}
+          {podeConfigurarApchat && <ConfiguracaoApmail escritorioId={registro.id} />}
+          {podeEditar && <ConfiguracaoSmtp escritorioId={registro.id} admin={Boolean(podeConfigurarApchat)} />}
         </>
       )}
       <DialogFooter className="mt-0 justify-between">

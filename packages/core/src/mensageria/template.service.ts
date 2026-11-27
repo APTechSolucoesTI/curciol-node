@@ -4,21 +4,8 @@ type TextoWhatsapp = {
   rodape?: string | null;
 };
 
-export type VariaveisTemplate = Readonly<
-  Record<string, string | null | undefined>
->;
-
-export function normalizarVariaveis(texto: string): string {
-  return texto
-    .replace(
-      /%7B%24([a-z_][a-z_0-9]*)%7D|%7B%7B([a-z_][a-z_0-9]*)%7D%7D/giu,
-      (_trecho, simples, duplo) => "{{" + (simples ?? duplo) + "}}",
-    )
-    .replace(
-      /\{\{\s*\$?\s*([a-z_][a-z_0-9]*)\s*\}\}|\{\$\s*([a-z_][a-z_0-9]*)\s*\}/giu,
-      (_trecho, duplo, simples) => "{{" + (duplo ?? simples) + "}}",
-    );
-}
+import { normalizarVariaveis, type VariaveisTemplate } from "./variaveis-template.ts";
+export { normalizarVariaveis, type VariaveisTemplate } from "./variaveis-template.ts";
 
 function substituirVariaveis(texto: string, variaveis: VariaveisTemplate) {
   return normalizarVariaveis(texto)
@@ -56,8 +43,11 @@ import { randomUUID } from "node:crypto";
 import type { Banco } from "@curciol/db";
 import { escritorio, templateEscritorio } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
+import type { extrasEmail } from "@curciol/shared/email";
+import type { z } from "zod";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { problemaComponentesMeta } from "./template-meta-conteudo.ts";
+import { gravarExtrasTemplateEmail, sanitizarTemplateEmail } from "./email.service.ts";
 
 const tabela = templateEscritorio;
 type Template = typeof tabela.$inferSelect;
@@ -80,7 +70,7 @@ type DadosTemplate = Pick<Template, "descricao" | "tipoTemplate"> &
       | "templateCanceladoId"
       | "observacao"
     >
-  >;
+  > & { email?: z.output<typeof extrasEmail> };
 
 export function preverTemplateWhatsapp(
   template: TextoWhatsapp &
@@ -221,6 +211,7 @@ export function salvarTemplate(
   escritorioId: bigint,
   dados: DadosTemplate,
   id?: bigint,
+  usuarioId?: bigint,
 ) {
   return db.transaction(async (tx) => {
     await bloquearTemplates(tx, escritorioId);
@@ -247,7 +238,8 @@ export function salvarTemplate(
       : normalizarVariaveis(dados.titulo?.trim() ?? "") || null;
     const template = meta
       ? meta.template
-      : normalizarVariaveis(dados.template?.trim() ?? "") || null;
+      : (tipoTemplate === "EMAIL" ? sanitizarTemplateEmail(dados.template?.trim() ?? "") :
+        normalizarVariaveis(dados.template?.trim() ?? "")) || null;
     if (tipoTemplate === "EMAIL" && !titulo)
       throw invalido("O assunto do e-mail é obrigatório.");
     if (meta && habilitado && meta.metaStatus !== "APPROVED")
@@ -332,7 +324,7 @@ export function salvarTemplate(
             chave: "TEMPLATE_" + randomUUID(),
           })
           .returning();
-    return registro;
+    return gravarExtrasTemplateEmail(tx, registro, atual?.tipoTemplate === "EMAIL", dados.email, usuarioId);
   });
 }
 

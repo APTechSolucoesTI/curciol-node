@@ -16,9 +16,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cabecalhoCsrf } from "../../lib/csrf-cliente";
 import { BalaoApchat } from "../../features/apchat/topo";
+import { EnvelopeApmailTopo } from "../../features/email/apmail";
+import type { EnvelopeApmail } from "@curciol/core/apmail/consultas";
 
 const intervalo = 5_000;
-type DadosTopo = TopoDados & { apchat?: TopoApchatDados };
+type DadosTopo = TopoDados & { apchat?: TopoApchatDados; apmail?: EnvelopeApmail & { escritorioId: number } };
 
 export function Sino() {
   const router = useRouter();
@@ -210,6 +212,7 @@ export function Sino() {
           atualizar={() => atualizar.current?.()}
         />
       )}
+      {topo?.apmail && <EnvelopeApmailTopo topo={topo.apmail} atualizar={() => atualizar.current?.()} />}
     </>
   );
 }

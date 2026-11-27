@@ -86,6 +86,7 @@
 | 2026-11-26 | 11.1 | Esquema SMTP e APMail, assinatura por remetente com histórico, tentativas de envio e índices de consulta por escritório. Migrações 0031 e 0032, lint, typecheck, 617 testes e build passaram. | feat(email): criar esquema de e-mail e APMail |
 | 2026-11-26 | 11.2 | Envio SMTP autenticado pelo outbox, assinaturas, anexos e histórico de tentativas. Lint, typecheck, 624 testes e build passaram. | feat(email): enviar mensagens e lembretes por SMTP |
 | 2026-11-26 | 11.3 | Sincronização APMail a cada cinco minutos, reconciliação diária, limite por token e histórico por pessoa, caixa e escritório. Lint, typecheck, 629 testes e build passaram. | feat(apmail): sincronizar histórico por escritório |
+| 2026-11-27 | 11.4 | Prévia, envio com anexos, configuração SMTP, templates, envelope APMail e histórico integrado. Migrações 0033 e 0034, lint, typecheck, 639 testes, build e E2E focado passaram. | feat(email): disponibilizar envio e historico do APMail |
 
 ## Autorrevisão PRE.1
 

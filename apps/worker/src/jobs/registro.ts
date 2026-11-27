@@ -7,6 +7,7 @@ import { processarLembretesAgendados } from "@curciol/core/mensageria/lembretes"
 import { vigiarRespostasApchat } from "@curciol/core/mensageria/respostas";
 import { sincronizarEscritoriosAgendados } from "@curciol/core/publicacoes";
 import { sincronizarEscritoriosApmail } from "@curciol/core/apmail";
+import { limparConsultasApmail, processarConsultasApmail } from "@curciol/core/apmail/consultas";
 import type { criarAgendador } from "../agendador.ts";
 import { jobConferirSaldos } from "./conferir-saldos.ts";
 import {
@@ -22,9 +23,19 @@ export function registrarJobs(
   agendador.registrarJob(jobConverterDocumentos);
   agendador.registrarJob(jobExpurgarConversoes);
   agendador.registrarJob({
+    nome: "apmail.consultas",
+    cron: "*/2 * * * * *",
+    sobDemanda: true,
+    async executar({ db, agora }) {
+      const quantidade = await processarConsultasApmail(db, agora);
+      return quantidade ? "Consultas APMail: " + quantidade : null;
+    },
+  });
+  agendador.registrarJob({
     nome: "apmail.sincronizar",
     cron: "*/5 * * * *",
     async executarComRegistro({ db, agora }) {
+      await limparConsultasApmail(db, agora);
       return await sincronizarEscritoriosApmail(db, agora) ? "erro" : "ok";
     },
   });

@@ -89,6 +89,7 @@ export const templateEscritorio = pgTable(
       .default("PADRAO")
       .notNull(),
     assinaturaId: id("assinatura_id"),
+    assinaturaVersaoId: id("assinatura_versao_id"),
     botaoConfirmarTexto: varchar("botao_confirmar_texto", {
       length: 60,
     }).default("Confirmar presença"),
@@ -154,6 +155,8 @@ export const templateEscritorio = pgTable(
       emailAssinatura,
     ),
     index("template_assinatura_local_idx").on(t.escritorioId, t.assinaturaId),
+    referenciaLocal("template_assinatura_versao_fk", t, t.assinaturaVersaoId, emailAssinaturaVersao),
+    index("template_assinatura_versao_idx").on(t.escritorioId, t.assinaturaVersaoId),
     check(
       "template_assinatura_modo_ck",
       sql`${t.assinaturaModo} in ('PADRAO', 'OUTRA', 'NENHUMA')`,

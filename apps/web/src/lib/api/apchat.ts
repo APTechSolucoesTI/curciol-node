@@ -29,6 +29,8 @@ import {
 import { abrirTopoApchat } from "@curciol/core/apchat/topo";
 import { normalizarIpWebhook } from "@curciol/core/apchat/webhook";
 import { exigir, temPermissao } from "@curciol/core/autorizacao";
+import { preverTemplateEmail } from "@curciol/core/email";
+import { extrasEmail } from "@curciol/shared/email";
 import type { Contexto, ResolverSessao } from "@curciol/core/contexto";
 import { lerDetalheAgendamento } from "@curciol/core/agenda/leitura";
 import {
@@ -137,6 +139,7 @@ const dadosTemplate = z.strictObject({
   ignorarMaiusculas: z.boolean().optional(),
   templateConfirmadoId: idSchema.nullable().optional(),
   templateCanceladoId: idSchema.nullable().optional(),
+  email: extrasEmail.optional(),
 });
 const consultaTemplates = paginacao(
   z.object({
@@ -340,11 +343,16 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
       ctx.db,
       escritorioId,
       await json(request, dadosTemplate),
+      undefined,
+      BigInt(ctx.usuario.id),
     );
   }
-  if (metodo === "POST" && recurso === "previa" && caminho.length === 1) {
+  if (metodo === "POST" && ((recurso === "previa" && caminho.length === 1) ||
+    (caminho.length === 2 && caminho[1] === "previa"))) {
     exigir(ctx, programas.templates + ":ver");
     const dados = await json(request, dadosTemplate);
+    if (dados.tipoTemplate === "EMAIL")
+      return preverTemplateEmail(ctx, dados, caminho.length === 2 ? id(recurso) : undefined);
     return preverTemplateWhatsapp(
       { ...dados, categoria: dados.categoria ?? null },
       {
@@ -363,6 +371,7 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
       escritorioId,
       await json(request, dadosTemplate),
       id(recurso),
+      BigInt(ctx.usuario.id),
     );
   }
   if (metodo === "DELETE" && caminho.length === 1) {

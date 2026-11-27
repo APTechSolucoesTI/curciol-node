@@ -1,6 +1,7 @@
 import {
   agenda,
   agendamento,
+  apmailConversa,
   atendimento,
   atendimentoHistorico,
   especialidade,
@@ -20,6 +21,8 @@ import {
   type FiltroAgendaAtendimento,
 } from "../agenda/leitura.service.ts";
 import type { Contexto } from "../contexto.ts";
+import { temPermissao } from "../autorizacao.ts";
+import { filtroConversasApmail } from "../mensageria/apmail.service.ts";
 import { filtroPapelPessoa } from "../pessoas/leitura.service.ts";
 import {
   exigirPermissaoAtendimento,
@@ -213,19 +216,21 @@ export async function listarHistoricoCliente(
     eq(atendimento.escritorioId, escritorioId),
     eq(atendimento.clienteId, clienteId),
   );
-  const itens = await db
+  const atendimentos = db
     .select({
       id: atendimento.id,
-      tipo: tipoAtendimento.codigo,
+      tipo: sql<string>`${tipoAtendimento.codigo}::text`.as("tipo"),
       inicio: atendimento.dtInicio,
       fim: atendimento.dtFinal,
-      profissional: pessoa.nome,
+      profissional: sql<string>`${pessoa.nome}`.as("profissional"),
       agendamentoId: atendimento.agendamentoId,
-      agenda: agenda.nome,
-      especialidade: especialidade.descricao,
-      estado: estadoAgenda.nome,
-      podeAbrir,
-      primeiroHistorico: historico,
+      agenda: sql<string | null>`${agenda.nome}`.as("agenda"),
+      especialidade: sql<string | null>`${especialidade.descricao}`.as("especialidade"),
+      estado: sql<string | null>`${estadoAgenda.nome}`.as("estado"),
+      podeAbrir: podeAbrir.as("pode_abrir"),
+      primeiroHistorico: historico.as("primeiro_historico"),
+      assunto: sql<string | null>`null::text`.as("assunto"),
+      emails: sql<number | null>`null::integer`.as("emails"),
     })
     .from(atendimento)
     .innerJoin(
@@ -268,9 +273,32 @@ export async function listarHistoricoCliente(
         eq(estadoAgenda.id, agendamento.estadoAgendaId),
       ),
     )
-    .where(filtro)
-    .orderBy(sql`${atendimento.dtInicio} desc nulls last`, desc(atendimento.id))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize);
-  return { itens, total: await db.$count(atendimento, filtro), page, pageSize };
+    .where(filtro);
+  const conversas = db.select({
+    id: apmailConversa.id,
+    tipo: sql<string>`'APMAIL'::text`.as("tipo"),
+    inicio: apmailConversa.inicioEm,
+    fim: apmailConversa.fimEm,
+    profissional: sql<string>`coalesce(${apmailConversa.responsavelNome}, '')`.as("profissional"),
+    agendamentoId: sql<bigint | null>`null::bigint`.as("agendamento_id"),
+    agenda: apmailConversa.caixaNome,
+    especialidade: sql<string | null>`null::text`.as("especialidade"),
+    estado: apmailConversa.situacao,
+    podeAbrir: sql<boolean>`true`.as("pode_abrir"),
+    primeiroHistorico: sql<string | null>`null::text`.as("primeiro_historico"),
+    assunto: apmailConversa.assunto,
+    emails: apmailConversa.qtdMensagens,
+  }).from(apmailConversa).where(
+    temPermissao(ctx, "pessoas.clientes:ver")
+      ? await filtroConversasApmail({ db, escritorioId, usuarioId: BigInt(ctx.usuario.id), pessoaId: clienteId })
+      : sql`false`,
+  ).orderBy(sql`${apmailConversa.inicioEm} desc nulls last`, desc(apmailConversa.id)).limit(500);
+  const historicoCliente = atendimentos.unionAll(conversas).as("historico_cliente");
+  const [itens, [contagem]] = await Promise.all([
+    db.select().from(historicoCliente)
+      .orderBy(sql`${historicoCliente.inicio} desc nulls last`, desc(historicoCliente.id), historicoCliente.tipo)
+      .limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(historicoCliente),
+  ]);
+  return { itens, total: contagem.total, page, pageSize };
 }

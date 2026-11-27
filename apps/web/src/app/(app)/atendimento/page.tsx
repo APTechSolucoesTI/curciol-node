@@ -21,6 +21,7 @@ export default async function AtendimentoPagina({
   const filtros = await searchParams;
   return (
     <PaginaAtendimento
+      escritorioId={ctx.escritorioId}
       modoInicial={filtros.modo === "proximos" ? "proximos" : "todos"}
       fichaInicial={idAgenda.safeParse(filtros.ficha).data}
       clienteInicial={idAgenda.safeParse(filtros.clienteId).data}

@@ -40,6 +40,7 @@ import {
 } from "./dados";
 import { DivisaoParceria } from "./divisao";
 import { MensagensAgendamento } from "../apchat/mensagens";
+import { EmailsAgendamento } from "../email/agendamento";
 
 type DadosFinanceiros = {
   ficha: { contaReceberId: string; valor: string } | null;
@@ -481,6 +482,7 @@ export function DetalheAgendamento({
           )}
           <TabsTrigger value="historico">Histórico</TabsTrigger>
           {dado.registro.escritorioId && <TabsTrigger value="mensagens">WhatsApp</TabsTrigger>}
+            {dado.registro.escritorioId && <TabsTrigger value="email">E-mails</TabsTrigger>}
         </TabsList>
         <TabsContent value="atendimento" className="space-y-3">
           <dl className="grid gap-3 sm:grid-cols-2">
@@ -638,6 +640,9 @@ export function DetalheAgendamento({
         </TabsContent>
         {dado.registro.escritorioId && <TabsContent value="mensagens">
           <MensagensAgendamento key={id} escritorioId={dado.registro.escritorioId} agendamentoId={id} />
+        </TabsContent>}
+        {dado.registro.escritorioId && <TabsContent value="email">
+          <EmailsAgendamento key={"email-" + id} escritorioId={dado.registro.escritorioId} agendamentoId={id} />
         </TabsContent>}
       </Tabs>
       {acao && (
