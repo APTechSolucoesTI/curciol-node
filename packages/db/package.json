@@ -7,6 +7,7 @@
     "./health": "./src/health.ts",
     ".": "./src/client.ts",
     "./schema": "./src/schema/index.ts",
+    "./consultas/tarefas": "./src/consultas/tarefas.ts",
     "./schema/_comum": "./src/schema/_comum.ts",
     "./seed/acesso": "./src/seed/acesso.ts",
     "./seed/agenda": "./src/seed/agenda.ts",

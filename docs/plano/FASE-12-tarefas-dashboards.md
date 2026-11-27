@@ -17,7 +17,10 @@
 ## Tarefa 12.1 — Schema
 **Tabelas:** `tarefa` (com `andamento_id null`), `tarefa_cliente`, `tarefa_comentario`, `tarefa_configuracao`, `tarefa_horas_trabalhadas` (com `CHECK fim >= inicio`), `tarefa_movimentacao`, `tarefa_status` (com as flags `fim`, `cancelado` e `inicial` no lugar dos ids fixos), `tarefa_usuario_master`, `tarefa_vinculo` e `preferencia_sistema`. A view `cliente_tarefas` vira uma consulta.
 
-- [ ] Commit.
+- As migrações 0035 e 0036 criam as tabelas e os índices. A consulta de tarefas por cliente mantém os vínculos diretos e os que vêm de contratos ligados a processos e publicações.
+- O prazo de entrega da tarefa é obrigatório. O prazo da publicação continua opcional. As preferências do sistema são vinculadas ao usuário no escritório.
+
+- [x] Commit.
 
 ## Tarefa 12.2 — Services
 `tarefa.service.ts`:
