@@ -64,7 +64,7 @@
 
 ## Revisão da fase
 - [x] Tabela RN-TAR/NOT/PRF → teste.
-- [ ] Merge.
+- [x] Merge local na `main` (`3d1d9c8`), com a suíte completa e o verificador de regras executados após a integração.
 
 | Regras | Testes |
 |---|---|

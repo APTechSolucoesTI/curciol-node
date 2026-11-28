@@ -94,6 +94,7 @@
 | 2026-11-27 | 12.3 | Serviços dos dashboards de Agendamento e Atendimento com filtros validados, valores decimais e escopo por escritório. PEND-087 registra os cinco indicadores de Atendimento após o descarte de convênio. Lint, typecheck, 656 testes e build passaram. | feat(dashboard): calcular indicadores de agendamento e atendimento |
 | 2026-11-27 | 12.4 | API, lista, formulário, consulta, kanban, Gantt, PDF, configuração, preferências, notificações e dashboards. Fluxo da publicação até a entrega validado no navegador. | feat(tarefas): integrar API e telas de tarefas e dashboards |
 | 2026-11-27 | Revisão 12 | Lint, typecheck, 660 testes, build e 31 E2E passaram. Cobertura do relatório 10 com 26 de 26 regras e zero descartes. | feat(tarefas): integrar API e telas de tarefas e dashboards |
+| 2026-11-27 | Merge 12 | Após o merge local `3d1d9c8`, lint, typecheck, 660 testes, build, 31 E2E e o verificador das 26 RN passaram na main. | docs(plano): registrar a validação da fase 12 na main |
 
 ## Autorrevisão da fase 12
 
