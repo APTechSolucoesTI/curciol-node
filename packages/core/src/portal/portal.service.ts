@@ -44,6 +44,17 @@ export {
   resolverSessaoPortal,
   type SessaoPortal,
 } from "./portal-sessao.ts";
+export {
+  listarProcessosPortal,
+  listarTimelinePortal,
+  obterProcessoPortal,
+} from "./portal-processos.service.ts";
+export {
+  baixarDocumentoPortal,
+  listarAgendamentosPortal,
+  listarDocumentosPortal,
+  obterAgendamentoPortal,
+} from "./portal-registros.service.ts";
 
 type Canal = "email" | "whatsapp";
 const caminhos = {

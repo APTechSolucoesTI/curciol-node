@@ -17,7 +17,7 @@ type RotaParams<P extends MetodoParams> = { params: Promise<P> };
 type Entrada<S> = S extends z.ZodType ? z.output<S> : undefined;
 type ContextoRota<Publica> = Publica extends true ? ContextoPublico : Contexto;
 
-function queryDa(request: Request): Record<string, string | string[]> {
+export function queryDa(request: Request): Record<string, string | string[]> {
   const valores = new URL(request.url).searchParams;
   return Object.fromEntries(
     Array.from(new Set(valores.keys()), (chave) => {

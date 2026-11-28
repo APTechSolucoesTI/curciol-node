@@ -29,7 +29,8 @@ Tudo o que o portal mostra hoje (relatório 11 §3.12): processos do cliente e d
 
 **Testes:** para **cada** rota do portal, o id de outro cliente → 404, inclusive downloads e processos da família; a etapa oculta não aparece.
 
-- [ ] Commit.
+- [x] Commit.
+- `portal-conteudo.test.ts` cobre a autorização das sete rotas, as etapas e a timeline da família, o PDF por documento e a página de 100 processos em cinco consultas.
 
 ## Tarefa 13.3 — Telas do portal
 `apps/web/src/app/portal/**`: login, primeiro acesso, redefinir senha, início, processos, detalhe do processo, agendamentos e documentos. É **mobile-first**, com o Design System. O gradiente institucional só aparece na tela de login (`Design.txt` §3).
