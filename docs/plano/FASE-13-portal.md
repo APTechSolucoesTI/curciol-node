@@ -19,7 +19,8 @@
 
 **Testes:** apenas cliente; o limite de tentativas; o token de uso único.
 
-- [ ] Commit.
+- [x] Commit.
+- `portal-acesso.test.ts` cobre também a sessão delegada, a recuperação, o hash legado e a revogação das sessões na troca de documento.
 
 ## Tarefa 13.2 — Conteúdo do portal
 Tudo o que o portal mostra hoje (relatório 11 §3.12): processos do cliente e da família de processos (com a regra conservadora do relatório 04), andamentos e publicações das etapas não ocultas (`publicacao_etapa.oculta_cliente = false`), agendamentos e os documentos permitidos.

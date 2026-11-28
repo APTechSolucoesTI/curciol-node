@@ -11,6 +11,7 @@ import { operacoesLembretesPessoa } from "../mensageria/lembrete.service.ts";
 import { atualizarTrocasApchat, sincronizarPessoaApchat } from "../mensageria/apchat-contatos.service.ts";
 import { and, asc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
+import { sincronizarDocumentoPortal } from "../portal/portal-credencial.ts";
 import type { Contexto } from "../contexto.ts";
 import {
   confirmarRetiradaConsentimento,
@@ -346,6 +347,8 @@ export async function salvarPessoa(
             criadoPor: BigInt(ctx.usuario.id),
           })
           .returning();
+    if (anterior && anterior.cpfCnpj !== atual.cpfCnpj)
+      await sincronizarDocumentoPortal(tx, ctx, atual.id, atual.cpfCnpj);
     await salvarVinculosPessoa(tx, atual, dados, anterior === undefined);
     if (
       anterior?.aceitaReceberMensagensWhatsapp &&

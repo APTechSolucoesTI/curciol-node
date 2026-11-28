@@ -2,7 +2,8 @@ import { isIP } from "node:net";
 import type { Banco } from "@curciol/db";
 import { loginTentativa, usuario } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { limiteAtingido } from "./limite-login.ts";
 import {
   autorizarConfiguracaoTotp,
   verificarCodigoTotp,
@@ -29,36 +30,6 @@ type ResultadoLogin = {
   configurar2fa?: true;
   configuracaoTotpToken?: string;
 };
-type Tx = Parameters<Parameters<Banco["transaction"]>[0]>[0];
-
-async function limiteAtingido(
-  tx: Tx,
-  identificador: string,
-  ip: string,
-  agora: Date,
-) {
-  // Primeiro IP, depois login para serializar incrementos em ambos os limites.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(40201, hashtext(host(${ip}::inet)))`,
-  );
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(40202, hashtext(${identificador}))`,
-  );
-  const recentes = and(
-    eq(loginTentativa.sucesso, false),
-    gt(loginTentativa.criadoEm, new Date(agora.getTime() - 15 * 60000)),
-  );
-  const [falhasLogin] = await tx
-    .select({ total: sql<number>`count(*)`.mapWith(Number) })
-    .from(loginTentativa)
-    .where(and(recentes, eq(loginTentativa.identificador, identificador)));
-  if (falhasLogin.total >= 10) return true;
-  const [falhasIp] = await tx
-    .select({ total: sql<number>`count(*)`.mapWith(Number) })
-    .from(loginTentativa)
-    .where(and(recentes, eq(loginTentativa.ip, ip)));
-  return falhasIp.total >= 100;
-}
 
 export async function login(
   db: Banco,
