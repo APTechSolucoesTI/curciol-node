@@ -64,12 +64,14 @@ export function ListaPessoas({
   podeCriarRepresentante,
   podeVerAtendimentos,
   podeVerTarefas,
+  podeEnviarAcessoPortal,
 }: {
   secao: SecaoPessoa;
   idInicial?: string;
   podeCriarRepresentante: boolean;
   podeVerAtendimentos?: boolean;
   podeVerTarefas?: boolean;
+  podeEnviarAcessoPortal?: boolean;
 }) {
   const papel = papeisPessoa[secao];
   const url = apiPessoas(secao);
@@ -360,6 +362,7 @@ export function ListaPessoas({
               podeCriarRepresentante={podeCriarRepresentante}
               podeEnviarArquivo={podeEditar}
               podeVerTarefas={podeVerTarefas}
+              podeEnviarAcessoPortal={podeEnviarAcessoPortal}
               onAbrir={abrir}
               onSalvo={(id, tab, aviso) => {
                 setSelecao(id);

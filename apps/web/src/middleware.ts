@@ -24,7 +24,10 @@ export function middleware(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", politica);
   headers.set("x-curciol-caminho", request.nextUrl.pathname);
-  const response = NextResponse.next({ request: { headers } });
+  const response =
+    request.nextUrl.pathname.toLowerCase() === "/madrestserver.php"
+      ? new NextResponse(null, { status: 404 })
+      : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", politica);
   response.headers.set(
     "Strict-Transport-Security",
@@ -34,7 +37,10 @@ export function middleware(request: NextRequest) {
   response.headers.set(
     "Referrer-Policy",
     request.nextUrl.pathname.startsWith("/redefinir-senha/") ||
-    request.nextUrl.pathname.startsWith("/agendamento/")
+      request.nextUrl.pathname.startsWith("/agendamento/") ||
+      /^\/portal\/(primeiro-acesso|redefinir-senha|representar)\//u.test(
+        request.nextUrl.pathname,
+      )
       ? "no-referrer"
       : "strict-origin-when-cross-origin",
   );

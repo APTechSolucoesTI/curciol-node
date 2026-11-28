@@ -30,6 +30,10 @@ export default async function PessoasPagina({
       idInicial={idPessoa.safeParse((await searchParams).id).data}
       podeVerAtendimentos={temPermissao(sessao, "atendimento:ver")}
       podeVerTarefas={temPermissao(sessao, "tarefas:ver")}
+      podeEnviarAcessoPortal={
+        papel === "clientes" &&
+        temPermissao(sessao, "pessoas.clientes:enviar-acesso-portal")
+      }
       podeCriarRepresentante={
         temPermissao(sessao, "pessoas.representantes:ver") &&
         temPermissao(sessao, "pessoas.representantes:criar")

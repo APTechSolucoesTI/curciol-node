@@ -1,5 +1,6 @@
 import type { Banco } from "@curciol/db";
 import {
+  escritorio,
   loginTentativa,
   portalAcesso,
   tokenUsoUnico,
@@ -85,6 +86,15 @@ const clienteInexistente = () =>
   );
 const instanteExpiracao = (agora: Date, horas: number) =>
   new Date(agora.getTime() + horas * 3_600_000);
+
+export async function escritorioPorCodigoPortal(db: Banco, codigo: string) {
+  const [registro] = await db
+    .select({ id: escritorio.id })
+    .from(escritorio)
+    .where(and(eq(escritorio.codigo, codigo), isNull(escritorio.excluidoEm)))
+    .limit(1);
+  return registro?.id ?? 0n;
+}
 
 function validarLogin(documento: string) {
   try {
@@ -202,6 +212,12 @@ async function emitirLink(
     throw new Error("APP_URL inválida para o portal.");
 
   const { escritorioId, pessoaId, representanteId } = escopo;
+  const [oficina] = await tx
+    .select({ codigo: escritorio.codigo })
+    .from(escritorio)
+    .where(eq(escritorio.id, escritorioId))
+    .limit(1);
+  if (oficina) link.searchParams.set("escritorio", oficina.codigo);
   const tipo =
     finalidade === "redefinir_senha_portal"
       ? "Redefinição de senha do portal"

@@ -39,8 +39,12 @@ No cadastro de cliente (fase 03), o botão "Enviar acesso ao portal" fica visív
 
 **Testes:** E2E "enviar acesso → definir senha → ver os processos da família → não ver o processo de outro cliente".
 
-- [ ] Commit.
+- [x] Commit.
+- `e2e/portal.spec.ts` valida o fluxo pelo cadastro, a timeline da família, a recusa do processo de outro cliente e o logout. Revisão visual em desktop claro, tablet escuro e celular escuro.
 
 ## Revisão da fase
 - [ ] Tabela RN-POR/PUB(11)/INT → teste.
+  - [x] RN-POR-001, RN-POR-002, RN-POR-003, RN-POR-004, RN-POR-005, RN-POR-006, RN-POR-007 e RN-POR-008 → testes de acesso, de conteúdo e `e2e/portal.spec.ts`.
+  - [x] RN-PUB-001, RN-PUB-002, RN-PUB-003, RN-PUB-004, RN-PUB-005 e RN-PUB-006 → `e2e/portal.spec.ts` e `e2e/agenda.spec.ts`.
+  - [ ] RN-INT-001, RN-INT-002, RN-INT-003 e RN-INT-004 → conferir o comportamento e a cobertura das integrações APChat e APMail no relatório 11.
 - [ ] Merge.

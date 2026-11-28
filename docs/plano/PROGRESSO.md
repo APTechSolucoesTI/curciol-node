@@ -97,6 +97,7 @@
 | 2026-11-27 | Merge 12 | Após o merge local `3d1d9c8`, lint, typecheck, 660 testes, build, 31 E2E e o verificador das 26 RN passaram na main. | docs(plano): registrar a validação da fase 12 na main |
 | 2026-11-28 | 13.1 | Credenciais e sessão do portal, primeiro acesso pelo outbox, recuperação de senha, compatibilidade com hash legado e delegação ao representante. Lint, typecheck, 665 testes e build passaram. | feat(portal): implementar credenciais e sessões do cliente |
 | 2026-11-28 | 13.2 | API de processos, etapas, timeline, agendamentos e PDFs do titular da sessão. Lint, typecheck, 667 testes e build passaram. | feat(portal): consultar processos, agendamentos e documentos do cliente |
+| 2026-11-28 | 13.3 | Telas responsivas, primeiro acesso, recuperação, acesso delegado e fluxo de envio pelo cadastro do cliente. Lint, typecheck, 669 testes, build e 33 E2E passaram. O fechamento da fase começa pela cobertura RN-INT do relatório 11. | feat(portal): entregar as telas e o fluxo de acesso do cliente |
 
 ## Autorrevisão da fase 12
 

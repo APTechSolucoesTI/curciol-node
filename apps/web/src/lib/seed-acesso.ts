@@ -34,7 +34,9 @@ export async function semearAcessoDoMenu(db: Banco): Promise<void> {
       const prefixo = href.split("/")[1];
       const basicas = ["ver", "criar", "editar", "excluir"];
       const acoes =
-        programa === "atendimento"
+        programa === "pessoas.clientes"
+          ? [...basicas, "enviar-acesso-portal"]
+          : programa === "atendimento"
           ? [...basicas, "reabrir", "exportar"]
           : programa === "publicacoes"
           ? [...basicas, "sincronizar"]

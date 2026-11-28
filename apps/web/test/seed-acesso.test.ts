@@ -35,6 +35,7 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     tarefas: [...basicas, "exportar"],
     "configuracoes-tarefas-status-de-tarefas": [...basicas, "exportar"],
     "configuracoes-tarefas-configuracao": [...basicas, "gerenciar-masters"],
+    "pessoas.clientes": [...basicas, "enviar-acesso-portal"],
     atendimento: [...basicas, "reabrir", "exportar"],
     contratos: [...basicas, "ver-todos", "alterar-status", "gerar-financeiro", "ver-repasses", "exportar"],
     publicacoes: [...basicas, "sincronizar"],
@@ -60,6 +61,10 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
     .where(eq(programa.codigo, "escritorios"));
   await dbTeste
     .update(programa)
+    .set({ acoes: [...basicas, "acao_especial"] })
+    .where(eq(programa.codigo, "pessoas.clientes"));
+  await dbTeste
+    .update(programa)
     .set({ codigo: "extrato", acoes: [...basicas, "acao_especial"] })
     .where(eq(programa.codigo, "financeiro.extrato"));
   await semearAcessoDoMenu(dbTeste);
@@ -68,6 +73,8 @@ it("semeia cada programa do menu e os grupos sem duplicar nem apagar ações esp
   expect(
     programas.find(({ codigo }) => codigo === "escritorios")?.acoes,
   ).toEqual(["ver", "acao_especial"]);
+  expect(programas.find(({ codigo }) => codigo === "pessoas.clientes")?.acoes)
+    .toEqual([...basicas, "acao_especial", "enviar-acesso-portal"]);
   expect(programas.find(({ codigo }) => codigo === "financeiro.extrato")).toMatchObject({
     id: originais.find(({ codigo }) => codigo === "financeiro.extrato")?.id,
     acoes: [...basicas, "acao_especial", "compensar", "exportar"],
