@@ -1,7 +1,7 @@
 "use client";
 
 import type { TopoDados } from "@curciol/core/notificacoes";
-import type { TopoApchatDados } from "@curciol/core/apchat/topo";
+import type { TopoApchat } from "@curciol/core/apchat/topo";
 import {
   Button,
   EmptyState,
@@ -21,7 +21,7 @@ import { EnvelopeApmailTopo } from "../../features/email/apmail";
 import type { EnvelopeApmail } from "@curciol/core/apmail/consultas";
 
 const intervalo = 5_000;
-type DadosTopo = TopoDados & { apchat?: TopoApchatDados; apmail?: EnvelopeApmail & { escritorioId: number } };
+type DadosTopo = TopoDados & { apchat?: TopoApchat; apmail?: EnvelopeApmail & { escritorioId: number } };
 
 export function Sino() {
   const router = useRouter();

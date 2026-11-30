@@ -95,6 +95,19 @@
 | 2026-11-27 | 12.4 | API, lista, formulário, consulta, kanban, Gantt, PDF, configuração, preferências, notificações e dashboards. Fluxo da publicação até a entrega validado no navegador. | feat(tarefas): integrar API e telas de tarefas e dashboards |
 | 2026-11-27 | Revisão 12 | Lint, typecheck, 660 testes, build e 31 E2E passaram. Cobertura do relatório 10 com 26 de 26 regras e zero descartes. | feat(tarefas): integrar API e telas de tarefas e dashboards |
 | 2026-11-27 | Merge 12 | Após o merge local `3d1d9c8`, lint, typecheck, 660 testes, build, 31 E2E e o verificador das 26 RN passaram na main. | docs(plano): registrar a validação da fase 12 na main |
+| 2026-11-28 | 13.1 | Credenciais e sessão do portal, primeiro acesso pelo outbox, recuperação de senha, compatibilidade com hash legado e delegação ao representante. Lint, typecheck, 665 testes e build passaram. | feat(portal): implementar credenciais e sessões do cliente |
+| 2026-11-28 | 13.2 | API de processos, etapas, timeline, agendamentos e PDFs do titular da sessão. Lint, typecheck, 667 testes e build passaram. | feat(portal): consultar processos, agendamentos e documentos do cliente |
+| 2026-11-28 | 13.3 | Telas responsivas, primeiro acesso, recuperação, acesso delegado e fluxo de envio pelo cadastro do cliente. Lint, typecheck, 669 testes, build e 33 E2E passaram. O fechamento da fase começa pela cobertura RN-INT do relatório 11. | feat(portal): entregar as telas e o fluxo de acesso do cliente |
+
+| 2026-11-30 | Revisão 13 | 672 testes, build e 34 E2E passaram na branch. O verificador confirmou 18/18 regras do relatório 11, 9/9 do 04 e 9/9 do 13 no escopo da fase. | fix(integracoes): concluir a revisão de acesso do portal |
+
+## Autorrevisão da fase 13
+
+- A revisão conferiu os três passos do plano, esquema, rotas e estados visuais. O login do portal usa sessão própria, primeiro acesso por link de 72 horas, recuperação e delegação por vínculo. Os testes cobrem a troca de documento, senhas legadas, o limite de falhas e a inatividade.
+- As sete rotas de conteúdo conferem a sessão em cada consulta. A família é calculada pelo cliente e escritório da sessão. A timeline exclui etapas ocultas, não verificadas e fora da trilha do topo. Os PDFs são servidos pelo identificador autorizado e enviados em stream.
+- O navegador cobre primeiro acesso, consultas, logout, entradas públicas explícitas e recusa de rotas externas ao portal. As telas foram conferidas em desktop, tablet e celular. O Kanban teve uma falha intermitente de arraste, passou em três repetições isoladas e na repetição da suíte completa.
+- APChat e APMail explicam os estados bloqueados sem expor os dados das integrações. Os atalhos do APChat revalidam o acesso no clique. PEND-091 registra o cache em memória e a confirmação de empresa no adaptador. PEND-088, PEND-089 e PEND-090 registram a delegação, o escopo por escritório e a disponibilidade do acervo de PDFs.
+- A revisão das seções 9 e 10 conferiu autorização, validação dos links e disponibilidade, cookies seguros, CSRF, conteúdo textual e escopo dos downloads. A verificação por relatório usou `--regras-da-fase` para as referências transversais do plano.
 
 ## Autorrevisão da fase 12
 

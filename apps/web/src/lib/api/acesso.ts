@@ -28,7 +28,7 @@ import { COOKIE_SESSAO, obterBancoAcesso, tokenDaRequisicao } from "./sessao";
 
 const COOKIE_TOTP = "curciol_totp";
 
-function gravarCookie(
+export function gravarCookie(
   resposta: Response,
   nome: string,
   valor: string,
@@ -65,7 +65,7 @@ function cookiesDaSessao(
   return resposta;
 }
 
-function ipDeOrigem(request: Request): string {
+export function ipDeOrigem(request: Request): string {
   const ip =
     process.env.TRUST_PROXY === "1"
       ? request.headers.get("x-real-ip")?.trim()

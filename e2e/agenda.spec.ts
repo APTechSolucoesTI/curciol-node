@@ -19,7 +19,7 @@ import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
 
-test("02/RN-AG-010 02/RN-AG-071: busca horário, agenda e confirma pela página pública", async ({
+test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, agenda e confirma pela página pública", async ({
   page,
   browser,
 }, info) => {
@@ -93,6 +93,10 @@ test("02/RN-AG-010 02/RN-AG-071: busca horário, agenda e confirma pela página 
     );
     const visitante = await browser.newPage();
     try {
+      await visitante.goto("/agendamento/confirmar/legado");
+      await expect(
+        visitante.getByText("Link de agendamento inválido ou expirado."),
+      ).toBeVisible();
       const linkPublico = await visitante.goto(
         "/agendamento/confirmar/" + token,
       );

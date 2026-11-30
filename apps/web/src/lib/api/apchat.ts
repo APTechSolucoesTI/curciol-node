@@ -558,7 +558,7 @@ async function contatos(
         banco,
       );
       return {
-        url: await abrirTicketApchat(ctx, ticketId, { banco, servidor }),
+        url: await abrirTicketApchat(ctx, ticketId, dependencias.abrir ? { banco, servidor } : undefined),
       };
     });
   if (request.method === "POST" && caminho.length === 2) {

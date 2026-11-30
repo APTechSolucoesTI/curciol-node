@@ -113,6 +113,7 @@ export const sessao = pgTable(
     id: varchar("id", { length: 64 }).primaryKey(),
     usuarioId: usuarioRef(),
     pessoaId: bigint("pessoa_id", { mode: "bigint" }),
+    portalRepresentanteId: bigint("portal_representante_id", { mode: "bigint" }),
     escritorioId: bigint("escritorio_id", { mode: "bigint" }).references(
       () => escritorio.id,
     ),
@@ -136,11 +137,21 @@ export const sessao = pgTable(
     index("sessao_escritorio_idx").on(t.escritorioId),
     index("sessao_log_acesso_idx").on(t.logAcessoId),
     index("sessao_pessoa_idx").on(t.escritorioId, t.pessoaId),
+    index("sessao_portal_representante_idx").on(t.escritorioId, t.portalRepresentanteId),
     foreignKey({
       name: "sessao_pessoa_escritorio_fk",
       columns: [t.escritorioId, t.pessoaId],
       foreignColumns: [pessoa.escritorioId, pessoa.id],
     }),
+    foreignKey({
+      name: "sessao_portal_representante_fk",
+      columns: [t.escritorioId, t.portalRepresentanteId],
+      foreignColumns: [pessoa.escritorioId, pessoa.id],
+    }),
+    check("sessao_portal_representante_ck", sql`
+      ${t.portalRepresentanteId} is null or
+      (${t.tipo} = 'portal' and ${t.portalRepresentanteId} <> ${t.pessoaId})
+    `),
     check("sessao_hash_ck", sql`${t.id} ~ '^[0-9a-f]{64}$'`),
     check(
       "sessao_titular_ck",
@@ -189,6 +200,8 @@ export const tokenUsoUnico = pgTable(
       enum: [
         "redefinir_senha",
         "primeiro_acesso",
+        "redefinir_senha_portal",
+        "representar_cliente_portal",
         "link_agendamento",
         "configurar_totp",
         "confirmar_ajuste_financeiro",
@@ -211,7 +224,7 @@ export const tokenUsoUnico = pgTable(
     check("token_uso_unico_hash_ck", sql`${t.hash} ~ '^[0-9a-f]{64}$'`),
     check(
       "token_uso_unico_finalidade_ck",
-      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'link_agendamento', 'configurar_totp', 'confirmar_ajuste_financeiro')`,
+      sql`${t.finalidade} in ('redefinir_senha', 'primeiro_acesso', 'redefinir_senha_portal', 'representar_cliente_portal', 'link_agendamento', 'configurar_totp', 'confirmar_ajuste_financeiro')`,
     ),
   ],
 );

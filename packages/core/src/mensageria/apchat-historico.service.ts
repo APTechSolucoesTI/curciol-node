@@ -11,13 +11,20 @@ import { ErroNegocio } from "@curciol/shared/erros";
 import { and, eq, exists, inArray, isNull, ne } from "drizzle-orm";
 import { listaDestinosTeste } from "./ambiente.ts";
 import { carregarConfiguracaoApchat } from "./apchat.ts";
+import {
+  comIntegracaoApchat,
+  esquecerAcessosApchat,
+  identidadeIntegracaoApchat,
+  lerAcessosApchat,
+  vinculoAcessoApchat,
+  type DependenciasAcessoApchat,
+} from "./apchat-acesso.service.ts";
 import { criarBancoApchat } from "./apchat-canal.ts";
 import {
   filtroNumerosLocais,
   numerosCanonicos,
   variantesLocais,
 } from "./apchat-numeros.ts";
-import { lerVinculoApchat } from "./apchat-usuarios.service.ts";
 import {
   idApchat,
   opcaoApchatLigada,
@@ -30,9 +37,11 @@ type ContextoHistorico = {
   db: Banco;
   escritorioId: number;
   usuario: { id: number };
+  agora?: Date;
 };
 type OrigemHistorico = {
   servidor: string;
+  identidade?: string;
   urlTela?: string;
   numerosTeste?: readonly string[];
   banco: Pick<
@@ -83,6 +92,7 @@ async function consultarOrigem<T>(
   try {
     return await consultar({
       banco,
+      identidade: identidadeIntegracaoApchat(config),
       servidor: new URL(config.urlApi).hostname,
       urlTela: config.urlTela,
       numerosTeste: config.historicoSomenteNumeros,
@@ -195,15 +205,7 @@ async function numerosDoCliente(
 }
 
 async function atendenteDoUsuario(ctx: ContextoHistorico, servidor: string) {
-  const vinculo = await lerVinculoApchat(
-    ctx.db,
-    BigInt(ctx.escritorioId),
-    BigInt(ctx.usuario.id),
-    servidor,
-  );
-  return vinculo?.apchatUsuarioId == null
-    ? null
-    : idApchat(String(vinculo.apchatUsuarioId));
+  return (await vinculoAcessoApchat(ctx, servidor))?.atendente ?? null;
 }
 
 function resumirTicket(item: LinhaApchat, id: number) {
@@ -231,12 +233,16 @@ async function listarComOrigem(
   const atendente = await atendenteDoUsuario(ctx, origem.servidor);
   if (atendente == null || !numeros.length) return [];
   const { banco } = origem;
-  const [acessos, config, tickets] = await Promise.all([
-    banco.acessos(atendente),
-    banco.configuracoes(),
-    banco.ticketsFechadosDosNumeros(variantesLocais(numeros)),
-  ]);
+  const { acessos, config } = await lerAcessosApchat(
+    ctx,
+    banco,
+    atendente,
+    origem.identidade,
+  );
   if (!acessos.existe) return [];
+  const tickets = await banco.ticketsFechadosDosNumeros(
+    variantesLocais(numeros),
+  );
   const permitidos = new Set(numeros);
   const potenciais = tickets.slice(0, 500).flatMap((ticket) => {
     const id = idApchat(ticket.id);
@@ -346,21 +352,32 @@ export async function abrirTicketApchat(
   ctx: ContextoHistorico,
   ticketId: number,
   origem?: OrigemHistorico,
+  dependencias?: DependenciasAcessoApchat,
 ) {
   if (!idApchat(ticketId)) throw ausente();
-  const link = await consultarOrigem(
-    ctx,
-    origem,
-    async (o) => {
-      const atendente = await atendenteDoUsuario(ctx, o.servidor);
-      if (atendente == null) return null;
-      const resultado = await o.banco.conferirTicket(ticketId, atendente);
-      return resultado && podeVerTicketApchat(atendente, resultado)
-        ? urlAppApchat("ticket", ticketId)
-        : null;
-    },
-    null,
-  );
-  if (!link) throw ausente();
+  async function conferir(banco: OrigemHistorico["banco"], atendente: number) {
+    const resultado = await banco.conferirTicket(ticketId, atendente);
+    return resultado && podeVerTicketApchat(atendente, resultado)
+      ? urlAppApchat("ticket", ticketId)
+      : null;
+  }
+  let link: string | null = null;
+  if (origem) {
+    const atendente = await atendenteDoUsuario(ctx, origem.servidor);
+    if (atendente != null) link = await conferir(origem.banco, atendente);
+  } else {
+    const resultado = await comIntegracaoApchat(
+      ctx,
+      { avisos: false, revalidarApi: true, dependencias },
+      ({ banco, atendente }) => conferir(banco, atendente),
+    );
+    if (resultado && "motivo" in resultado)
+      throw new ErroNegocio("apchat_item_indisponivel", resultado.motivo, 404);
+    link = resultado?.valor ?? null;
+  }
+  if (!link) {
+    esquecerAcessosApchat(ctx);
+    throw ausente();
+  }
   return link;
 }

@@ -143,7 +143,26 @@ const numeroInteiro = (
     ? padrao
     : Math.max(minimo, Math.min(maximo, valor));
 
-class ErroBancoApchat extends Error {}
+export class ErroBancoApchat extends Error {
+  readonly motivo?: "outra_empresa" | "sem_conferencia";
+
+  constructor(
+    mensagem: string,
+    motivo?: "outra_empresa" | "sem_conferencia",
+  ) {
+    super(mensagem);
+    this.motivo = motivo;
+  }
+}
+
+function motivoBanco(erro: unknown) {
+  return typeof erro === "object" &&
+    erro !== null &&
+    "code" in erro &&
+    erro.code === "42883"
+    ? ("sem_conferencia" as const)
+    : undefined;
+}
 
 export function variantesNumeroApchat(numero: string): string[] {
   if (/^55\d{2}9\d{8}$/u.test(numero))
@@ -224,6 +243,7 @@ export class ApchatBancoPostgres implements ApchatBanco {
         if (!(await this.#validarEmpresa(consultar)))
           throw new ErroBancoApchat(
             "A integração do APChat não pertence à empresa deste banco.",
+            "outra_empresa",
           );
         return (await consultar(
           operacao,
@@ -233,15 +253,19 @@ export class ApchatBancoPostgres implements ApchatBanco {
       });
     } catch (erro) {
       if (erro instanceof ErroBancoApchat) throw erro;
-      throw new ErroBancoApchat("Não foi possível ler o banco do APChat.");
+      throw new ErroBancoApchat(
+        "Não foi possível ler o banco do APChat.",
+        motivoBanco(erro),
+      );
     }
   }
 
   integracaoDaEmpresa() {
     return this.#executar((consulta) => this.#validarEmpresa(consulta)).catch(
-      () => {
+      (erro: unknown) => {
         throw new ErroBancoApchat(
           "Não foi possível conferir a integração do APChat.",
+          motivoBanco(erro),
         );
       },
     );

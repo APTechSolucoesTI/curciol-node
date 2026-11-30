@@ -49,6 +49,7 @@ import {
 } from "./grades";
 import { HistoricoApchat } from "../apchat/historico";
 import { HistoricoApmail } from "../email/apmail";
+import { EnviarAcessoPortal } from "./enviar-acesso-portal";
 import Link from "next/link";
 
 type Props = {
@@ -63,6 +64,7 @@ type Props = {
   podeCriarRepresentante?: boolean;
   podeEnviarArquivo?: boolean;
   podeVerTarefas?: boolean;
+  podeEnviarAcessoPortal?: boolean;
   onMutacao: (ocupado: boolean) => void;
   onAbrir: (id: string) => void;
   onSalvo: (id: string, aba: string, aviso?: string, nome?: string) => void;
@@ -99,6 +101,7 @@ export function FormularioPessoa({
   podeCriarRepresentante,
   podeEnviarArquivo,
   podeVerTarefas,
+  podeEnviarAcessoPortal,
   onMutacao,
   onAbrir,
   onSalvo,
@@ -824,8 +827,11 @@ export function FormularioPessoa({
             <Button variant="outline" asChild><Link href={"/tarefas/lista?cliente=" + registro.id}>Ver tarefas do cliente</Link></Button>
           </TabsContent>}
         </Tabs>
-        {(podeEditar || (podeExcluir && registro)) && (
+        {(podeEditar || ((podeExcluir || podeEnviarAcessoPortal) && registro)) && (
           <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-card py-3">
+            {secao === "clientes" && registro && podeEnviarAcessoPortal && (
+              <EnviarAcessoPortal registro={registro} desabilitado={ocupado} />
+            )}
             {podeExcluir && registro && (
               <ConfirmDialog
                 title="Inativar cadastro?"

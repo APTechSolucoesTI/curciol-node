@@ -42,11 +42,15 @@ export function exigirOrigem(request: Request) {
   if (!origem || request.headers.get("origin") !== origem) throw csrfInvalido();
 }
 
-export function exigirCsrf(request: Request, esperado?: string) {
+export function exigirCsrf(
+  request: Request,
+  esperado?: string,
+  nomeCookie = COOKIE_CSRF,
+) {
   if (metodosSeguros.has(request.method)) return;
   exigirOrigem(request);
   const token = request.headers.get(CABECALHO_CSRF);
-  const cookie = cookieDaRequisicao(request, COOKIE_CSRF);
+  const cookie = cookieDaRequisicao(request, nomeCookie);
   if (
     !token ||
     !cookie ||

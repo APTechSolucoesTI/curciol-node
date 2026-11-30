@@ -67,7 +67,18 @@ export async function salvarUsuariosApmail(ctx: Contexto, entradas: { id: bigint
   });
 }
 
+async function bloqueioEnvelopeApmail(ctx: Contexto): Promise<EnvelopeApmail | null> {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const usuarioId = BigInt(ctx.usuario.id);
+  const vinculo = await usuarioApmail({ db: ctx.db, escritorioId, usuarioId });
+  if (vinculo?.avisos === false) return { situacao: "desligado" };
+  if (!await configuracaoApmail(ctx.db, escritorioId)) return { situacao: "sem_integracao" };
+  return vinculo?.email ? null : { situacao: "sem_email" };
+}
+
 export async function lerEnvelopeApmail(ctx: Contexto): Promise<EnvelopeApmail> {
+  const bloqueio = await bloqueioEnvelopeApmail(ctx);
+  if (bloqueio) return bloqueio;
   const escritorioId = BigInt(ctx.escritorioId);
   const usuarioId = BigInt(ctx.usuario.id);
   const [registro] = await ctx.db.select({ resultado: apmailConsulta.resultado })
@@ -77,11 +88,14 @@ export async function lerEnvelopeApmail(ctx: Contexto): Promise<EnvelopeApmail> 
       gte(apmailConsulta.criadoEm, new Date(ctx.agora.getTime() - 300000)),
     ));
   if (registro?.resultado) return registro.resultado as EnvelopeApmail;
-  const config = await configuracaoApmail(ctx.db, escritorioId);
-  return { situacao: config ? "indisponivel" : "sem_integracao" };
+  return { situacao: "indisponivel" };
 }
 
 export async function solicitarConsultaApmail(ctx: Contexto, operacao: Operacao, alvo = "", fresco = false) {
+  if (operacao === "envelope") {
+    const bloqueio = await bloqueioEnvelopeApmail(ctx);
+    if (bloqueio) return bloqueio;
+  }
   const escritorioId = BigInt(ctx.escritorioId);
   const usuarioId = BigInt(ctx.usuario.id);
   const filtro = and(

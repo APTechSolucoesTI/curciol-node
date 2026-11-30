@@ -119,16 +119,17 @@ export function EnvelopeApmailTopo({ topo, atualizar }: { topo: EnvelopeApmail &
   }, [escritorioId, semIntegracao]);
   if (topo.situacao === "desligado") return null;
   const ativo = topo.situacao === "ok";
+  const rotulo = topo.situacao === "indisponivel" ? "Fora de serviço" : "Indisponível";
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={ativo ? "APMail, " + (topo.pendentes ?? 0) + " pendentes" : "APMail indisponível"} className="relative">
+        <Button type="button" variant="ghost" size="icon" aria-label={ativo ? "APMail, " + (topo.pendentes ?? 0) + " pendentes" : "APMail, " + rotulo.toLowerCase()} className="relative">
           <Mail aria-hidden="true" className="h-5 w-5" />
           {ativo && Boolean(topo.pendentes) && <span className="absolute right-0 top-0 rounded bg-primary px-1 text-[10px] text-primary-foreground">{topo.pendentes}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 max-w-[90vw] space-y-2">
-        <h3 className="font-semibold">APMail {ativo ? "· " + (topo.pendentes ?? 0) + " pendentes" : ""}</h3>
+        <h3 className="font-semibold">APMail · {ativo ? (topo.pendentes ?? 0) + " pendentes" : rotulo}</h3>
         {!ativo ? <p className="text-sm text-muted-foreground">{motivos[topo.situacao]}</p> : <>
           <a className="text-sm underline" href={raiz}>Abrir APMail</a>
           <p className="text-xs text-muted-foreground">Pendentes são conversas em atendimento ou a responder. Não lidos contam os e-mails individualmente.</p>

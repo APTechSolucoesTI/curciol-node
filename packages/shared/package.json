@@ -33,6 +33,7 @@
     "./cadastros-gerais": "./src/cadastros-gerais.ts",
     "./financeiro": "./src/financeiro.ts",
     "./agenda": "./src/agenda.ts",
+    "./portal": "./src/portal.ts",
     "./atendimento": "./src/atendimento.ts",
     "./dashboards": "./src/dashboards.ts",
     "./tarefas": "./src/tarefas.ts",

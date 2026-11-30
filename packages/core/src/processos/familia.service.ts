@@ -109,6 +109,14 @@ export async function familiaVisivel(
   clienteId: bigint,
   contratos: Pick<ContratosProcessuais, "processosDoCliente">,
 ) {
+  return (await familiasDoCliente(ctx, clienteId, contratos)).get(topoId) ?? [];
+}
+
+export async function familiasDoCliente(
+  ctx: { db: ConsultaProcessual; escritorioId: number | bigint },
+  clienteId: bigint,
+  contratos: Pick<ContratosProcessuais, "processosDoCliente">,
+) {
   const escritorioId = BigInt(ctx.escritorioId);
   const ids = [
     ...new Set(
@@ -130,19 +138,19 @@ export async function familiaVisivel(
       arvore.every((a) => a.exibirCliente && a.nivel <= LIMITE_ANCESTRAIS),
     ),
   );
-  const topo = visiveis.get(topoId);
-  if (!topo) return [];
-  for (const { id } of topo.slice(1)) {
-    const visivel = visiveis.get(id);
-    if (visivel && (id < topoId || !visivel.some((a) => a.id === topoId)))
-      return [];
+  const familias = new Map<bigint, bigint[]>();
+  for (const [id, arvore] of visiveis) {
+    const temAncestralVisivel = arvore.slice(1).some(({ id: ancestral }) => {
+      const caminho = visiveis.get(ancestral);
+      return caminho && (ancestral < id || !caminho.some((a) => a.id === id));
+    });
+    if (!temAncestralVisivel) familias.set(id, [id]);
   }
-  return [
-    topoId,
-    ...[...visiveis].flatMap(([id, arvore]) =>
-      id !== topoId && arvore.some((a) => a.id === topoId) ? [id] : [],
-    ),
-  ];
+  for (const [id, arvore] of visiveis) {
+    for (const ancestral of new Set(arvore.slice(1).map((a) => a.id)))
+      familias.get(ancestral)?.push(id);
+  }
+  return familias;
 }
 
 export type VinculoProcessual = { principalId: bigint; incidenteId: bigint };
