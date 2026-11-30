@@ -159,7 +159,7 @@ it("09/RN-EML-001 09/RN-EML-023: grava SMTP e assinatura juntos e preserva a sen
   expect(JSON.stringify(saida)).not.toContain(config.senha);
 });
 
-it("09/RN-APM-003 09/RN-APM-004 09/RN-APM-006 09/RN-APM-008: separa contadores, revalida caixa e limpa o envelope se o provedor falhar", async () => {
+it("11/RN-INT-001 11/RN-INT-002 09/RN-APM-003 09/RN-APM-004 09/RN-APM-006 09/RN-APM-008: revalida a caixa e limpa o envelope se o provedor falhar", async () => {
   vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
   const { id: escritorioId } = await criarEscritorio(dbTeste);
   const usuarioId = 1n;
@@ -194,6 +194,12 @@ it("09/RN-APM-003 09/RN-APM-004 09/RN-APM-006 09/RN-APM-008: separa contadores, 
     caixas: [{ id, nome: "Atendimento", email: null, pendentes: 20, naoLidos: 23 }],
   });
   await expect(solicitarConsultaApmail(ctx, "envelope")).resolves.toEqual(topo);
+  await dbTeste.update(apmailUsuario).set({ avisos: false })
+    .where(and(eq(apmailUsuario.escritorioId, escritorioId), eq(apmailUsuario.usuarioId, usuarioId)));
+  expect(await lerEnvelopeApmail(ctx)).toEqual({ situacao: "desligado" });
+  expect(await solicitarConsultaApmail(ctx, "envelope")).toEqual({ situacao: "desligado" });
+  await dbTeste.update(apmailUsuario).set({ avisos: true })
+    .where(and(eq(apmailUsuario.escritorioId, escritorioId), eq(apmailUsuario.usuarioId, usuarioId)));
   const [caixa] = await dbTeste.select().from(apmailConsulta).where(and(
     eq(apmailConsulta.escritorioId, escritorioId), eq(apmailConsulta.operacao, "caixa"),
   ));

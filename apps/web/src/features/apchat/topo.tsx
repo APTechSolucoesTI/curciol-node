@@ -1,6 +1,6 @@
 "use client";
 
-import type { TopoApchatDados } from "@curciol/core/apchat/topo";
+import type { TopoApchat, TopoApchatDados } from "@curciol/core/apchat/topo";
 import {
   Button,
   EmptyState,
@@ -30,6 +30,38 @@ type Item = {
 };
 
 export function BalaoApchat({
+  topo,
+  atualizar,
+}: {
+  topo: TopoApchat;
+  atualizar: () => void;
+}) {
+  if (topo.situacao === "ok")
+    return <BalaoApchatAtivo topo={topo} atualizar={atualizar} />;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={"APChat, " + topo.rotulo.toLowerCase()}
+        >
+          <MessageCircle aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-[min(22rem,calc(100vw-2rem))] space-y-2"
+      >
+        <h2 className="text-sm font-semibold">APChat · {topo.rotulo}</h2>
+        <p className="text-sm text-muted-foreground">{topo.motivo}</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function BalaoApchatAtivo({
   topo,
   atualizar,
 }: {

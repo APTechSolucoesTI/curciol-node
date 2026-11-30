@@ -43,8 +43,10 @@ No cadastro de cliente (fase 03), o botão "Enviar acesso ao portal" fica visív
 - `e2e/portal.spec.ts` valida o fluxo pelo cadastro, a timeline da família, a recusa do processo de outro cliente e o logout. Revisão visual em desktop claro, tablet escuro e celular escuro.
 
 ## Revisão da fase
-- [ ] Tabela RN-POR/PUB(11)/INT → teste.
+- [x] Tabela RN-POR/PUB(11)/INT → teste.
   - [x] RN-POR-001, RN-POR-002, RN-POR-003, RN-POR-004, RN-POR-005, RN-POR-006, RN-POR-007 e RN-POR-008 → testes de acesso, de conteúdo e `e2e/portal.spec.ts`.
   - [x] RN-PUB-001, RN-PUB-002, RN-PUB-003, RN-PUB-004, RN-PUB-005 e RN-PUB-006 → `e2e/portal.spec.ts` e `e2e/agenda.spec.ts`.
-  - [ ] RN-INT-001, RN-INT-002, RN-INT-003 e RN-INT-004 → conferir o comportamento e a cobertura das integrações APChat e APMail no relatório 11.
+  - [x] RN-INT-001, RN-INT-002, RN-INT-003 e RN-INT-004 → `apps/web/test/topo.test.ts`, `apps/web/test/email.test.ts` e `e2e/topo.spec.ts`.
+  - Relatório 04: RN-VIN-005, RN-VIN-006 e RN-VIN-007 em `packages/core/test/processos.test.ts`.
+  - Relatório 13: RN-SEG-001, RN-SEG-006, RN-SEG-008, RN-SEG-009, RN-SEG-012, RN-SEG-016, RN-SEG-017, RN-PERF-001 e RN-PERF-002 nas suítes de acesso, conteúdo e segurança HTTP.
 - [ ] Merge.

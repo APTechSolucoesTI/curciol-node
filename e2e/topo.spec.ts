@@ -1,6 +1,50 @@
 import { expect, test } from "@playwright/test";
 import { prepararConta } from "./fixtures-acesso";
 
+test("11/RN-INT-001 11/RN-INT-002: integrações indisponíveis explicam o motivo sem expor contadores", async ({
+  page,
+}) => {
+  await prepararConta(page);
+  await page.route("**/api/topo", (route) =>
+    route.fulfill({
+      json: {
+        notificacoes: { naoLidas: 0, itens: [] },
+        apchat: {
+          situacao: "sem_ligacao",
+          rotulo: "Indisponível",
+          motivo:
+            "Seu usuário não está vinculado a um usuário do APChat (Administração › Usuários das integrações).",
+        },
+        apmail: { situacao: "indisponivel", escritorioId: 1 },
+      },
+    }),
+  );
+  await page.route("**/api/apmail/*/envelope", (route) =>
+    route.fulfill({ json: { situacao: "indisponivel" } }),
+  );
+  await page.goto("/");
+  const apchat = page.getByRole("button", { name: "APChat, indisponível" });
+  await apchat.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "APChat · Indisponível" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Seu usuário não está vinculado", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Abrir no app" })).toHaveCount(
+    0,
+  );
+  await page.keyboard.press("Escape");
+  await expect(apchat).toBeFocused();
+  await page
+    .getByRole("button", { name: "APMail, fora de serviço" })
+    .press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "APMail · Fora de serviço" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir APMail" })).toHaveCount(0);
+});
+
 test("sino mostra a contagem e atualiza após marcar uma notificação", async ({
   page,
   context,

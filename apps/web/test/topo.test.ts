@@ -9,6 +9,7 @@ import {
 import { dbTeste } from "../../../packages/db/test/setup";
 import { notificar } from "@curciol/core/notificacoes";
 import { ApchatBancoFake } from "@curciol/integrations/apchat";
+import { abrirTicketApchat } from "@curciol/core/apchat/historico";
 import {
   apchatUsuario,
   apchatWebhookEvento,
@@ -50,6 +51,198 @@ const csrf = {
   "x-csrf-token": "token-teste",
   cookie: "curciol_csrf=token-teste",
 };
+
+it("11/RN-INT-001 11/RN-INT-002: explica o bloqueio do APChat sem retornar tickets nem contadores", async () => {
+  const ativa = await sessao();
+  const ctx = {
+    ...ativa,
+    agora: new Date("2026-11-28T12:00:00Z"),
+    requestId: "integracao",
+  };
+  const banco = new ApchatBancoFake();
+  const config = {
+    urlApi: "https://chat.example.test/a9877070-5d29-4ab9-8239-50699d6637d5",
+    urlBanco: "postgres://fake.example.test/apchat",
+    token: "teste",
+  };
+  let atual: typeof config | null = null;
+  let responde = true;
+  const deps = {
+    carregar: async () => atual,
+    abrirBanco: () => banco,
+    testarApi: async () => responde,
+  };
+  const ler = (s: number) =>
+    consultarTopoApchat(
+      {
+        ...ctx,
+        agora: new Date(ctx.agora.getTime() + s * 1000),
+      },
+      undefined,
+      deps,
+    );
+  const bloqueio = async (
+    s: number,
+    situacao: string,
+    motivo: string,
+    rotulo = "Indisponível",
+  ) => {
+    expect(await ler(s)).toEqual({ situacao, motivo, rotulo });
+  };
+  await bloqueio(
+    0,
+    "sem_integracao",
+    "A integração com o APChat não está configurada (Escritório › Configurações › APChat). Notificações e acessos bloqueados.",
+  );
+  atual = { ...config, urlBanco: "" };
+  await bloqueio(
+    1,
+    "sem_servidor",
+    "O servidor do APChat da URL do Escritório não tem banco cadastrado na Curciol. Notificações e acessos bloqueados.",
+  );
+  atual = { ...config, urlApi: "https://chat.example.test/sem-uuid" };
+  await bloqueio(
+    2,
+    "outra_empresa",
+    "A integração do Escritório (URL e token) não é da mesma empresa do banco do APChat ligado à Curciol. Notificações e acessos bloqueados até as duas configurações serem da mesma empresa.",
+  );
+  atual = config;
+  await bloqueio(
+    3,
+    "sem_ligacao",
+    "Seu usuário não está vinculado a um usuário do APChat (Administração › Usuários das integrações).",
+  );
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId: BigInt(ctx.escritorioId),
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const conferir = vi
+    .spyOn(banco, "integracaoDaEmpresa")
+    .mockRejectedValueOnce(Object.assign(new Error(), { code: "42883" }));
+  await bloqueio(
+    4,
+    "sem_conferencia",
+    "Não foi possível conferir se a integração do Escritório é da mesma empresa do banco do APChat (as funções da Curciol no APChat precisam ser atualizadas). Notificações e acessos bloqueados.",
+  );
+  responde = false;
+  await bloqueio(
+    64,
+    "erro",
+    "O APChat não está respondendo. Notificações e acessos ficam bloqueados até a conexão voltar.",
+    "Fora de serviço",
+  );
+  responde = true;
+  await bloqueio(
+    124,
+    "sem_atendente",
+    "O usuário do APChat vinculado a você não existe mais no APChat (Administração › Usuários das integrações).",
+  );
+  await dbTeste
+    .update(apchatUsuario)
+    .set({ avisos: false })
+    .where(eq(apchatUsuario.escritorioId, BigInt(ctx.escritorioId)));
+  expect(await ler(125)).toBeNull();
+  expect(conferir).toHaveBeenCalledTimes(3);
+  banco.programar("conferirTicket", [
+    {
+      ticket: { id: 7, status: "closed", whatsappId: 14 },
+      acessos: { existe: true, canais: [14] },
+      config: {},
+      carteira: [],
+    },
+  ]);
+  const clique = { ...ctx, agora: new Date(ctx.agora.getTime() + 126_000) };
+  await expect(abrirTicketApchat(clique, 7, undefined, deps)).resolves.toBe(
+    "web+apchat://ticket/7",
+  );
+  responde = false;
+  await expect(
+    abrirTicketApchat(clique, 7, undefined, deps),
+  ).rejects.toMatchObject({
+    status: 404,
+    message:
+      "O APChat não está respondendo. Notificações e acessos ficam bloqueados até a conexão voltar.",
+  });
+});
+
+it("11/RN-INT-003: confere a empresa por 60 segundos e separa as mudanças de conexão", async () => {
+  const ativa = await sessao();
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId: BigInt(ativa.escritorioId),
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const banco = new ApchatBancoFake();
+  const conferir = vi
+    .spyOn(banco, "integracaoDaEmpresa")
+    .mockResolvedValue(false);
+  let urlBanco = "postgres://fake.example.test/a";
+  const deps = {
+    carregar: async () => ({
+      urlApi: "https://chat.example.test/a9877070-5d29-4ab9-8239-50699d6637d5",
+      token: "teste",
+      urlBanco,
+    }),
+    abrirBanco: () => banco,
+    testarApi: vi.fn(async () => true),
+  };
+  const ler = (s: number) =>
+    consultarTopoApchat(
+      {
+        ...ativa,
+        agora: new Date(Date.UTC(2026, 10, 28, 12, 0, s)),
+        requestId: "empresa",
+      },
+      undefined,
+      deps,
+    );
+  expect(await ler(0)).toMatchObject({ situacao: "outra_empresa" });
+  await ler(59);
+  expect(conferir).toHaveBeenCalledTimes(1);
+  await ler(60);
+  expect(conferir).toHaveBeenCalledTimes(2);
+  urlBanco = "postgres://fake.example.test/b";
+  await ler(61);
+  expect(conferir).toHaveBeenCalledTimes(3);
+  expect(deps.testarApi).not.toHaveBeenCalled();
+});
+
+it("11/RN-INT-004: conserva os acessos por 300 segundos e usa o último conhecido durante falha", async () => {
+  const ativa = await sessao();
+  await dbTeste.insert(apchatUsuario).values({
+    escritorioId: BigInt(ativa.escritorioId),
+    usuarioId: 1n,
+    apchatUsuarioId: 9n,
+    apchatServidor: "chat.example.test",
+  });
+  const banco = new ApchatBancoFake();
+  const ler = (s: number) =>
+    consultarTopoApchat(
+      {
+        ...ativa,
+        agora: new Date(Date.UTC(2026, 10, 28, 12, 0, s)),
+        requestId: "acessos",
+      },
+      { banco, servidor: "chat.example.test" },
+    );
+  banco.programar("ticketsAbertosComUltima", [
+    { id: 7, status: "pending", whatsappId: 14 },
+  ]);
+  banco.programar("acessos", [{ existe: true, canais: [14] }]);
+  const acessos = vi.spyOn(banco, "acessos");
+  expect(await ler(0)).toMatchObject({ pendentes: [{ id: 7 }] });
+  expect(await ler(299)).toMatchObject({ pendentes: [{ id: 7 }] });
+  expect(acessos).toHaveBeenCalledTimes(1);
+  acessos.mockRejectedValueOnce(new Error("falha simulada"));
+  expect(await ler(300)).toMatchObject({ pendentes: [{ id: 7 }] });
+  expect(acessos).toHaveBeenCalledTimes(2);
+  banco.programar("acessos", []);
+  expect(await ler(301)).toMatchObject({ situacao: "sem_atendente" });
+  expect(acessos).toHaveBeenCalledTimes(3);
+});
 
 it("08/RN-RS-012 08/RN-VI-001: esconde confirmação pendente e revalida o ticket ao abrir no app", async () => {
   const ativa = await sessao();

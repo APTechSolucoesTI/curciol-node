@@ -13,14 +13,16 @@ export type LeituraCanal = Pick<
 >;
 const diaEmMs = 24 * 60 * 60 * 1000;
 
+export function idIntegracaoApchat(urlApi: string) {
+  const id = new URL(urlApi).pathname.split("/").filter(Boolean).at(-1);
+  return id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(id)
+    ? id
+    : null;
+}
+
 export function criarBancoApchat(config: ConfiguracaoApchat | null) {
-  const integracaoId =
-    config && new URL(config.urlApi).pathname.split("/").filter(Boolean).at(-1);
-  if (
-    !config?.urlBanco ||
-    !integracaoId ||
-    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(integracaoId)
-  )
+  const integracaoId = config && idIntegracaoApchat(config.urlApi);
+  if (!config?.urlBanco || !integracaoId)
     throw new ErroNegocio(
       "whatsapp_configuracao",
       "Confira a configuração do banco do APChat deste escritório.",
