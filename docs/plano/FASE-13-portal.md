@@ -49,4 +49,4 @@ No cadastro de cliente (fase 03), o botão "Enviar acesso ao portal" fica visív
   - [x] RN-INT-001, RN-INT-002, RN-INT-003 e RN-INT-004 → `apps/web/test/topo.test.ts`, `apps/web/test/email.test.ts` e `e2e/topo.spec.ts`.
   - Relatório 04: RN-VIN-005, RN-VIN-006 e RN-VIN-007 em `packages/core/test/processos.test.ts`.
   - Relatório 13: RN-SEG-001, RN-SEG-006, RN-SEG-008, RN-SEG-009, RN-SEG-012, RN-SEG-016, RN-SEG-017, RN-PERF-001 e RN-PERF-002 nas suítes de acesso, conteúdo e segurança HTTP.
-- [ ] Merge.
+- [x] Merge local `cbf7468`, com suíte completa e cobertura de RN verificadas na `main`.
