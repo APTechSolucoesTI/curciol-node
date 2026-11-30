@@ -100,6 +100,7 @@
 | 2026-11-28 | 13.3 | Telas responsivas, primeiro acesso, recuperação, acesso delegado e fluxo de envio pelo cadastro do cliente. Lint, typecheck, 669 testes, build e 33 E2E passaram. O fechamento da fase começa pela cobertura RN-INT do relatório 11. | feat(portal): entregar as telas e o fluxo de acesso do cliente |
 | 2026-11-30 | Revisão 13 | 672 testes, build e 34 E2E passaram na branch. O verificador confirmou 18/18 regras do relatório 11, 9/9 do 04 e 9/9 do 13 no escopo da fase. | fix(integracoes): concluir a revisão de acesso do portal |
 | 2026-11-30 | Merge 13 | Após o merge local `cbf7468`, lint, typecheck, 672 testes, build, 34 E2E e a cobertura das regras dos relatórios 11, 04 e 13 passaram na main. | docs(plano): registrar a validação da fase 13 na main |
+| 2026-11-30 | 14.1 | CLI, ordem das etapas, schemas de migração, mapas versionados e recarga transacional com ajuste das identities. Lint, typecheck, 677 testes e build passaram. A repetição em série eliminou a disputa pela trava de testes entre web e worker. | feat(etl): estruturar a execução da migração |
 
 ## Autorrevisão da fase 13
 

@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "e2e": "pnpm -r --if-present e2e",
+    "etl": "pnpm --filter @curciol/etl cli",
     "db:generate": "pnpm --filter @curciol/db --if-present db:generate",
     "db:migrate": "pnpm --filter @curciol/db --if-present db:migrate",
     "db:seed": "pnpm --filter @curciol/web db:seed"

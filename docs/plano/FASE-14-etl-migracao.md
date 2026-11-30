@@ -15,7 +15,9 @@ Schemas no destino: `legacy` (cópia bruta), `etl` (mapas, `etl.quarentena` e `e
 
 Cada etapa é idempotente: `TRUNCATE ... CASCADE` do domínio no destino, depois `INSERT ... SELECT` ou um lote em TypeScript, e por fim o `setval` das identities.
 
-- [ ] Commit.
+A CLI usa `ETL_DESTINO_DATABASE_URL` e lê a cópia bruta já restaurada no schema `legacy`. O executor trava o destino e confirma toda a seleção na mesma transação. Refazer uma etapa com tabelas em `public` pode esvaziar dependentes via `CASCADE`, por isso a recarga deve prosseguir com as etapas seguintes. O executor recusa uma seleção com etapas ainda sem importador antes de alterar o banco. A quarentena do domínio é refeita a cada recarga e a conferência completa entra em 14.4.
+
+- [x] Commit.
 
 ## Tarefa 14.2 — Transformações padrão
 Aplicar as do relatório 12 §7.5:

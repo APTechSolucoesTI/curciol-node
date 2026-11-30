@@ -1,0 +1,62 @@
+import type { Sql, TransactionSql } from "postgres";
+import { ErroEtl } from "./erro.ts";
+import type { Etapa } from "./etapas/tipos.ts";
+import { prepararEstrutura } from "./estrutura.ts";
+
+export async function importarEtapa(tx: TransactionSql, etapa: Etapa) {
+  if (!etapa.importar)
+    throw new ErroEtl(
+      `Etapa ${etapa.numero} (${etapa.nome}) ainda sem importador.`,
+    );
+  // As tabelas do domínio são declaradas em código, em public.
+  for (const tabela of etapa.tabelas ?? []) {
+    await tx`truncate table public.${tx(tabela)} restart identity cascade`;
+    await tx`delete from etl.quarentena where tabela = ${tabela}`;
+    await tx`delete from etl.diferencas where tabela = ${tabela}`;
+  }
+  await etapa.importar(tx);
+  for (const tabela of etapa.tabelas ?? []) {
+    const [resultado] = await tx<{ sequencia: string | null }[]>`
+      select pg_get_serial_sequence(format('%I.%I', 'public', ${tabela}::text), 'id') as sequencia
+      from information_schema.columns
+      where table_schema = 'public' and table_name = ${tabela}
+        and column_name = 'id' and is_identity = 'YES'
+    `;
+    if (resultado?.sequencia) {
+      await tx`
+        select setval(${resultado.sequencia}::regclass, greatest(coalesce(max(id), 0) + 1, 1), false)
+        from public.${tx(tabela)}
+      `;
+    }
+  }
+}
+
+export async function executarEtapas(
+  db: Sql,
+  etapas: readonly Etapa[],
+  informar: (texto: string) => void,
+) {
+  const indisponiveis = etapas.filter(({ importar }) => !importar);
+  if (indisponiveis.length) {
+    throw new ErroEtl(
+      `Etapas ainda sem importador: ${indisponiveis.map(({ numero }) => numero).join(", ")}.`,
+    );
+  }
+  await db.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(140100001)`;
+    await prepararEstrutura(tx);
+    for (const etapa of etapas) {
+      try {
+        await importarEtapa(tx, etapa);
+      } catch (erro) {
+        if (erro instanceof ErroEtl) throw erro;
+        throw new ErroEtl(
+          `Falha na etapa ${etapa.numero} (${etapa.nome}). Revise o esquema e os dados da cópia bruta.`,
+        );
+      }
+    }
+  });
+  for (const etapa of etapas) {
+    informar(`Etapa ${etapa.numero} (${etapa.nome}) concluída.`);
+  }
+}
