@@ -104,6 +104,16 @@
 | 2026-12-01 | 14.2 | Carga e transformações dos domínios, históricos filtrados por retenção, credenciais protegidas, valores decimais e quarentena. A carga do esquema legado fictício foi repetida duas vezes. Lint, typecheck, 681 testes e build passaram. As decisões de escopo e mapeamento estão em PEND-093 a PEND-095. | feat(etl): transformar e importar os dados legados |
 | 2026-12-01 | 14.3 | Cópia privada com SHA-256, atualização de fotos, documentos, anexos e assinaturas, quarentena de referências inválidas e reversão de arquivos novos em caso de falha. Lint, typecheck, 684 testes e build passaram. | feat(etl): copiar e vincular arquivos legados |
 | 2026-12-01 | 14.4 | Relatório Markdown com contagens, valores e saldos, levantamentos, percentuais e amostra do portal. A carga fictícia passou após aceitar a quarentena e reprovou com diferença de um centavo, percentual incompleto e visibilidade divergente. Lint, typecheck, 686 testes e build passaram. | feat(etl): conferir a migração com relatório auditável |
+| 2026-12-01 | 14.5 | Ensaio com restauração, migrações, carga e conferência em 31 segundos, sem divergências, em banco local com dados fictícios. Roteiro registrado. Lint, typecheck, 689 testes, build e 34 E2E passaram. | feat(etl): ensaiar a virada com tempos por etapa |
+
+## Autorrevisão da fase 14
+
+- A CLI carrega os 11 domínios na ordem do plano. As etapas validam os mapas antes de avançar, preservam IDs, ajustam as identidades e registram arredondamentos e exceções. A suíte cobre repetição da carga e reversão transacional.
+- A revisão do relatório 12 §9 confirmou o escopo por escritório, a retenção de auditoria por cinco anos e acesso por 12 meses, os descartes de materiais e formulários, os hashes e a tolerância monetária zero. O §10 é o inventário de fontes, que inclui os DDLs usados nas fixtures. A conferência reprova tabelas de origem com dados sem mapa e quarentena sem aceite.
+- O ensaio local restaurou o PostgreSQL de teste do zero, aplicou migrações, carregou os domínios e aprovou o relatório em 31 segundos. Os três arquivos copiados foram conferidos por SHA-256. O roteiro registra a medição com dados fictícios e deixa a homologação com o volume real para a tarefa 15.5.
+- PEND-093 registra a atribuição dos domínios sem unidade e a ordem de limpeza. PEND-094 mantém a conferência da matriz efetiva de acesso em homologação. PEND-095 registra a representação decimal do indexador. O expurgo recorrente dos logs permanece na 15.1, conforme PEND-020.
+- O verificador do relatório 12 identificou zero RNs numeradas. O recorte transversal do relatório 13 confirmou uma regra coberta, 13/RN-SEG-007, com zero descartes e zero regras sem cobertura.
+- A branch passou em lint, typecheck, 689 testes automatizados, build e 34 E2E. O build local usou as fontes substitutas para rodar sem acesso a serviços externos.
 
 ## Autorrevisão da fase 13
 

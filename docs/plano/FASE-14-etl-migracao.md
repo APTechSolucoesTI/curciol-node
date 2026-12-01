@@ -40,6 +40,7 @@ Mais as transformações específicas de `MUDANCAS`:
 **Descartar:** `bkp_*`, `tmp_documento`, as tabelas de materiais e formulários, `system_sql_log`, `system_request_log` e as tabelas de documentos do Mad Builder. O log de alterações (`system_change_log`) migra para `auditoria` só nos últimos 5 anos; o log de acesso, só nos últimos 12 meses.
 
 **Testes:** cada transformação com linhas fictícias, num banco legado de teste montado a partir de `docs/banco/curciol-schema.sql`, somente com dados fictícios.
+O teste `13/RN-SEG-007` cobre a preservação dos hashes bcrypt e a sinalização dos hashes MD5.
 
 As duas etapas com vínculos para dados já importados limpam o domínio em ordem de dependência, conforme PEND-093. Os controllers confirmados recebem o mapa de consulta em PEND-094. O complemento do indexador usa decimal canônico no campo textual atual, conforme PEND-095. As referências de arquivo e os metadados que dependem delas seguem na tarefa 14.3.
 
@@ -70,4 +71,6 @@ A conferência é somente leitura e usa a mesma trava da carga. Os valores da or
 ## Tarefa 14.5 — Ensaio cronometrado
 Um script `tools/etl/ensaio.sh` que roda tudo do zero e mede o tempo. Documente em `docs/plano/ROTEIRO-VIRADA.md` o tempo medido e os passos.
 
-- [ ] Commit e merge.
+O ensaio restaura um dump custom do schema `legacy` consolidado em staging, aplica as migrações, executa a carga e gera a conferência. O roteiro registra a aprovação do ensaio local com dados fictícios em 31 segundos.
+
+- [x] Commit e merge.
