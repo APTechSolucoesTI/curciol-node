@@ -114,6 +114,7 @@
 - PEND-093 registra a atribuição dos domínios sem unidade e a ordem de limpeza. PEND-094 mantém a conferência da matriz efetiva de acesso em homologação. PEND-095 registra a representação decimal do indexador. O expurgo recorrente dos logs permanece na 15.1, conforme PEND-020.
 - O verificador do relatório 12 identificou zero RNs numeradas. O recorte transversal do relatório 13 confirmou uma regra coberta, 13/RN-SEG-007, com zero descartes e zero regras sem cobertura.
 - A branch passou em lint, typecheck, 689 testes automatizados, build e 34 E2E. O build local usou as fontes substitutas para rodar sem acesso a serviços externos.
+- O merge local `33de6ae` passou na `main` em lint, typecheck, 689 testes, build, 34 E2E e nos verificadores dos relatórios 12 e 13.
 
 ## Autorrevisão da fase 13
 
