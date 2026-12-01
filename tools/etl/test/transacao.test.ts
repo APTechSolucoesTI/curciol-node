@@ -1,10 +1,20 @@
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import postgres from "postgres";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ErroEtl } from "../src/erro.ts";
 import { lookups } from "../src/etapas/01-lookups.ts";
+import { etapas } from "../src/etapas/index.ts";
+import { verificarSenha } from "@curciol/core/acesso";
+import { decifrar } from "@curciol/core/cripto";
 import { executarEtapas } from "../src/executar.ts";
 import { mapas } from "../src/mapas/index.ts";
+import {
+  registrarArredondamentos,
+  transformarColuna,
+} from "../src/transformacoes-sql.ts";
+import { copiarTabela } from "../src/copiar-tabela.ts";
 
 const env = new URL("../../../.env", import.meta.url);
 if (existsSync(env)) process.loadEnvFile(env);
@@ -21,10 +31,420 @@ if (
 ) {
   throw new Error("Use o PostgreSQL isolado de testes para validar o ETL.");
 }
-const db = postgres(url.href, { max: 1, onnotice: () => undefined });
-afterAll(() => db.end());
+const db = postgres(url.href, {
+  max: 1,
+  prepare: false,
+  onnotice: () => undefined,
+});
+vi.stubEnv("APP_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+beforeAll(async () => {
+  await db`select pg_advisory_lock(1270015433)`;
+}, 120_000);
+afterAll(async () => {
+  await db.end();
+  vi.unstubAllEnvs();
+});
 
 describe("transação do ETL", () => {
+  it("copia um lote tolerando registros inválidos e identifica o motivo da quarentena", async () => {
+    const fim = new ErroEtl("Fim da fixture de lote.");
+    await expect(
+      executarEtapas(
+        db,
+        [
+          {
+            numero: "00",
+            nome: "fixture-de-lote",
+            async importar(tx) {
+              await tx`create table legacy.etl_fixture_lote (id integer, ativo character(1), valor double precision,
+              revisado character(1), data_criacao timestamp without time zone)`;
+              await tx`create table public.etl_fixture_lote (id bigint primary key, escritorio_id bigint not null,
+          ativo boolean not null, valor numeric(14,2) not null check (valor >= 0), revisado boolean, criado_em timestamptz)`;
+              await tx`insert into legacy.etl_fixture_lote values
+          (1, 'S', 1.255, null, '2024-01-10 07:30'), (2, 'F', -3, null, null),
+          (3, 'X', 0, null, null), (4, 'F', 4, 'N', null), (5, 'S', 'NaN', null, null),
+          (6, 'S', 8, 'X', null)`;
+              await copiarTabela(tx, { origem: "etl_fixture_lote" }, "4");
+              expect(
+                await tx`select id::text, ativo, valor::text from public.etl_fixture_lote where escritorio_id = 4 order by id`,
+              ).toEqual([
+                { id: "1", ativo: true, valor: "1.26" },
+                { id: "4", ativo: false, valor: "4.00" },
+              ]);
+              expect(
+                await tx`select legacy_id from etl.quarentena where tabela = 'etl_fixture_lote' order by legacy_id`,
+              ).toEqual([
+                { legacy_id: "2" },
+                { legacy_id: "3" },
+                { legacy_id: "5" },
+                { legacy_id: "6" },
+              ]);
+              throw fim;
+            },
+          },
+        ],
+        () => expect.unreachable("A fixture deve reverter."),
+      ),
+    ).rejects.toBe(fim);
+  });
+
+  it("13/RN-SEG-007: reimporta os domínios a partir do esquema legado, preserva bcrypt e sinaliza MD5", async () => {
+    const dump = await readFile(
+      new URL("../../../docs/banco/curciol-schema.sql", import.meta.url),
+      "utf8",
+    );
+    const dumpLog = await readFile(
+      new URL("../../../docs/banco/curciol_log-schema.sql", import.meta.url),
+      "utf8",
+    );
+    const fim = new ErroEtl("Fim da fixture de usuários.");
+    const carga = executarEtapas(
+      db,
+      [
+        {
+          numero: "00",
+          nome: "legado-de-equipe",
+          async importar(tx) {
+            const tabelas = new Set([
+              "estado",
+              "cidade",
+              "escritorio",
+              "system_users",
+              "system_user_unit",
+              "system_group",
+              "system_user_group",
+              "system_program",
+              "system_group_program",
+              "system_user_program",
+              "email_config",
+              "pessoa",
+              "pessoa_contato",
+              "grupo",
+              "pessoa_grupo",
+              "tipo_pessoa",
+              "sexo",
+              "nacionalidade",
+              "estado_civil",
+              "tipo_profissional",
+              "situacao_profissional",
+              ...Object.keys(mapas),
+              ...etapas
+                .filter(({ numero }) => numero >= "03" && numero <= "10")
+                .flatMap(({ tabelas }) => tabelas ?? []),
+            ]);
+            tabelas.delete("pessoa_papel_tipo");
+            tabelas.delete("portal_acesso");
+            tabelas.delete("auditoria");
+            tabelas.delete("log_acesso");
+            for (const tabela of tabelas) {
+              const definicao = new RegExp(
+                `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
+              ).exec(dump)?.[0];
+              if (!definicao)
+                throw new Error(`DDL ausente no dump para ${tabela}.`);
+              await tx.unsafe(
+                definicao.replace(
+                  "CREATE TABLE public.",
+                  "CREATE TABLE legacy.",
+                ),
+              );
+            }
+            for (const tabela of ["system_access_log", "system_change_log"]) {
+              const definicao = new RegExp(
+                `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
+              ).exec(dumpLog)?.[0];
+              if (!definicao)
+                throw new Error(`DDL de log ausente no dump para ${tabela}.`);
+              await tx.unsafe(
+                definicao.replace(
+                  "CREATE TABLE public.",
+                  "CREATE TABLE legacy.",
+                ),
+              );
+            }
+            await tx`insert into legacy.system_access_log (id, login, login_time, access_ip) values
+            (90, 'equipe.ficticia', now() at time zone 'America/Sao_Paulo' - interval '11 months', '192.0.2.1'),
+            (91, 'equipe.ficticia', now() at time zone 'America/Sao_Paulo' - interval '13 months', '192.0.2.2')`;
+            await tx`insert into legacy.system_change_log (id, logdate, login, tablename, pkvalue, operation, columnname, newvalue) values
+            (92, now() at time zone 'America/Sao_Paulo' - interval '59 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'senha', 'não exportar'),
+            (93, now() at time zone 'America/Sao_Paulo' - interval '61 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'nome', 'nunca importar')`;
+            await tx`insert into legacy.estado (id, nome, sigla) values (1, 'São Paulo', 'SP')`;
+            await tx`insert into legacy.cidade (id, estado_id, nome, codigo_ibge)
+            values (1, 1, 'Cidade Fictícia', '9999999')`;
+            await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep)
+            values (4, 10, 1, 'Equipe Fictícia', '00.000.000/0001-01', '(19) 90000-0001', 'equipe@example.invalid', 'Rua Teste', 'Bairro', '00000-000')`;
+            await tx`update legacy.escritorio set url_apmail = 'https://example.invalid',
+            token_apmail = 'token-testemunha', apmail_email_integracao = 'equipe@example.invalid' where id = 4`;
+            await tx`insert into legacy.email_config (id, escritorio_id, port, username, password, host, from_email, from_name, smtp_auth)
+            values (77, 4, '587', 'equipe@example.invalid', 'senha-smtp-teste', 'example.invalid',
+              'equipe@example.invalid', 'Equipe Fictícia', 'T')`;
+            await tx`insert into legacy.system_users (id, name, login, password, active, system_unit_id)
+            values (5, 'Conta de teste', 'equipe.ficticia', ${"$2y$10$" + "A".repeat(53)}, 'Y', 10),
+              (6, 'Outra conta', 'outra.ficticia', 'd41d8cd98f00b204e9800998ecf8427e', 'Y', 10)`;
+            await tx`insert into legacy.system_group (id, name) values (1, 'Admin')`;
+            await tx`insert into legacy.system_user_group (id, system_group_id, system_user_id) values (20, 1, 5)`;
+            await tx`insert into legacy.system_program (id, name, controller) values (42, 'Clientes', 'ClienteList')`;
+            await tx`insert into legacy.system_group_program (id, system_group_id, system_program_id)
+            values (51, 1, 42), (52, 1, 9999)`;
+            await tx`insert into legacy.system_user_program (id, system_user_id, system_program_id) values (53, 6, 42)`;
+            await tx`insert into legacy.tipo_pessoa (id, nome) values (1, 'Física')`;
+            await tx`insert into legacy.grupo (id, nome, cor) values (2, 'Cliente', '#ffffff')`;
+            await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, cpf_cnpj, telefone, usuario, senha, idapchat)
+            values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', 'portal-ficticio', 'senha fictícia', 81)`;
+            await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2)`;
+            await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, principal, idapchat)
+            values (32, 21, '(19) 90000-0003', 'S', 82)`;
+            await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
+            await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa)
+            values (101, 1, '0000000-00.2020.0.00.0000', 100.055), (102, 1, '0000000-01.2020.0.00.0000', 1)`;
+            await tx`insert into legacy.tipos_requisicao_pagamento (id, nome) values (2, 'RPV')`;
+            await tx`insert into legacy.status_requisicao_pagamento (id, nome) values (5, 'Depositado')`;
+            await tx`insert into legacy.requisicao_pagamento (id, processo_id, tipos_requisicao_pagamento_id) values (103, 101, 2)`;
+            await tx`insert into legacy.requisicao_pagamento_cliente (id, pessoa_id, entidade_devedora_id,
+            requisicao_pagamento_id, status_requisicao_pagamento_id) values (104, 21, 21, 103, 5)`;
+            await tx`insert into legacy.requisicao_pagamento_etapa2 (id, requisicao_pagamento_cliente_id, processo_filho_id,
+            protocolo_depre_entidade_devedora, numero_depre_entidade_devedora)
+            values (105, 104, 102, '2020-02-29', ' 000042/2020 ')`;
+            await tx`insert into legacy.contrato (id, escritorio_id, numero, objeto)
+            values (110, 4, '2020-01', 'Contrato fictício')`;
+            await tx`insert into legacy.contrato_pagamento_opcao (id, nome, recebe_indexador, descricao1, descricaon)
+            values (3, 'Percentual', 'S', 'Uma parcela', 'Parcelas')`;
+            await tx`insert into legacy.contrato_pagamento_parcela (id, contrato_id, contrato_opcao_pagamento_id, complemento_indexador)
+            values (111, 110, 3, ' 17,5% ')`;
+            await tx`insert into legacy.procedimento (id, nome, cor) values (1, 'Consulta', '#112233')`;
+            await tx`insert into legacy.tipo_atendimento (id, nome) values (1, 'Agendado'), (2, 'Avulso')`;
+            await tx`insert into legacy.atendimento (id, cliente_id, profissional_id, tipo_atendimento_id, valor_total)
+            values (60, 21, 21, 2, 99)`;
+            await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
+            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02)`;
+            await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
+            await tx`insert into legacy.categoria_conta (id, tipo_conta_id, nome) values (1, 1, 'Receita de serviços')`;
+            await tx`insert into legacy.tipo_doc_financeiro_padrao (id, nome) values (2, 'Manual')`;
+            await tx`insert into legacy.tipo_documento_financeiro (id, tipo_conta_id, nome, padrao_id) values (4,1,'Manual',2)`;
+            await tx`insert into legacy.tipo_pagamento (id, nome) values (1, 'PIX')`;
+            await tx`insert into legacy.conta (id, pessoa_id, categoria_conta_id, tipo_conta_id, escritorio_id,
+            tipo_documento_financeiro_id, data_emissao, descricao, total_conta, tipo_lancamento)
+            values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S')`;
+            await tx`insert into legacy.lancamento (id, conta_id, tipo_pagamento_id, dt_vencimento, valor, anterior_publicacao, recebido_sem_repasse)
+            values (71, 70, 1, '2026-02-10', 20.125, true, 10.25)`;
+          },
+        },
+        ...etapas.filter(({ numero }) => numero <= "10"),
+        ...etapas.filter(({ numero }) => numero <= "10"),
+        {
+          numero: "03",
+          nome: "conferir-equipe",
+          async importar(tx) {
+            const pessoas =
+              await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
+            from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id
+            where ue.escritorio_id = 4 order by u.id`;
+            expect(pessoas).toEqual([
+              {
+                login: "equipe.ficticia",
+                senha_algoritmo: "bcrypt_legado",
+                precisa_redefinir: false,
+                ativo: true,
+                padrao: true,
+              },
+              {
+                login: "outra.ficticia",
+                senha_algoritmo: "md5_legado",
+                precisa_redefinir: true,
+                ativo: true,
+                padrao: true,
+              },
+            ]);
+            expect(
+              await tx`select p.codigo from public.usuario_grupo ug
+            join public.grupo_programa gp on gp.grupo_id = ug.grupo_id
+            join public.programa p on p.id = gp.programa_id where ug.usuario_id = 5`,
+            ).toEqual([{ codigo: "pessoas.clientes" }]);
+            expect(
+              await tx`select p.codigo, up.acoes from public.usuario_programa up
+            join public.programa p on p.id = up.programa_id where up.usuario_id = 6`,
+            ).toEqual([{ codigo: "pessoas.clientes", acoes: ["ver"] }]);
+            expect(
+              await tx`select nome, cpf_cnpj, telefone, idapchat::text from public.pessoa
+            where escritorio_id = 4 and id = 21`,
+            ).toEqual([
+              {
+                nome: "José",
+                cpf_cnpj: "01234567890",
+                telefone: "5519900000002",
+                idapchat: "81",
+              },
+            ]);
+            expect(
+              await tx`select idapchat::text, principal from public.pessoa_contato
+            where escritorio_id = 4 and id = 32`,
+            ).toEqual([{ idapchat: "82", principal: true }]);
+            const [portal] =
+              await tx`select login, senha_hash, senha_algoritmo from public.portal_acesso
+            where escritorio_id = 4 and pessoa_id = 21`;
+            expect(portal.login).toBe("01234567890");
+            expect(portal.senha_algoritmo).toBe("argon2id");
+            expect(
+              await verificarSenha(
+                {
+                  senhaHash: portal.senha_hash,
+                  senhaAlgoritmo: portal.senha_algoritmo,
+                  precisaRedefinir: false,
+                },
+                "senha fictícia",
+              ),
+            ).toEqual({ ok: true });
+            const integracoes =
+              await tx`select tipo, config, segredo_cifrado from public.escritorio_integracao
+            where escritorio_id = 4 order by tipo`;
+            expect(
+              integracoes.map(({ tipo, config, segredo_cifrado }) => ({
+                tipo,
+                config,
+                segredo: decifrar(segredo_cifrado),
+              })),
+            ).toEqual([
+              {
+                tipo: "apmail",
+                config: {
+                  baseUrl: "https://example.invalid",
+                  emailIntegracao: "equipe@example.invalid",
+                },
+                segredo: "token-testemunha",
+              },
+              {
+                tipo: "smtp",
+                config: {
+                  host: "example.invalid",
+                  porta: 587,
+                  usuario: "equipe@example.invalid",
+                  emailRemetente: "equipe@example.invalid",
+                  nomeRemetente: "Equipe Fictícia",
+                },
+                segredo: JSON.stringify({ senha: "senha-smtp-teste" }),
+              },
+            ]);
+            expect(
+              await tx`select id::text, usuario_id::text from public.log_acesso where escritorio_id = 4 order by id`,
+            ).toEqual([{ id: "90", usuario_id: "5" }]);
+            expect(
+              await tx`select id::text, acao, depois from public.auditoria where escritorio_id = 4 order by id`,
+            ).toEqual([
+              { id: "92", acao: "alterar", depois: { coluna: "senha" } },
+            ]);
+            expect(
+              await tx`select protocolo_depre_numero, protocolo_depre_data::text
+            from public.requisicao_pagamento_etapa2 where escritorio_id = 4 and id = 105`,
+            ).toEqual([
+              {
+                protocolo_depre_numero: "000042/2020",
+                protocolo_depre_data: "2020-02-29",
+              },
+            ]);
+            expect(
+              await tx`select valor_total::text from public.atendimento where escritorio_id = 4 and id = 60`,
+            ).toEqual([{ valor_total: "30.55" }]);
+            expect(
+              await tx`select complemento_indexador from public.contrato_pagamento_parcela
+            where escritorio_id = 4 and id = 111`,
+            ).toEqual([{ complemento_indexador: "17.5" }]);
+            expect(
+              await tx`select valor::text, valor_total::text, anterior_publicacao, recebido_sem_repasse::text
+            from public.lancamento where escritorio_id = 4 and id = 71`,
+            ).toEqual([
+              {
+                valor: "20.13",
+                valor_total: "20.13",
+                anterior_publicacao: true,
+                recebido_sem_repasse: "10.25",
+              },
+            ]);
+            expect(
+              await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,
+            ).toEqual([{ tabela: "system_group_program", legacy_id: "52" }]);
+            expect(
+              await tx`select valor_legado::text, valor_novo::text from etl.diferencas
+            where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
+            ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
+            throw fim;
+          },
+        },
+      ],
+      () => expect.unreachable("A fixture deve reverter."),
+    );
+    await carga.then(
+      () => expect.unreachable("A fixture deve reverter."),
+      (erro: unknown) => {
+        if (erro !== fim) throw erro;
+      },
+    );
+  }, 60000);
+
+  it("normaliza dados brutos com os tipos do dump e registra diferenças em dinheiro", async () => {
+    const fim = new ErroEtl("Fim da fixture.");
+    await expect(
+      executarEtapas(
+        db,
+        [
+          {
+            numero: "00",
+            nome: "transformacoes-ficticias",
+            async importar(tx) {
+              await tx`create table legacy.atendimento_procedimento
+          (id integer not null, valor double precision, quantidade double precision not null)`;
+              await tx`insert into legacy.atendimento_procedimento values
+          (1, 10.005, 2), (2, 7.0000001, 1), (3, -4.125, 1)`;
+              await registrarArredondamentos(
+                tx,
+                "atendimento_procedimento",
+                "valor",
+                2,
+              );
+              const diferencas = await tx`
+          select legacy_id, valor_novo::text from etl.diferencas
+          where tabela = 'atendimento_procedimento' order by legacy_id
+        `;
+              expect(diferencas).toEqual([
+                { legacy_id: "1", valor_novo: "10.01" },
+                { legacy_id: "3", valor_novo: "-4.13" },
+              ]);
+              await tx`create table legacy.pessoa (
+          nome varchar(255) not null, cpf_cnpj varchar(14),
+          aceita_receber_mensagen_whatsapp character(1) not null,
+          data_criacao timestamp without time zone)`;
+              await tx`insert into legacy.pessoa values
+          (${"Jose\u0301"}, '012.345.678-90', 'T', '2020-01-10 07:00:00'),
+          ('Teste', ' ', 'X', null)`;
+              const linhas = await tx`
+          select ${transformarColuna(tx, "nome", "nfc")} as nome,
+            ${transformarColuna(tx, "cpf_cnpj", "digitos")} as documento,
+            ${transformarColuna(tx, "aceita_receber_mensagen_whatsapp", "booleano")} as whatsapp,
+            to_char(${transformarColuna(tx, "data_criacao", "hora-sp")} at time zone 'UTC', 'HH24:MI') as hora_utc
+          from legacy.pessoa order by nome
+        `;
+              expect(linhas).toEqual([
+                {
+                  nome: "José",
+                  documento: "01234567890",
+                  whatsapp: true,
+                  hora_utc: "10:00",
+                },
+                {
+                  nome: "Teste",
+                  documento: null,
+                  whatsapp: null,
+                  hora_utc: null,
+                },
+              ]);
+              throw fim;
+            },
+          },
+        ],
+        () => expect.unreachable("A fixture deve reverter."),
+      ),
+    ).rejects.toBe(fim);
+  });
+
   it("recria os mapas a cada execução e recusa um ID legado ausente", async () => {
     await expect(
       executarEtapas(

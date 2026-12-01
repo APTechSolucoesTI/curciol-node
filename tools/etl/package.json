@@ -9,6 +9,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@curciol/core": "workspace:*",
+    "@curciol/shared": "workspace:*",
     "postgres": "^3.4.0"
   },
   "devDependencies": {

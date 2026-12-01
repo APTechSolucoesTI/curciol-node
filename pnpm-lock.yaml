@@ -311,6 +311,12 @@ importers:
 
   tools/etl:
     dependencies:
+      '@curciol/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@curciol/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       postgres:
         specifier: ^3.4.0
         version: 3.4.9

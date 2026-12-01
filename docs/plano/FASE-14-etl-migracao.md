@@ -41,7 +41,9 @@ Mais as transformações específicas de `MUDANCAS`:
 
 **Testes:** cada transformação com linhas fictícias, num banco legado de teste montado a partir de `docs/banco/curciol-schema.sql`, somente com dados fictícios.
 
-- [ ] Commit.
+As duas etapas com vínculos para dados já importados limpam o domínio em ordem de dependência, conforme PEND-093. Os controllers confirmados recebem o mapa de consulta em PEND-094. O complemento do indexador usa decimal canônico no campo textual atual, conforme PEND-095. As referências de arquivo e os metadados que dependem delas seguem na tarefa 14.3.
+
+- [x] Commit.
 
 ## Tarefa 14.3 — Arquivos
 A etapa de arquivos copia os arquivos de `files/` e `assinaturas/` do PHP (que o operador coloca num diretório local, em `LEGADO_FILES_DIR`) para `FILES_DIR`, cria as linhas em `arquivo` (com o sha256) e reescreve as referências. Arquivo inexistente vai para a quarentena.

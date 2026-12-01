@@ -9,8 +9,17 @@ export async function importarEtapa(tx: TransactionSql, etapa: Etapa) {
       `Etapa ${etapa.numero} (${etapa.nome}) ainda sem importador.`,
     );
   // As tabelas do domínio são declaradas em código, em public.
-  for (const tabela of etapa.tabelas ?? []) {
-    await tx`truncate table public.${tx(tabela)} restart identity cascade`;
+  if (etapa.limpar) {
+    await etapa.limpar(tx);
+  } else {
+    for (const tabela of etapa.tabelas ?? []) {
+      await tx`truncate table public.${tx(tabela)} restart identity cascade`;
+    }
+  }
+  for (const tabela of new Set([
+    ...(etapa.tabelas ?? []),
+    ...(etapa.origens ?? []),
+  ])) {
     await tx`delete from etl.quarentena where tabela = ${tabela}`;
     await tx`delete from etl.diferencas where tabela = ${tabela}`;
   }
@@ -52,6 +61,7 @@ export async function executarEtapas(
         if (erro instanceof ErroEtl) throw erro;
         throw new ErroEtl(
           `Falha na etapa ${etapa.numero} (${etapa.nome}). Revise o esquema e os dados da cópia bruta.`,
+          { cause: erro },
         );
       }
     }
