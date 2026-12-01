@@ -21,7 +21,28 @@ O `CHECKLIST-SEGURANCA.md` registra os controles e os resultados da auditoria, i
 - Medir o calendário com 1 mês de uma agenda cheia.
 - Corrigir com índices ou keyset. Views materializadas só se a medição passar de 1 s.
 
-- [ ] Commit.
+### Medição local do ETL
+
+Em 1º de dezembro de 2026, medição dos serviços com 40 chamadas por cenário após uma chamada de aquecimento. O tempo inclui as consultas e a montagem da resposta do serviço. O p95 é a 38ª amostra ordenada e a coluna de consultas mostra o maior número de comandos SQL em uma chamada. O recorte de datas foi fevereiro de 2026.
+
+| Cenário | Itens retornados | p95 | Consultas |
+|---|---:|---:|---:|
+| Publicações | 100 | 50,87 ms | 2 |
+| Extrato | 100 | 17,85 ms | 1 |
+| Contas a receber | 100 | 14,29 ms | 2 |
+| Agendamentos | 100 | 20,84 ms | 4 |
+| Tarefas | 100 | 28,11 ms | 3 |
+| Calendário mensal | 560 | 33,20 ms | 8 |
+
+O PostgreSQL 16 local recebeu 12.000 publicações, 12.001 movimentos de extrato, 12.001 contas, 560 agendamentos e 12.000 tarefas fictícias pelo ETL. A conferência aprovou sem quarentena. As listas passaram com os índices e a paginação atuais. O calendário foi medido à parte com 20 agendamentos por dia, além das consultas de acesso e dos recursos vinculados.
+
+Para repetir o ensaio, copie a origem fictícia da fase 14 para `curciol_ensaio15_origem`, aplique `tools/etl/test/desempenho-legado.sql`, exporte o schema `legacy` e rode `tools/etl/ensaio.sh` num destino vazio `curciol_ensaio15_destino`. Atualize as estatísticas com `ANALYZE` no destino. Aponte `ETL_DESTINO_DATABASE_URL` para esse banco local e execute:
+
+```powershell
+node --experimental-transform-types packages/core/scripts/medir-listas.ts 4 5 1 2026-02
+```
+
+- [x] Commit.
 
 ## Tarefa 15.3 — E2E completo
 A suíte Playwright cobre o fluxo principal de cada módulo (as fases 03 a 13) mais os testes de isolamento por escritório (dois escritórios) e do portal.
