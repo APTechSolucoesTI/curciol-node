@@ -19,7 +19,9 @@ RUN corepack enable pnpm && pnpm install --prod --frozen-lockfile
 
 # O Node resolve o TypeScript dos pacotes internos pelos links do workspace.
 COPY --from=build /workspace/apps/worker/src ./apps/worker/src
+COPY --from=build /workspace/apps/worker/migrar.mjs ./apps/worker/migrar.mjs
 COPY --from=build /workspace/packages/core/src ./packages/core/src
+COPY --from=build /workspace/packages/db/migrations ./packages/db/migrations
 COPY --from=build /workspace/packages/db/src ./packages/db/src
 COPY --from=build /workspace/packages/documents/src ./packages/documents/src
 COPY --from=build /workspace/packages/integrations/brasilapi ./packages/integrations/brasilapi
@@ -35,5 +37,10 @@ RUN apt-get update \
 WORKDIR /workspace/apps/worker
 ENV NODE_ENV=production
 COPY --from=production --chown=node:node /workspace/ /workspace/
+RUN install -d -o node -g node -m 0750 /var/lib/curciol/files
 USER node
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s \
+  CMD ["node", "--input-type=module", "-e", "import { criarDb } from '@curciol/db'; const db = criarDb(process.env.DATABASE_URL ?? ''); try { await db.$client`select 1`; } catch { process.exitCode = 1; } finally { await db.$client.end({ timeout: 2 }); }"]
+
 CMD ["node", "src/index.ts"]
