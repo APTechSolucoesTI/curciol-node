@@ -76,3 +76,33 @@ it("P0-9: o Compose mantém banco e arquivos privados e verifica os serviços", 
     expect(dockerfile).toMatch(/^HEALTHCHECK\b/m);
   }
 }, 20_000);
+
+it("a imagem do worker inclui todos os módulos publicados de integrações", () => {
+  const raiz = new URL("../../../", import.meta.url);
+  const manifesto = JSON.parse(
+    readFileSync(new URL("packages/integrations/package.json", raiz), "utf8"),
+  );
+  const dockerfile = readFileSync(
+    new URL("docker/Dockerfile.worker", raiz),
+    "utf8",
+  );
+  const diretorios = new Set(
+    Object.values(manifesto.exports).map((caminho) => caminho.split("/")[1]),
+  );
+  for (const diretorio of diretorios) {
+    expect(dockerfile).toContain(
+      `COPY --from=build /workspace/packages/integrations/${diretorio} ./packages/integrations/${diretorio}`,
+    );
+  }
+});
+
+it("a imagem web empacota o servidor standalone e os assets sem reinstalação", () => {
+  const dockerfile = readFileSync(
+    new URL("../../../docker/Dockerfile.web", import.meta.url),
+    "utf8",
+  );
+  expect(dockerfile).toContain("apps/web/.next/standalone/.");
+  expect(dockerfile).toContain("apps/web/.next/static");
+  expect(dockerfile).toContain("cp -a apps/web/public");
+  expect(dockerfile).not.toMatch(/\bpnpm\b[^\n]*\bdeploy\b/);
+});

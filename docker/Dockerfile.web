@@ -5,11 +5,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY . .
 RUN corepack enable pnpm && pnpm install --frozen-lockfile
 RUN pnpm --filter @curciol/web build \
-    && pnpm --filter @curciol/web deploy --prod /deploy/web \
     && mkdir -p /runtime \
     && cp -a apps/web/.next/standalone/. /runtime/ \
     && cp -a apps/web/.next/static /runtime/apps/web/.next/ \
-    && if [ -d /deploy/web/public ]; then cp -a /deploy/web/public /runtime/apps/web/; fi
+    && if [ -d apps/web/public ]; then cp -a apps/web/public /runtime/apps/web/; fi
 
 FROM node:24-bookworm-slim AS runtime
 
