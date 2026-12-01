@@ -27,6 +27,7 @@ COPY --from=build /workspace/packages/documents/src ./packages/documents/src
 COPY --from=build /workspace/packages/integrations/apchat ./packages/integrations/apchat
 COPY --from=build /workspace/packages/integrations/apmail ./packages/integrations/apmail
 COPY --from=build /workspace/packages/integrations/brasilapi ./packages/integrations/brasilapi
+COPY --from=build /workspace/packages/integrations/http ./packages/integrations/http
 COPY --from=build /workspace/packages/integrations/publicacoes ./packages/integrations/publicacoes
 COPY --from=build /workspace/packages/integrations/smtp ./packages/integrations/smtp
 COPY --from=build /workspace/packages/shared/src ./packages/shared/src

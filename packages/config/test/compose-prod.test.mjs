@@ -89,6 +89,7 @@ it("a imagem do worker inclui todos os módulos publicados de integrações", ()
   const diretorios = new Set(
     Object.values(manifesto.exports).map((caminho) => caminho.split("/")[1]),
   );
+  diretorios.add("http");
   for (const diretorio of diretorios) {
     expect(dockerfile).toContain(
       `COPY --from=build /workspace/packages/integrations/${diretorio} ./packages/integrations/${diretorio}`,

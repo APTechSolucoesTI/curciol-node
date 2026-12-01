@@ -77,7 +77,7 @@ A suíte Playwright cobre o fluxo principal de cada módulo (as fases 03 a 13) m
 O `docker-compose.prod.yml` mantém o PostgreSQL na rede interna e monta o mesmo volume privado de arquivos no web e no worker. O teste renderiza o Compose com variáveis fictícias. O ensaio local confirmou o PostgreSQL saudável com volume nomeado, e o migrador do worker aplicou e conferiu as 39 migrações em um banco descartável. A homologação e os passos P0-9 do servidor seguem em `docs/DEPLOY.md`.
 
 - [x] Commit da implementação local.
-- [ ] Operador valida P0-9, implanta no Dokploy de homologação e confirma o domínio HTTPS e a saúde dos três serviços (PEND-097).
+- [x] Implanta no Dokploy de homologação e confirma o domínio HTTPS e a saúde dos três serviços (PEND-097).
 
 ## Tarefa 15.5 — Homologação e roteiro de virada
 `docs/plano/ROTEIRO-VIRADA.md`, completo:
