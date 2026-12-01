@@ -47,7 +47,23 @@ node --experimental-transform-types packages/core/scripts/medir-listas.ts 4 5 1 
 ## Tarefa 15.3 — E2E completo
 A suíte Playwright cobre o fluxo principal de cada módulo (as fases 03 a 13) mais os testes de isolamento por escritório (dois escritórios) e do portal.
 
-- [ ] Suíte verde → commit.
+| Fase | Fluxo validado no navegador |
+|---|---|
+| 03 | Cadastro de cliente com CEP e configuração de tipo de profissional em `pessoas.spec.ts` e `cadastros-gerais.spec.ts`. |
+| 04 | Conta a receber parcelada, baixa parcial, extrato e saldo em `financeiro.spec.ts`. |
+| 05 | Busca de horário, agendamento e confirmação pública em `agenda.spec.ts`. |
+| 06 | Abertura, histórico e finalização da ficha de atendimento em `atendimento.spec.ts`. |
+| 07 | Sincronização de publicação, confirmação de prazo e preparação de tarefa em `processos-publicacoes.spec.ts`. |
+| 08 | Contrato PF, geração de Word e PDF e conta a receber em `contratos.spec.ts`. |
+| 09 | Geração do financeiro do levantamento e download da prestação de contas em `levantamentos.spec.ts`. |
+| 10 | Contatos, templates, envio WhatsApp e confirmação simulada em `apchat.spec.ts`. |
+| 11 | Envio SMTP com anexo em `email.spec.ts` e estado de indisponibilidade do APMail em `topo.spec.ts`. |
+| 12 | Criação e entrega de tarefa, Gantt, painéis com filtro de mês e notificações em `tarefas.spec.ts`, `dashboards.spec.ts` e `topo.spec.ts`. |
+| 13 | Envio do acesso, definição de senha, família processual e 404 de processo de outro cliente em `portal.spec.ts`. |
+
+`isolamento-escritorios.spec.ts` troca entre dois escritórios no mesmo navegador. O teste confirma a lista da unidade ativa e o 404 no detalhe da unidade inativa, antes e depois da troca.
+
+- [x] Suíte verde → commit.
 
 ## Tarefa 15.4 — Docker e Dokploy
 - `docker-compose.prod.yml`, com os serviços `web`, `worker` e `db`:

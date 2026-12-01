@@ -107,6 +107,7 @@
 | 2026-12-01 | 14.5 | Ensaio com restauração, migrações, carga e conferência em 31 segundos, sem divergências, em banco local com dados fictícios. Roteiro registrado. Lint, typecheck, 689 testes, build e 34 E2E passaram. | feat(etl): ensaiar a virada com tempos por etapa |
 | 2026-12-01 | 15.1 | Checklist P0/P1 e 24 regras cobertas. Permissão explícita no registro de rotas, varredura de segredos, verificação de rede e expurgo diário. PostCSS do Next.js corrigido, com zero avisos de severidade alta ou crítica e um moderado no uuid transitivo. Lint, typecheck, 694 testes, build e 34 E2E passaram. | feat(seguranca): verificar controles de publicação e expurgar logs |
 | 2026-12-01 | 15.2 | ETL local com dados fictícios e conferência aprovada. Cinco listas medidas com p95 de até 50,87 ms e até quatro consultas. Calendário com 560 agendamentos e p95 de 33,20 ms. Lint, typecheck, 695 testes e build passaram. | test(performance): medir listas e calendário com a carga do ETL |
+| 2026-12-01 | 15.3 | Cobertura de navegador das fases 03 a 13, com troca entre dois escritórios e filtro mensal dos painéis de agendamento e atendimento. Lint, typecheck, 695 testes, build e 36 E2E passaram. | test(e2e): cobrir a troca de escritório e os painéis operacionais |
 
 ## Autorrevisão da fase 14
 
