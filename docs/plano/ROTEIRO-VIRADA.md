@@ -33,6 +33,21 @@ O ensaio usou PostgreSQL 16 no Docker da máquina Windows, com um escritório fi
 
 O tempo começa na restauração do dump consolidado. Meça também a obtenção dos dumps, a consolidação, a cópia do acervo e os testes operacionais durante a homologação. Use a medição com o volume de homologação para estimar a janela da virada, conforme a tarefa 15.5.
 
+## Homologação no Dokploy
+
+A infraestrutura da homologação foi validada em 1º de dezembro de 2026. O domínio `curciol-homologacao.aptechinfo.app.br` respondeu por HTTPS em `/login` e `/api/health`. O PostgreSQL aplicou as 39 migrações, o worker iniciou e o banco permanece na rede interna. Para medir o ensaio completo, use a cópia de staging aprovada dos três bancos e do acervo. Registre a revisão implantada, o total de registros, a duração de cada etapa e o resultado da conferência. A medição local de 31 segundos usa dados fictícios.
+
+## Verificações antes de liberar o tráfego
+
+- [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.
+- [ ] Domínio com certificado HTTPS válido, `/api/health` com `ok` e `db` verdadeiros, e web, worker e banco saudáveis no Dokploy.
+- [ ] Equipe entra com uma conta de teste autorizada, conclui o segundo fator e vê os recursos do escritório ativo. A troca de escritório muda os resultados e o detalhe de outra unidade retorna 404.
+- [ ] Conta de teste do portal entra, vê a família processual esperada e só abre o PDF vinculado ao seu próprio cadastro.
+- [ ] Contas, extrato, saldo e repasses coincidem com a amostra aprovada no relatório do ETL. A equipe abre ao menos um DOCX e um PDF migrados pelo fluxo de download autorizado.
+- [ ] Rotação registrada para as credenciais de APChat, APMail, SMTP, banco e chaves do aplicativo. A chave de cifragem usada no ETL é a mesma usada para ler os segredos cifrados no destino. Se a chave mudar após a carga, cifre novamente as integrações com a chave nova antes de habilitá-las.
+- [ ] Integrações configuradas por escritório. Em homologação, confira a fila e o worker com destinos de teste autorizados. Registre sucesso e falhas sem copiar tokens, senhas ou dados pessoais para o roteiro.
+- [ ] Janela e ponto de rollback confirmados. Política de backup e teste de restauração aprovados na tarefa 15.6 antes de alterar o DNS de produção.
+
 ## Sequência da virada
 
 1. Confirme a aprovação da homologação e da política de backup da tarefa 15.6. Combine a janela e o ponto de decisão de rollback com o operador.
