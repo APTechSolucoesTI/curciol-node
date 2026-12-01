@@ -102,6 +102,7 @@
 | 2026-11-30 | Merge 13 | Após o merge local `cbf7468`, lint, typecheck, 672 testes, build, 34 E2E e a cobertura das regras dos relatórios 11, 04 e 13 passaram na main. | docs(plano): registrar a validação da fase 13 na main |
 | 2026-11-30 | 14.1 | CLI, ordem das etapas, schemas de migração, mapas versionados e recarga transacional com ajuste das identities. Lint, typecheck, 677 testes e build passaram. A repetição em série eliminou a disputa pela trava de testes entre web e worker. | feat(etl): estruturar a execução da migração |
 | 2026-12-01 | 14.2 | Carga e transformações dos domínios, históricos filtrados por retenção, credenciais protegidas, valores decimais e quarentena. A carga do esquema legado fictício foi repetida duas vezes. Lint, typecheck, 681 testes e build passaram. As decisões de escopo e mapeamento estão em PEND-093 a PEND-095. | feat(etl): transformar e importar os dados legados |
+| 2026-12-01 | 14.3 | Cópia privada com SHA-256, atualização de fotos, documentos, anexos e assinaturas, quarentena de referências inválidas e reversão de arquivos novos em caso de falha. Lint, typecheck, 684 testes e build passaram. | feat(etl): copiar e vincular arquivos legados |
 
 ## Autorrevisão da fase 13
 

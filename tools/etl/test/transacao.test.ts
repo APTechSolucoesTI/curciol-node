@@ -1,11 +1,21 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ErroEtl } from "../src/erro.ts";
 import { lookups } from "../src/etapas/01-lookups.ts";
 import { etapas } from "../src/etapas/index.ts";
+import { arquivos } from "../src/etapas/11-arquivos.ts";
 import { verificarSenha } from "@curciol/core/acesso";
 import { decifrar } from "@curciol/core/cripto";
 import { executarEtapas } from "../src/executar.ts";
@@ -46,6 +56,182 @@ afterAll(async () => {
 });
 
 describe("transação do ETL", () => {
+  it("vincula fotos e anexos ao arquivo privado, põe ausentes em quarentena e reverte cópias", async () => {
+    const raiz = fileURLToPath(new URL("../../../.tooling/", import.meta.url));
+    await mkdir(raiz, { recursive: true });
+    const base = await mkdtemp(join(raiz, "etl-arquivos-db-"));
+    const entrada = join(base, "origem");
+    const destino = join(base, "destino");
+    const imagem = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/bwcAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const docx = Buffer.from(
+      "UEsDBAoAAAAIAOw9gV10JJxTuwAAAD4BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbJWQuQ7CMAyGX6XKiqgRAwNquwArMPACVuq2EbkUuxxvT8o1sDHa//FZrk73SFzcnPVcq0EkrgFYD+SQyxDJZ6ULyaHkMfUQUZ+xJ1guFivQwQt5mcvUoZpqSx2OVordLa/ZBF+rRJZVsXkZJ1atMEZrNErW4eLbH8r8TShz8unhwUSeZYOCpjpcKCXTUnHEJHt0uQ6uIbXQBj26jCgn41+80HVG0zc/tcUUNDEb3ztbfhWHxn/ugOfbmgdQSwMECgAAAAgA7D2BXWF7L0OJAAAA8gAAAAsAAABfcmVscy8ucmVsc43POw4CIRAG4KsQDrCzWlgYoLLZ1ngBAsMjLo8MGPX2UlisxsJy5p98f0accdU9ltxCrI090pqb5KH3egRoJmDSbSoV80hcoaT7GMlD1eaqPcJ+ng9AW4MrsTXZYiWnxe44uzwr/mMX56LBUzG3hLn/qPi6GLImj13yeyEL9r2eBstBCfh4Ub0AUEsDBAoAAAAIAOw9gV05qW7iYAAAAHcAAAARAAAAd29yZC9kb2N1bWVudC54bWxFjTEOgCAMAL9ifIA1Dg4E+QsCooltCcWgv1cH43S53HC6Ks/uwEClOXEnUXVq11KSAhC3BrTScQr0tIUz2vJojlA5+5TZBZGNIu4w9P0IaDdqja5qZn+9TGA0fAr/ytxQSwECFAAKAAAACADsPYFddCScU7sAAAA+AQAAEwAAAAAAAAAAAAAAAAAAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUAAoAAAAIAOw9gV1hey9DiQAAAPIAAAALAAAAAAAAAAAAAAAAAOwAAABfcmVscy8ucmVsc1BLAQIUAAoAAAAIAOw9gV05qW7iYAAAAHcAAAARAAAAAAAAAAAAAAAAAJ4BAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAwADALkAAAAtAgAAAAA=",
+      "base64",
+    );
+    const pdf = Buffer.from("%PDF-1.4\n% exemplo fictício\n");
+    const fim = new ErroEtl("Reverter o ensaio de arquivos.");
+    const nomeImagem = "a".repeat(40) + ".png";
+    const anteriorLegado = process.env.LEGADO_FILES_DIR;
+    const anteriorDestino = process.env.FILES_DIR;
+    let caminhoCopiado: string | undefined;
+    try {
+      process.env.LEGADO_FILES_DIR = entrada;
+      process.env.FILES_DIR = destino;
+      await mkdir(join(entrada, "files"), { recursive: true });
+      await mkdir(join(entrada, "assinaturas"), { recursive: true });
+      await writeFile(join(entrada, "files", "foto.png"), imagem);
+      await writeFile(join(entrada, "files", "documento.docx"), docx);
+      await writeFile(join(entrada, "files", "documento.pdf"), pdf);
+      await writeFile(join(entrada, "assinaturas", nomeImagem), imagem);
+      const carga = executarEtapas(
+        db,
+        [
+          {
+            numero: "00",
+            nome: "origem-dos-arquivos",
+            async importar(tx) {
+              const dump = await readFile(
+                new URL(
+                  "../../../docs/banco/curciol-schema.sql",
+                  import.meta.url,
+                ),
+                "utf8",
+              );
+              const tabelas = new Set([
+                "escritorio",
+                "pessoa",
+                "email_assinatura",
+                "email_config",
+                "template_escritorio",
+                "mensagem",
+                "mensagem_agendada",
+                ...(arquivos.origens ?? []),
+                ...(arquivos.tabelas ?? []),
+              ]);
+              for (const tabela of tabelas) {
+                const definicao = new RegExp(
+                  `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
+                ).exec(dump)?.[0];
+                if (definicao)
+                  await tx.unsafe(
+                    definicao.replace(
+                      "CREATE TABLE public.",
+                      "CREATE TABLE legacy.",
+                    ),
+                  );
+              }
+              await tx`truncate public.estado restart identity cascade`;
+              await tx`insert into public.estado (id, nome, sigla) values (1, 'Teste', 'TT')`;
+              await tx`insert into public.cidade (id, estado_id, nome, codigo_ibge) values (1, 1, 'Cidade fictícia', '9999999')`;
+              await tx`insert into public.escritorio (id, codigo, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep)
+              values (4, 'staging', 1, 'Equipe fictícia', '00000000000001', '5519900000000', 'equipe@example.invalid', 'Rua Fictícia', 'Bairro', '00000000')`;
+              await tx`insert into public.tipo_pessoa (id, escritorio_id, nome, sigla) values (1, 4, 'Física', 'PF')`;
+              await tx`insert into public.pessoa (id, escritorio_id, tipo_pessoa_id, nome) values (21, 4, 1, 'Cliente fictício')`;
+              await tx`insert into public.tipo_atendimento (id, codigo, nome) values (1, 'AGENDADO', 'Agendado') on conflict do nothing`;
+              await tx`insert into public.atendimento (id, escritorio_id, cliente_id, profissional_id, tipo_atendimento_id)
+              values (11, 4, 21, 21, 1)`;
+              await tx`insert into legacy.documento (id, atendimento_id, dt_preenchimento, filename)
+              values (34, 11, '2024-01-10 10:00:00', 'files/documento.docx')`;
+              await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, foto) values (21, 1, 'Cliente fictício', 'files/foto.png')`;
+              await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep, logo_documento)
+              values (4, 10, 1, 'Equipe fictícia', '00000000000001', '(19) 90000-0000', 'equipe@example.invalid',
+                'Rua Fictícia', 'Bairro', '00000000', 'files/foto.png')`;
+              await tx`insert into legacy.email_anexo (id, nome_original, caminho, tamanho)
+              values (31, 'foto.png', 'files/foto.png', 10), (32, 'ausente.pdf', 'files/ausente.pdf', 10)`;
+              await tx`insert into legacy.email_assinatura (id, nome_original, tipo, html)
+              values (33, 'Assinatura.png', 'IMAGEM', ${'<img src="assinaturas/' + nomeImagem + '">'}),
+                (35, 'Outra.html', 'HTML', '<p>Equipe</p><script>metadados()</script>')`;
+              await tx`insert into legacy.email_config (id, escritorio_id, from_email, assinatura_id, smtp_auth)
+              values (90, 4, 'equipe@example.invalid', 33, 'T')`;
+              await tx`insert into etl.quarentena (tabela, legacy_id, motivo)
+              values ('pessoa', '999', 'Cadastro inválido.')`;
+            },
+          },
+          arquivos,
+          arquivos,
+          {
+            numero: "12",
+            nome: "conferencia-dos-arquivos",
+            async importar(tx) {
+              const registros =
+                await tx`select p.foto_arquivo_id, ea.arquivo_id, a.caminho, a.sha256, e.logo_documento
+              from public.pessoa p
+              join public.email_anexo ea on ea.id = 31 and ea.escritorio_id = p.escritorio_id
+              join public.arquivo a on a.id = p.foto_arquivo_id and a.escritorio_id = p.escritorio_id
+              join public.escritorio e on e.id = p.escritorio_id
+              where p.escritorio_id = 4 and p.id = 21`;
+              expect(registros).toHaveLength(1);
+              const linha = registros[0];
+              expect(linha.foto_arquivo_id).toBe(linha.arquivo_id);
+              expect(linha.logo_documento).toBe(linha.caminho);
+              caminhoCopiado = join(destino, linha.caminho);
+              expect(await readFile(caminhoCopiado)).toEqual(imagem);
+              expect(
+                await tx`select tabela, legacy_id from etl.quarentena where tabela = 'email_anexo'`,
+              ).toEqual([{ tabela: "email_anexo", legacy_id: "32" }]);
+              expect(
+                await tx`select echo.email_remetente, v.tipo, v.html, a.mime
+              from public.email_assinatura echo join public.email_assinatura_versao v
+                on v.escritorio_id = echo.escritorio_id and v.assinatura_id = echo.id
+              join public.arquivo a on a.id = v.arquivo_id and a.escritorio_id = v.escritorio_id
+              where v.escritorio_id = 4 and v.id = 33`,
+              ).toEqual([
+                {
+                  email_remetente: "equipe@example.invalid",
+                  tipo: "IMAGEM",
+                  html: '<img src="cid:assinatura-curciol" alt="Assinatura">',
+                  mime: "image/png",
+                },
+              ]);
+              expect(
+                await tx`select legacy_id from etl.quarentena where tabela = 'pessoa'`,
+              ).toEqual([{ legacy_id: "999" }]);
+              expect(
+                await tx`select id::text, padrao from public.email_assinatura_versao
+              where escritorio_id = 4 order by id`,
+              ).toEqual([
+                { id: "33", padrao: true },
+                { id: "35", padrao: false },
+              ]);
+              const [documento] =
+                await tx`select x.caminho as docx, p.caminho as pdf from public.documento d
+              join public.arquivo x on x.id = d.arquivo_docx_id and x.escritorio_id = d.escritorio_id
+              join public.arquivo p on p.id = d.arquivo_pdf_id and p.escritorio_id = d.escritorio_id
+              where d.id = 34 and d.escritorio_id = 4`;
+              expect(await readFile(join(destino, documento.docx))).toEqual(
+                docx,
+              );
+              expect(await readFile(join(destino, documento.pdf))).toEqual(pdf);
+              throw fim;
+            },
+          },
+        ],
+        () => expect.unreachable("A fixture deve reverter."),
+      );
+      await carga.then(
+        () => expect.unreachable("A fixture deve reverter."),
+        (erro: unknown) => {
+          if (erro !== fim) throw erro;
+        },
+      );
+      expect(caminhoCopiado).toBeDefined();
+      expect(existsSync(caminhoCopiado!)).toBe(false);
+      expect(
+        (
+          await readdir(destino, { recursive: true, withFileTypes: true })
+        ).filter((entrada) => entrada.isFile()),
+      ).toEqual([]);
+    } finally {
+      if (anteriorLegado === undefined) delete process.env.LEGADO_FILES_DIR;
+      else process.env.LEGADO_FILES_DIR = anteriorLegado;
+      if (anteriorDestino === undefined) delete process.env.FILES_DIR;
+      else process.env.FILES_DIR = anteriorDestino;
+      await rm(base, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it("copia um lote tolerando registros inválidos e identifica o motivo da quarentena", async () => {
     const fim = new ErroEtl("Fim da fixture de lote.");
     await expect(

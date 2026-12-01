@@ -48,7 +48,9 @@ As duas etapas com vínculos para dados já importados limpam o domínio em orde
 ## Tarefa 14.3 — Arquivos
 A etapa de arquivos copia os arquivos de `files/` e `assinaturas/` do PHP (que o operador coloca num diretório local, em `LEGADO_FILES_DIR`) para `FILES_DIR`, cria as linhas em `arquivo` (com o sha256) e reescreve as referências. Arquivo inexistente vai para a quarentena.
 
-- [ ] Commit.
+Os caminhos relativos de configuração partem da raiz do repositório. A cópia verifica o tipo, segue o limite de arquivo do produto, e reaproveita o destino quando a mesma origem tem o mesmo hash. O PDF de um documento histórico é associado quando existir ao lado do DOCX, conforme PEND-048. As assinaturas antigas tornam-se versões do remetente do escritório.
+
+- [x] Commit.
 
 ## Tarefa 14.4 — Conferência
 `pnpm etl conferir` gera `etl-relatorio-<data>.md` com:

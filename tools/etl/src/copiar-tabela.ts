@@ -27,7 +27,7 @@ export type CopiaTabela = {
     string,
     (tx: TransactionSql, escritorio: string | undefined) => Fragment
   >;
-  filtrar?: (tx: TransactionSql) => Fragment;
+  filtrar?: (tx: TransactionSql, escritorio: string | undefined) => Fragment;
 };
 
 const nomesAuditoria: Readonly<Record<string, string>> = {
@@ -172,7 +172,7 @@ export async function copiarTabela(
     nomes.push(nome);
   }
   const selecao = valores.reduce((lista, valor) => tx`${lista}, ${valor}`);
-  const selecionado = copia.filtrar?.(tx) ?? tx`true`;
+  const selecionado = copia.filtrar?.(tx, escritorio) ?? tx`true`;
   let filtro = selecionado;
   if (invalidos.length) {
     const invalido = invalidos.reduce(
