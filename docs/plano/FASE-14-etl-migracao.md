@@ -63,7 +63,9 @@ Os caminhos relativos de configuração partem da raiz do repositório. A cópia
 
 O relatório falha (exit code ≠ 0) se houver qualquer diferença fora da tolerância (0,00 em dinheiro) ou quarentena não aceita.
 
-- [ ] Commit.
+A conferência é somente leitura e usa a mesma trava da carga. Os valores da origem são convertidos por registro antes da soma. A amostra do portal seleciona até 50 clientes em ordem de ID e compara os IDs visíveis com a regra de família. Uma tabela legada com dados e sem mapeamento também reprova a conferência.
+
+- [x] Commit.
 
 ## Tarefa 14.5 — Ensaio cronometrado
 Um script `tools/etl/ensaio.sh` que roda tudo do zero e mede o tempo. Documente em `docs/plano/ROTEIRO-VIRADA.md` o tempo medido e os passos.

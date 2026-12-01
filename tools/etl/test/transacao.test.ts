@@ -25,6 +25,8 @@ import {
   transformarColuna,
 } from "../src/transformacoes-sql.ts";
 import { copiarTabela } from "../src/copiar-tabela.ts";
+import { coletarConferencia } from "../src/conferencia-dados.ts";
+import { resultadoDaConferencia } from "../src/conferencia.ts";
 
 const env = new URL("../../../.env", import.meta.url);
 if (existsSync(env)) process.loadEnvFile(env);
@@ -381,8 +383,8 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, principal, idapchat)
             values (32, 21, '(19) 90000-0003', 'S', 82)`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
-            await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa)
-            values (101, 1, '0000000-00.2020.0.00.0000', 100.055), (102, 1, '0000000-01.2020.0.00.0000', 1)`;
+            await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa, exibir_cliente)
+            values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N')`;
             await tx`insert into legacy.tipos_requisicao_pagamento (id, nome) values (2, 'RPV')`;
             await tx`insert into legacy.status_requisicao_pagamento (id, nome) values (5, 'Depositado')`;
             await tx`insert into legacy.requisicao_pagamento (id, processo_id, tipos_requisicao_pagamento_id) values (103, 101, 2)`;
@@ -391,8 +393,13 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.requisicao_pagamento_etapa2 (id, requisicao_pagamento_cliente_id, processo_filho_id,
             protocolo_depre_entidade_devedora, numero_depre_entidade_devedora)
             values (105, 104, 102, '2020-02-29', ' 000042/2020 ')`;
+            await tx`insert into legacy.requisicao_pagamento_etapa3 (id, requisicao_pagamento_cliente_id, processo_filho_id)
+              values (106, 104, 102)`;
+            await tx`insert into legacy.beneficiario_credito (id, nome, regra) values (1, 'Cliente', 'SOMENTE_CLIENTE')`;
             await tx`insert into legacy.contrato (id, escritorio_id, numero, objeto)
             values (110, 4, '2020-01', 'Contrato fictício')`;
+            await tx`insert into legacy.contrato_pessoa (id, contrato_id, cliente_id) values (112, 110, 21)`;
+            await tx`insert into legacy.contrato_processo (id, contrato_id, processo_id) values (113, 110, 101), (114, 110, 102)`;
             await tx`insert into legacy.contrato_pagamento_opcao (id, nome, recebe_indexador, descricao1, descricaon)
             values (3, 'Percentual', 'S', 'Uma parcela', 'Parcelas')`;
             await tx`insert into legacy.contrato_pagamento_parcela (id, contrato_id, contrato_opcao_pagamento_id, complemento_indexador)
@@ -413,9 +420,32 @@ describe("transação do ETL", () => {
             values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S')`;
             await tx`insert into legacy.lancamento (id, conta_id, tipo_pagamento_id, dt_vencimento, valor, anterior_publicacao, recebido_sem_repasse)
             values (71, 70, 1, '2026-02-10', 20.125, true, 10.25)`;
+            await tx`insert into legacy.tipo_conta_caixa (id, nome) values (1, 'Banco')`;
+            await tx`insert into legacy.conta_caixa (id, nome, tipo_conta_caixa_id, dt_inicial, saldo_inicial, saldo_instantaneo)
+              values (80, 'Caixa fictício', 1, '2026-01-10 00:00:00', 10, 15.5)`;
+            await tx`insert into legacy.tipo_extrato (id, nome) values (1, 'Receber')`;
+            await tx`insert into legacy.extrato (id, escritorio_id, conta_caixa_id, tipo_extrato_id, entrada_valor, data_lancamento, compensado, data_compensacao)
+              values (81, 4, 80, 1, 5.5, '2026-01-11', 'S', '2026-01-11')`;
+            await tx`insert into legacy.parceria_levantamento (id, nome, tipo) values (50, 'Parceria fictícia', 'FIXA')`;
+            await tx`insert into legacy.parceria_levantamento_participante (id, parceria_levantamento_id,
+              pessoa_id, nivel, percentual, recebe_diferenca) values (501, 50, 21, 'FIXO', 1, 'S')`;
+            await tx`insert into legacy.levantamento_financeiro (id, requisicao_pagamento_etapa3_id,
+              requisicao_pagamento_id, requisicao_pagamento_cliente_id, beneficiario_credito_id,
+              regra, bruto_depositado, valor_mle, descontos, pct_nf, data_levantamento, valor_levantado, z, aa, ac, ad)
+              values (55, 106, 103, 104, 1, 'SOMENTE_CLIENTE', 200, 200, 0, 16, '2026-01-11', 200, 200, 100, 40, 60)`;
+            await tx`insert into legacy.levantamento_financeiro_repasse
+              (id, levantamento_financeiro_id, pessoa_id, percentual, valor) values (56, 55, 21, 1, 40)`;
           },
         },
         ...etapas.filter(({ numero }) => numero <= "10"),
+        {
+          numero: "00",
+          nome: "validar-primeira-carga",
+          async importar(tx) {
+            await tx`set constraints all immediate`;
+            await tx`set constraints all deferred`;
+          },
+        },
         ...etapas.filter(({ numero }) => numero <= "10"),
         {
           numero: "03",
@@ -552,6 +582,76 @@ describe("transação do ETL", () => {
               await tx`select valor_legado::text, valor_novo::text from etl.diferencas
             where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
             ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
+            const primeiroRelatorio = await coletarConferencia(tx);
+            expect(primeiroRelatorio.pendentes).toBe("1");
+            expect(
+              resultadoDaConferencia(
+                primeiroRelatorio.linhas,
+                primeiroRelatorio.pendentes,
+              ),
+            ).toBe(false);
+            await tx`update etl.quarentena set aceita = true where tabela = 'system_group_program' and legacy_id = '52'`;
+            const conciliado = await coletarConferencia(tx);
+            expect(
+              conciliado.linhas.filter(({ conforme }) => !conforme),
+            ).toEqual([]);
+            expect(
+              resultadoDaConferencia(conciliado.linhas, conciliado.pendentes),
+            ).toBe(true);
+            expect(conciliado.linhas).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  chave: "Cliente 21",
+                  esperado: "101",
+                  encontrado: "101",
+                }),
+                expect.objectContaining({
+                  chave: "Caixa 80, saldos recalculados",
+                  esperado: "15.50",
+                  encontrado: "15.50",
+                }),
+                expect.objectContaining({
+                  chave: "Parceria 50, fixa",
+                  conforme: true,
+                }),
+                expect.objectContaining({
+                  secao: "Levantamentos",
+                  chave: "z",
+                  esperado: "200.00",
+                  encontrado: "200.00",
+                }),
+                expect.objectContaining({
+                  secao: "Repasses por ficha",
+                  chave: "Ficha 55",
+                  esperado: "40.00",
+                  encontrado: "40.00",
+                }),
+              ]),
+            );
+            await tx`update public.lancamento set valor = 20.14 where escritorio_id = 4 and id = 71`;
+            await tx`update public.parceria_levantamento_participante set percentual = 0.99 where escritorio_id = 4 and id = 501`;
+            await tx`update public.processo set exibir_cliente = false where escritorio_id = 4 and id = 101`;
+            const divergente = await coletarConferencia(tx);
+            expect(
+              divergente.linhas.filter(({ conforme }) => !conforme),
+            ).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  secao: "Contas e lançamentos",
+                  esperado: "20.13",
+                  encontrado: "20.14",
+                }),
+                expect.objectContaining({
+                  secao: "Percentuais por período de parceria",
+                  esperado: "100",
+                }),
+                expect.objectContaining({
+                  secao: "Processos por cliente no portal",
+                  esperado: "101",
+                  encontrado: "Nenhum",
+                }),
+              ]),
+            );
             throw fim;
           },
         },

@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { interpretarComando } from "./comando.ts";
+import { gerarRelatorioDaMigracao } from "./conferencia-dados.ts";
 import { ErroEtl } from "./erro.ts";
 import { selecionarEtapas } from "./etapas/index.ts";
 import { executarEtapas } from "./executar.ts";
@@ -9,12 +11,6 @@ async function principal() {
   const comando = interpretarComando(process.argv.slice(2));
   const selecionadas =
     comando.acao === "run" ? selecionarEtapas(comando.etapa) : [];
-  if (comando.acao === "conferir") {
-    throw new ErroEtl(
-      "O relatório de conferência será integrado na tarefa 14.4.",
-    );
-  }
-
   const env = new URL("../../../.env", import.meta.url);
   if (existsSync(env)) process.loadEnvFile(env);
   const url = process.env.ETL_DESTINO_DATABASE_URL;
@@ -28,6 +24,15 @@ async function principal() {
       await executarEtapas(db, selecionadas, (linha) =>
         process.stdout.write(`${linha}\n`),
       );
+      return;
+    }
+    if (comando.acao === "conferir") {
+      const raiz = fileURLToPath(new URL("../../../", import.meta.url));
+      const { caminho, aprovado } = await gerarRelatorioDaMigracao(db, raiz);
+      process.stdout.write(
+        `Conferência ${aprovado ? "aprovada" : "reprovada"} em ${caminho}.\n`,
+      );
+      if (!aprovado) process.exitCode = 1;
       return;
     }
     const linhas = await db`

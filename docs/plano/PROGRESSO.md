@@ -103,6 +103,7 @@
 | 2026-11-30 | 14.1 | CLI, ordem das etapas, schemas de migração, mapas versionados e recarga transacional com ajuste das identities. Lint, typecheck, 677 testes e build passaram. A repetição em série eliminou a disputa pela trava de testes entre web e worker. | feat(etl): estruturar a execução da migração |
 | 2026-12-01 | 14.2 | Carga e transformações dos domínios, históricos filtrados por retenção, credenciais protegidas, valores decimais e quarentena. A carga do esquema legado fictício foi repetida duas vezes. Lint, typecheck, 681 testes e build passaram. As decisões de escopo e mapeamento estão em PEND-093 a PEND-095. | feat(etl): transformar e importar os dados legados |
 | 2026-12-01 | 14.3 | Cópia privada com SHA-256, atualização de fotos, documentos, anexos e assinaturas, quarentena de referências inválidas e reversão de arquivos novos em caso de falha. Lint, typecheck, 684 testes e build passaram. | feat(etl): copiar e vincular arquivos legados |
+| 2026-12-01 | 14.4 | Relatório Markdown com contagens, valores e saldos, levantamentos, percentuais e amostra do portal. A carga fictícia passou após aceitar a quarentena e reprovou com diferença de um centavo, percentual incompleto e visibilidade divergente. Lint, typecheck, 686 testes e build passaram. | feat(etl): conferir a migração com relatório auditável |
 
 ## Autorrevisão da fase 13
 

@@ -28,8 +28,15 @@ export const levantamentos: Etapa = {
   },
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
-    for (const origem of tabelas)
-      await copiarTabela(tx, { origem }, escritorio);
+    for (const origem of tabelas) {
+      await copiarTabela(
+        tx,
+        origem === "parceria_levantamento_participante"
+          ? { origem, renomear: { recebe_residuo: "recebe_diferenca" } }
+          : { origem },
+        escritorio,
+      );
+    }
     await restaurarReferencia(
       tx,
       escritorio,
