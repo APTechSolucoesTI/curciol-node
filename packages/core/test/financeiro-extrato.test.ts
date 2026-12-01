@@ -193,7 +193,7 @@ it("06/RN-FIN-031 06/RN-FIN-033 06/RN-FIN-034 06/RN-FIN-040: parcial de 30, baix
   expect(await saldo(escritorioId, principal.id)).toEqual(["125.00", "70.00"]);
 });
 
-it("06/RN-FIN-030 06/RN-FIN-041 D-01: valida caixa, cheque e data e serializa duas quitações", async () => {
+it("06/RN-FIN-030 06/RN-FIN-041 13/RN-ARQ-002 13/RN-ARQ-003 D-01: valida caixa, cheque e data e serializa duas quitações", async () => {
   const { ctx, dados, escritorioId, cheque, dadosBaixa, reserva } =
     await fixture("baixas-lock");
   const [a] = await criarConta(ctx, dados);

@@ -451,7 +451,7 @@ export function criarApiAgenda(resolverSessao?: ResolverSessao) {
     executar: (ctx: Contexto, params: Params, dados: Dados) => Promise<unknown>,
   ) =>
     rota<typeof objeto, Params>(
-      { resolverSessao, entrada: objeto },
+      { permissao: null, resolverSessao, entrada: objeto },
       async (ctx, dados, _request, chamada) => {
         const params = await chamada?.params;
         if (!params) agendaAusente();

@@ -172,7 +172,7 @@ it("04/RN-VIN-010: herda vínculos do processo principal ao criar pela publicaç
   }
 });
 
-it("13/RN-SEG-001 13/RN-SEG-003 13/RN-SEG-006: protege os recursos e aplica filtros no escritório ativo", async () => {
+it("13/RN-SEG-001 13/RN-SEG-002 13/RN-SEG-003 13/RN-SEG-006: protege os recursos e aplica filtros no escritório ativo", async () => {
   const a = await preparar("processos-api-a");
   const b = await preparar("processos-api-b");
   const sessoes = vi.fn<() => Promise<SessaoApi | null>>(async () => null);

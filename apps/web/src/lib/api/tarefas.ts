@@ -170,7 +170,7 @@ async function imprimirTarefas(ctx: Contexto, filtro: FiltroTarefas) {
 
 export function criarApiTarefas(resolverSessao?: ResolverSessao) {
   const GET = rota<typeof objeto, Params>(
-    { entrada: objeto, resolverSessao },
+    { permissao: null, entrada: objeto, resolverSessao },
     async (ctx, dados, _req, chamada) => {
       const caminho = (await chamada?.params)?.caminho ?? [];
       const [recurso, acao] = caminho;
@@ -261,7 +261,7 @@ export function criarApiTarefas(resolverSessao?: ResolverSessao) {
     },
   );
   const POST = rota<typeof objeto, Params>(
-    { entrada: objeto, resolverSessao },
+    { permissao: null, entrada: objeto, resolverSessao },
     async (ctx, dados, _req, chamada) => {
       const caminho = (await chamada?.params)?.caminho ?? [];
       const [recurso, acao] = caminho;

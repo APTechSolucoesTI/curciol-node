@@ -33,7 +33,7 @@ it("carrega o registro de jobs no Node usado pelo worker", async () => {
   );
 }, 25_000);
 
-it("09/RN-APM-010: registra as sincronizações e buscas com o calendário previsto", async () => {
+it("09/RN-APM-010 13/RN-PERF-006 13/RN-SEG-018: registra sincronizações, buscas e expurgo com o calendário previsto", async () => {
   const agendador = criarAgendador({ db: dbTeste });
   const registrar = vi.spyOn(agendador, "registrarJob");
   try {
@@ -71,6 +71,7 @@ it("09/RN-APM-010: registra as sincronizações e buscas com o calendário previ
       ["apchat.fila_contatos", "*/5 * * * *"],
       ["mensagens.agendadas", "* * * * *"],
       ["mensagens-saida", "* * * * *"],
+      ["auditoria.expurgar-logs", "0 3 * * *"],
     ])
       expect(registrar).toHaveBeenCalledWith(
         expect.objectContaining({ nome, cron, executar: expect.any(Function) }),

@@ -12,7 +12,9 @@ Para **cada** item P0 e P1 do relatório 13 §13, escreva uma verificação auto
 - a varredura de segredos no repositório (gitleaks ou um script equivalente).
 - Expurgo automatizado dos logs conforme MUDANCAS. Acesso tem retenção de 12 meses. Alterações cadastrais e financeiras têm retenção de cinco anos (PEND-020).
 
-- [ ] Commit.
+O `CHECKLIST-SEGURANCA.md` registra os controles e os resultados da auditoria, incluindo a correção do PostCSS e o aviso moderado remanescente no `uuid` transitivo.
+
+- [x] Commit.
 
 ## Tarefa 15.2 — Performance
 - Medir com dados do ETL de staging as listas de publicações, extrato, contas, agenda e tarefas: p95 abaixo de 500 ms e no máximo 5 consultas por lista (RN-PERF-001/002).

@@ -414,7 +414,7 @@ it("02/RN-AG-013 02/RN-AG-069 D-05: recusa criação passada, confirma mudança 
   expect(eventos[0].observacao).toContain("20/11/2026 10:00");
 });
 
-it("02/RN-AG-023 02/RN-AG-024 02/RN-AG-025 02/RN-AG-026: valida a origem de transições e grava o histórico", async () => {
+it("02/RN-AG-023 02/RN-AG-024 02/RN-AG-025 02/RN-AG-026 13/RN-ARQ-003: valida a origem de transições e grava o histórico", async () => {
   const f = await preparar("agendamento-estados");
   const { criados: [criado] } = await criarAgendamento(f.ctx, f.dados);
   await expect(alterarEstadoAgendamento(f.ctx, criado.id, "nao_compareceu")).rejects.toMatchObject({ status: 409 });

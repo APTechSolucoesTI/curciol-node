@@ -29,7 +29,7 @@ it("09/RN-APM-005 09/RN-APM-007: links das caixas usam caminho relativo e protoc
   }
 });
 
-it("09/RN-APM-040: limpa HTML de e-mail recebido e bloqueia cargas remotas", () => {
+it("09/RN-APM-040 13/RN-SEG-005: limpa HTML de e-mail recebido e bloqueia cargas remotas", () => {
   const html = limparCorpoApmail(
     '<script>bloqueado()</script><form>formulário</form><p onerror="x()" style="background:url(https://example.test)">Oi</p>' +
     '<a href="javascript:x()">texto</a><img src="https://example.test/tracker"><img src="cid:foto">' +

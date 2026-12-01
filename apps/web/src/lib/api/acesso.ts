@@ -102,7 +102,7 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
 
   return {
     entrar: rota(
-      { publica: true, entrada: schemaLogin },
+      { permissao: null, publica: true, entrada: schemaLogin },
       async ({ agora }, entrada, request) => {
         exigirOrigem(request);
         const { sessaoToken, configuracaoTotpToken, ...resultado } =
@@ -122,7 +122,7 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
       },
     ),
     escritorio: rota(
-      { publica: true, entrada: schemaEscolherEscritorio },
+      { permissao: null, publica: true, entrada: schemaEscolherEscritorio },
       async ({ agora }, { id }, request) => {
         const token = autorizarMutacao(request);
         const db = banco();
@@ -133,24 +133,24 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
         return cookiesDaSessao(Response.json({ escritorioId: id }), renovado);
       },
     ),
-    sair: rota({ publica: true }, async ({ agora }, _, request) => {
+    sair: rota({ permissao: null, publica: true }, async ({ agora }, _, request) => {
       const token = autorizarMutacao(request);
       await logout({ db: banco(), token, agora });
       return cookiesDaSessao(new Response(null, { status: 204 }));
     }),
-    totpIniciar: rota({ publica: true }, async (ctx, _, request) => {
+    totpIniciar: rota({ permissao: null, publica: true }, async (ctx, _, request) => {
       const uri = await iniciarTotp(await autorizarTotp(request, ctx));
       return { uri };
     }),
     totpConfirmar: rota(
-      { publica: true, entrada: schemaConfirmarTotp },
+      { permissao: null, publica: true, entrada: schemaConfirmarTotp },
       async (ctx, { codigo }, request) => {
         await confirmarTotp(await autorizarTotp(request, ctx), codigo);
         return cookiesDaSessao(new Response(null, { status: 204 }));
       },
     ),
     solicitarRedefinicao: rota(
-      { publica: true, entrada: schemaSolicitarRedefinicao },
+      { permissao: null, publica: true, entrada: schemaSolicitarRedefinicao },
       async ({ agora, requestId }, { identificador }, request) => {
         exigirOrigem(request);
         try {
@@ -174,7 +174,7 @@ export function criarAcessoApi(obterBanco = obterBancoAcesso) {
       },
     ),
     redefinirSenha: rota(
-      { publica: true, entrada: schemaRedefinirSenha },
+      { permissao: null, publica: true, entrada: schemaRedefinirSenha },
       async ({ agora }, { token, senha }, request) => {
         exigirOrigem(request);
         await redefinirSenha(banco(), token, senha, agora);

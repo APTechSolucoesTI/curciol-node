@@ -871,7 +871,7 @@ export function criarApiApchat(
   dependencias: Dependencias = {},
 ) {
   return rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, request, chamada) => {
       const params = await chamada?.params;
       if (!params || id(params.escritorio) !== BigInt(ctx.escritorioId))

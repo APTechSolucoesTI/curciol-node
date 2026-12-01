@@ -19,6 +19,13 @@ const request = (path = "", init?: RequestInit) =>
   new Request("http://localhost/api/exemplo" + path, init);
 
 describe("13/RN-SEG-001: autorização no servidor por ação e escritório", () => {
+  it("exige uma decisão explícita de permissão ao registrar a rota", () => {
+    const semPermissao = {} as Parameters<typeof rota>[0];
+    expect(() => rota(semPermissao, async () => ({}))).toThrow(
+      "Declare a permissão da rota.",
+    );
+  });
+
   it("recusa sessão ausente ou permissão ausente antes de validar a entrada", async () => {
     const handler = vi.fn();
     const opcoes = {
@@ -86,10 +93,10 @@ describe("13/RN-SEG-001: autorização no servidor por ação e escritório", ()
 
 it("13/RN-SEG-019: devolve conflitos e oculta detalhes de erros inesperados", async () => {
   const resolverSessao = async () => sessao();
-  const conflito = rota({ resolverSessao }, async () => {
+  const conflito = rota({ permissao: null, resolverSessao }, async () => {
     throw new ErroNegocio("conflito", "Conflito de estado", 409);
   });
-  const erro = rota({ resolverSessao }, async () => {
+  const erro = rota({ permissao: null, resolverSessao }, async () => {
     throw new Error("detalhe privado de teste");
   });
   const esperado = await conflito(request());
@@ -112,7 +119,7 @@ it("13/RN-SEG-004: rejeita campo extra e informa a origem do erro", async () => 
   const handler = vi.fn();
   const entrada = z.object({ id: z.string() });
   const resultado = await rota(
-    { entrada, resolverSessao: async () => sessao() },
+    { permissao: null, entrada, resolverSessao: async () => sessao() },
     handler,
   )(request("?id=1&extra=2"));
   expect(resultado.status).toBe(400);
@@ -127,7 +134,7 @@ it("13/RN-SEG-003 e 11/RN-INF-002: ordenação e tamanho de página usam lista f
     "nome",
   ]);
   const handler = rota(
-    { entrada, resolverSessao: async () => sessao() },
+    { permissao: null, entrada, resolverSessao: async () => sessao() },
     async (_, dados) => dados,
   );
   expect((await handler(request("?sort=nome%3Bdrop"))).status).toBe(400);
@@ -144,7 +151,7 @@ it("13/RN-SEG-006: mutações protegidas exigem origem e token da sessão", asyn
   const ativa = { ...sessao(), csrfToken: "token-teste" };
   const entrada = z.object({ nome: z.string() });
   const handler = rota(
-    { entrada, resolverSessao: async () => ativa },
+    { permissao: null, entrada, resolverSessao: async () => ativa },
     async (_, dados) => dados,
   );
   const init = { method: "POST", body: JSON.stringify({ nome: "Teste" }) };
@@ -178,7 +185,7 @@ it("13/RN-SEG-006: mutações protegidas exigem origem e token da sessão", asyn
 
 it("uma rota pública recebe apenas o contexto de rastreio", async () => {
   const resolverSessao = vi.fn();
-  const handler = rota({ publica: true, resolverSessao }, async (ctx) =>
+  const handler = rota({ permissao: null, publica: true, resolverSessao }, async (ctx) =>
     Object.keys(ctx).sort(),
   );
   const response = await handler(request());

@@ -400,7 +400,7 @@ export function criarApiAtendimento(
     },
   );
   const json = rota<typeof objeto, Params>(
-    { entrada: objeto, resolverSessao },
+    { permissao: null, entrada: objeto, resolverSessao },
     async (ctx, corpo, _, recursos) =>
       gravar(ctx, await caminhoDe(recursos), corpo, adaptadores),
   );

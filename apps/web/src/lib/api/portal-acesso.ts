@@ -58,7 +58,7 @@ export function criarApiAcessoPortal(obterBanco = obterBancoAcesso) {
 
   return {
     entrar: rota(
-      { publica: true, entrada: portalLoginSchema },
+      { permissao: null, publica: true, entrada: portalLoginSchema },
       async ({ agora }, { escritorio, documento, senha }, request) => {
         const origem = origemPortal(request);
         const db = banco();
@@ -72,7 +72,7 @@ export function criarApiAcessoPortal(obterBanco = obterBancoAcesso) {
       },
     ),
     solicitar: rota(
-      { publica: true, entrada: portalRecuperarSchema },
+      { permissao: null, publica: true, entrada: portalRecuperarSchema },
       async ({ agora, requestId }, { escritorio, documento }, request) => {
         exigirOrigem(request);
         try {
@@ -102,14 +102,14 @@ export function criarApiAcessoPortal(obterBanco = obterBancoAcesso) {
       },
     ),
     definir: rota(
-      { publica: true, entrada: portalSenhaSchema },
+      { permissao: null, publica: true, entrada: portalSenhaSchema },
       async ({ agora }, entrada, request) => {
         exigirOrigem(request);
         await definirSenhaPortal(banco(), entrada, agora);
       },
     ),
     representar: rota(
-      { publica: true, entrada: z.strictObject({ token: portalTokenSchema }) },
+      { permissao: null, publica: true, entrada: z.strictObject({ token: portalTokenSchema }) },
       async ({ agora }, { token }, request) => {
         const origem = origemPortal(request);
         const acesso = await aceitarRepresentacaoPortal(
@@ -120,7 +120,7 @@ export function criarApiAcessoPortal(obterBanco = obterBancoAcesso) {
         return cookiesPortal(acesso.token);
       },
     ),
-    sair: rota({ publica: true }, async ({ agora }, _, request) => {
+    sair: rota({ permissao: null, publica: true }, async ({ agora }, _, request) => {
       const token = tokenDaRequisicao(request, COOKIE_PORTAL);
       if (!token)
         throw new ErroNegocio(

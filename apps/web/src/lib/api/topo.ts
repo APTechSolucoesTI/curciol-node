@@ -12,7 +12,7 @@ export function criarTopo(
   resolverSessao?: ResolverSessao,
   consultarApchat = consultarTopoApchat,
 ) {
-  return rota({ resolverSessao }, async (ctx, _, request) => {
+  return rota({ permissao: null, resolverSessao }, async (ctx, _, request) => {
     const [notificacoes, apchat, apmail] = await Promise.all([
       consultarTopo(ctx),
       consultarApchat(ctx).catch(() => null),
@@ -38,7 +38,7 @@ export function criarTopo(
 
 export function criarMarcacaoDeLeitura(resolverSessao?: ResolverSessao) {
   return rota<undefined, { id: string }>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, __, recursos) => {
       const { id } = (await recursos?.params) ?? { id: "" };
       await marcarNotificacaoLida(ctx, id);

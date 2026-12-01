@@ -503,7 +503,7 @@ export function criarApiFinanceiro(resolverSessao?: ResolverSessao) {
     ) => Promise<unknown>,
   ) =>
     rota<typeof objeto, Params>(
-      { resolverSessao, entrada: objeto },
+      { permissao: null, resolverSessao, entrada: objeto },
       async (ctx, dados, _request, chamada) => {
         const params = await chamada?.params;
         if (!recursoFinanceiro(params?.recurso)) return desconhecido();

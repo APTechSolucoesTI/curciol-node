@@ -46,7 +46,7 @@ const opcoes = z.strictObject({
 export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
   return {
     listar: rota<typeof consulta, { secao: string }>(
-      { resolverSessao, entrada: consulta },
+      { permissao: null, resolverSessao, entrada: consulta },
       async (ctx, q, _, recursos) => {
         const secao = (await recursos?.params)?.secao ?? "";
         if (!secaoAdmin(secao))
@@ -64,7 +64,7 @@ export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
       },
     ),
     opcoes: rota<typeof opcoes, { secao: string }>(
-      { resolverSessao, entrada: opcoes },
+      { permissao: null, resolverSessao, entrada: opcoes },
       async (ctx, { id }, _, recursos) => {
         const secao = (await recursos?.params)?.secao;
         if (secao !== "usuarios" && secao !== "grupos")
@@ -73,7 +73,7 @@ export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
       },
     ),
     gravar: rota(
-      { resolverSessao, entrada: schemaAdministracao },
+      { permissao: null, resolverSessao, entrada: schemaAdministracao },
       async (ctx, dados) => {
         switch (dados.operacao) {
           case "usuario":
@@ -87,13 +87,13 @@ export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
         }
       },
     ),
-    perfil: rota({ resolverSessao }, async (ctx) => lerPerfil(ctx)),
+    perfil: rota({ permissao: null, resolverSessao }, async (ctx) => lerPerfil(ctx)),
     editarPerfil: rota(
-      { resolverSessao, entrada: schemaPerfil },
+      { permissao: null, resolverSessao, entrada: schemaPerfil },
       async (ctx, dados) => editarPerfil(ctx, dados),
     ),
     trocarSenha: rota(
-      { resolverSessao, entrada: schemaTrocarSenha },
+      { permissao: null, resolverSessao, entrada: schemaTrocarSenha },
       async (ctx, dados) => trocarSenha(ctx, dados),
     ),
   };

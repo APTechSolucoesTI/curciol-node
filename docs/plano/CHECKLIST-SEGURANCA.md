@@ -1,0 +1,27 @@
+# Verificações de segurança e operação
+
+Verificações da tarefa 15.1 para os itens P0 e P1 do relatório 13 §13. Os testes de aplicação usam somente o banco local isolado e integrações fictícias.
+
+| Item | Controle e evidência automatizada |
+|---|---|
+| P0-1 | `RN-SEG-001`, `RN-SEG-002`, `RN-SEG-017`. `apps/web/test/rotas-registradas.test.ts` importa os módulos de API e inspeciona os registros feitos por `rota`. A assinatura tipada exige a decisão de permissão também nas rotas criadas pelo despachante durante a requisição. Os testes de contratos, processos, levantamentos e portal conferem 401, 403 e 404, inclusive em ações de módulos relacionados. As rotas públicas e as que aplicam a autorização no serviço registram `permissao: null`. Saúde e webhook têm entradas próprias. |
+| P0-2 | `RN-SEG-003`. O lint bloqueia `sql.raw`, SQL concatenado e templates interpolados em `execute` e `query`. Os testes de `packages/config/test/eslint.test.mjs` verificam as regras, e `apps/web/test/rota.test.ts` confere a lista fechada de campos de ordenação. |
+| P0-3 | `RN-SEG-004`. O lint bloqueia `eval` e `Function` com código dinâmico. O teste de `rota` confirma que um campo extra é rejeitado antes do handler com o schema estrito. |
+| P0-4 | `RN-SEG-007`, `RN-SEG-008`. `packages/core/test/acesso.test.ts`, `packages/core/test/portal-acesso.test.ts` e `tools/etl/test/transacao.test.ts` cobrem verificação das senhas, migração e marcação dos hashes legados e limites por identificador e IP na equipe e no portal. |
+| P0-5 | `RN-SEG-006`, `RN-SEG-009`. Os testes de acesso e portal verificam sessão, prazos e revogação. Os testes de `rota` exigem origem e token nas mutações. Os testes de agenda confirmam que a leitura do link preserva o estado e só uma resposta o consome. |
+| P0-6 | `RN-SEG-014`. `node scripts/verificar-segredos.mjs` examina arquivos rastreados, índice e histórico Git local por formatos conhecidos de credenciais e variáveis públicas com nomes sensíveis. A saída exibe apenas caminhos de candidatos. `packages/db/test/esquema.test.ts`, `packages/core/test/cripto.test.ts` e `packages/core/test/log.test.ts` verificam armazenamento cifrado e redação. A rotação da virada segue o roteiro. |
+| P0-7 | `RN-SEG-011`, `RN-SEG-012`. `apps/web/test/arquivos.test.ts` verifica tipo real, limite, escopo, download por ID e cabeçalhos. `apps/web/test/portal-conteudo.test.ts` verifica o acesso do portal. `e2e/seguranca.spec.ts` confirma 404 para caminhos privados. |
+| P0-8 | `RN-SEG-013`. `apps/web/test/apchat-webhook.test.ts` verifica autenticação, lista de IPs, limite de tamanho, repetição de eventos e janela de horário com payloads fictícios. |
+| P0-9 | `packages/config/test/rede-deploy.test.mjs` verifica a validação do Compose contra publicação de portas e redes externas do banco. Na 15.4, aplicar ao manifesto renderizado com `docker compose -f docker-compose.prod.yml config --format json \| node scripts/verificar-rede-deploy.mjs`. O operador verifica firewall, TLS e acesso a painéis na 15.4. |
+| P0-10 | `RN-ARQ-002`. `packages/db/test/esquema.test.ts` verifica que o esquema público não usa `double precision`. `packages/core/test/financeiro-extrato.test.ts` confere saldos exatos e serialização de quitações concorrentes. `packages/core/test/auditoria.test.ts` confirma a reversão transacional. |
+| P1-11 | `RN-SEG-016`. `e2e/seguranca.spec.ts` verifica HSTS, CSP com nonce por resposta, `nosniff`, política de referência, política de permissões e ausência de CORS aberto na aplicação local. |
+| P1-12 | `RN-SEG-005`. Os testes de e-mail verificam escape de variáveis de templates e remoção de conteúdo ativo, atributos de evento e imagens remotas. O lint bloqueia `dangerouslySetInnerHTML`. O componente `CorpoEmail` aplica sandbox sem scripts e CSP própria ao iframe. |
+| P1-13 | `RN-PERF-001`, `RN-PERF-002`, `RN-PERF-003`. `packages/db/test/esquema.test.ts` verifica índices para todas as FKs. Os testes de processos e portal verificam cursor estável e consultas em lote. A medição de p95 e de contagem de consultas das listas operacionais está na 15.2. |
+| P1-14 | `RN-PERF-005`. `apps/web/test/topo.test.ts` e `e2e/topo.spec.ts` verificam ETag, 304 e pausa com aba oculta. |
+| P1-15 | `RN-PERF-006`. Os testes em `apps/worker/test/agendador.test.ts`, `packages/core/test/outbox.test.ts` e `packages/core/test/publicacoes.test.ts` verificam cron, trava, registro de execução e processamento concorrente sem envio duplicado. |
+| P1-16 | `RN-SEG-019`. `apps/web/test/rota.test.ts` confirma erro genérico correlacionado pelo `requestId`. |
+| P1-17 | `RN-ARQ-003`. Os testes de agendamento, extrato, requisição e outbox verificam transições válidas, conflitos de estado e encerramento da fila após falhas. |
+| Retenção | `RN-SEG-018`, PEND-020. O job `auditoria.expurgar-logs` roda às 3h em São Paulo. O teste de auditoria confere 12 meses para acesso, cinco anos para alterações, preservação do limite e da sessão associada e repetição segura. |
+| Dependências | `pnpm audit --prod` confirmou zero avisos de severidade alta ou crítica após fixar o PostCSS do Next.js em 8.5.33. Permanece um aviso moderado no `uuid` 8.3.2 transitivo do ExcelJS (`GHSA-w5hq-g745-h8pq`). O relatório JSON registra o aviso e o pnpm retorna código 1 por causa dele. |
+
+Em 1º de dezembro de 2026 passaram lint, typecheck, 694 testes automatizados, build, 34 E2E e a varredura de segredos. O verificador encontrou teste para as 24 regras deste recorte, sem descartes. O build usou fontes locais substitutas para operar sem serviços externos.

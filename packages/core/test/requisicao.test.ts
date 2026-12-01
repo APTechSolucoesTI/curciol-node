@@ -422,7 +422,7 @@ it("04/RN-REQ-008: calcula centavos, preserva desconto legado e valida os limite
   ).toThrow(/negativo/u);
 });
 
-it("04/RN-REQ-009 06/RN-FIN-090 06/RN-FIN-091: quita, restaura status e impede excluir depósito com financeiro", async () => {
+it("04/RN-REQ-009 06/RN-FIN-090 06/RN-FIN-091 13/RN-ARQ-003: quita, restaura status e impede excluir depósito com financeiro", async () => {
   const {
     ctx,
     escritorioId,

@@ -54,14 +54,14 @@ async function configuracaoSalva(ctx: Contexto) {
 
 export function criarApiEmail(resolverSessao?: ResolverSessao) {
   const consultar = rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, __, recursos) => {
       const { agendamentoId, podeEditar } = await autorizarAgendamento(ctx, await recursos?.params, "ver");
       return { ...await consultarEmailAgendamento(ctx, agendamentoId), podeEditar };
     },
   );
   const enviar = rota<typeof enviarEmail, Params>(
-    { resolverSessao, entrada: enviarEmail },
+    { permissao: null, resolverSessao, entrada: enviarEmail },
     async (ctx, dados, _, recursos) => {
       const { agendamentoId, caminho: [acao] } = await autorizarAgendamento(ctx, await recursos?.params, "editar");
       const entrada = {
@@ -79,7 +79,7 @@ export function criarApiEmail(resolverSessao?: ResolverSessao) {
     },
   );
   const anexar = rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, request, recursos) => {
       const { caminho: [tipo] } = await autorizarAgendamento(ctx, await recursos?.params, "editar");
       if (tipo === "assinatura") {
@@ -91,7 +91,7 @@ export function criarApiEmail(resolverSessao?: ResolverSessao) {
     },
   );
   const baixar = rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, __, recursos) => {
       const { agendamentoId, caminho: [, mensagemId, arquivoId] } = await autorizarAgendamento(ctx, await recursos?.params, "ver");
       if (!z.uuid().safeParse(arquivoId).success) throw naoEncontrada();
@@ -99,7 +99,7 @@ export function criarApiEmail(resolverSessao?: ResolverSessao) {
     },
   );
   const lerHistorico = rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, __, recursos) => {
       const { agendamentoId, caminho: [, mensagemId] } = await autorizarAgendamento(ctx, await recursos?.params, "ver");
       return consultarHistoricoEmail(ctx, agendamentoId, id(mensagemId));
@@ -162,7 +162,7 @@ export function criarApiEmail(resolverSessao?: ResolverSessao) {
     },
   );
   const anexarTemplate = rota<undefined, Params>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, request, recursos) => {
       if (!temPermissao(ctx, "configuracoes-apchat-templates:criar") &&
           !temPermissao(ctx, "configuracoes-apchat-templates:editar"))
@@ -185,7 +185,7 @@ export function criarApiEmail(resolverSessao?: ResolverSessao) {
       await salvarAssinaturaEmail(ctx, smtp.emailRemetente, await lerArquivoFormulario(request));
     },
   );
-  const ausente = rota({ resolverSessao }, async () => { throw naoEncontrada(); });
+  const ausente = rota({ permissao: null, resolverSessao }, async () => { throw naoEncontrada(); });
 
   return async (request: Request, recursos: RotaEmail) => {
     const { recurso, caminho = [] } = await recursos.params;

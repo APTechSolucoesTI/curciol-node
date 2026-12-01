@@ -7,7 +7,7 @@ import { rota } from "../../../../lib/api/rota";
 import { obterBancoAcesso } from "../../../../lib/api/sessao";
 
 const responder = rota(
-  { publica: true, entrada: respostaLinkAgenda },
+  { permissao: null, publica: true, entrada: respostaLinkAgenda },
   async (ctx, { token, acao }, request) => {
     const db = obterBancoAcesso();
     if (!db)
