@@ -16,3 +16,5 @@ test-results/
 .tooling/
 *.tsbuildinfo
 next-env.d.ts
+/etl-relatorio-*.md
+/etl-relatorio-*.md.*.tmp

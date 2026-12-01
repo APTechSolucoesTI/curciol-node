@@ -1,0 +1,102 @@
+import { copiarTabela, type CopiaTabela } from "../copiar-tabela.ts";
+import { identificarEscritorioLegado } from "../escritorio-legado.ts";
+import { codigoLegado } from "../mapas/sql.ts";
+import type { Etapa } from "./tipos.ts";
+
+const copias: readonly CopiaTabela[] = [
+  ...[
+    "tribunal",
+    "foro",
+    "comarca",
+    "vara",
+    "orgao",
+    "area",
+    "assunto",
+    "envolvimento",
+    "status_processual",
+    "tipo_andamento",
+    "jornal",
+  ].map((origem) => ({ origem })),
+  {
+    origem: "tipo_processo",
+    substituir: {
+      codigo: (tx) =>
+        tx`${codigoLegado(tx, "tipo_processo")}::public.codigo_tipo_processo`,
+    },
+  },
+  { origem: "processo" },
+  { origem: "processo_vinculo" },
+  { origem: "contraparte" },
+  { origem: "classificacoes_contraparte_dados" },
+  { origem: "classificacoes_contraparte" },
+  {
+    origem: "publicacao_etapa",
+    substituir: {
+      oculta_cliente: (tx) =>
+        tx`coalesce(${codigoLegado(tx, "publicacao_etapa")} = 'oculta', false)`,
+      abertura_judicial: (
+        tx,
+      ) => tx`coalesce(${codigoLegado(tx, "publicacao_etapa")} = 'abertura'
+        and upper(btrim(l.judicial)) in ('S','T'), false)`,
+      abertura_extrajudicial: (
+        tx,
+      ) => tx`coalesce(${codigoLegado(tx, "publicacao_etapa")} = 'abertura'
+        and upper(btrim(l.extrajudicial)) in ('S','T'), false)`,
+    },
+  },
+  { origem: "etapa_palavras_chaves" },
+  { origem: "andamento" },
+  {
+    origem: "publicacao",
+    renomear: { numero_processo: "numero_unico_processo" },
+  },
+  { origem: "processo_publicacoes" },
+  { origem: "publicacao_movimentacao" },
+  { origem: "publicacao_profissional" },
+  {
+    origem: "tipo_prazo",
+    substituir: {
+      codigo: (tx) =>
+        tx`${codigoLegado(tx, "tipo_prazo")}::public.codigo_tipo_prazo`,
+    },
+  },
+  { origem: "config_busca_a_partir" },
+  { origem: "config_busca_prazo" },
+  { origem: "config_busca_prazo_texto" },
+  { origem: "publicacao_sugestao_prazo" },
+  {
+    origem: "tipos_requisicao_pagamento",
+    substituir: {
+      codigo: (tx) =>
+        tx`${codigoLegado(tx, "tipos_requisicao_pagamento")}::public.codigo_tipo_requisicao_pagamento`,
+    },
+  },
+  {
+    origem: "status_requisicao_pagamento",
+    substituir: {
+      codigo: (tx) =>
+        tx`${codigoLegado(tx, "status_requisicao_pagamento")}::public.codigo_status_requisicao_pagamento`,
+    },
+  },
+  { origem: "requisicao_pagamento" },
+  { origem: "requisicao_pagamento_cliente" },
+  {
+    origem: "requisicao_pagamento_etapa2",
+    renomear: { protocolo_depre_data: "protocolo_depre_entidade_devedora" },
+    substituir: {
+      protocolo_depre_numero: (tx) =>
+        tx`nullif(btrim(l.numero_depre_entidade_devedora), '')`,
+    },
+  },
+  { origem: "requisicao_pagamento_etapa3" },
+];
+
+export const processosPublicacoes: Etapa = {
+  numero: "04",
+  nome: "processos-publicacoes",
+  tabelas: copias.map(({ origem }) => origem),
+  async importar(tx) {
+    const escritorio = await identificarEscritorioLegado(tx);
+    for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+  },
+};

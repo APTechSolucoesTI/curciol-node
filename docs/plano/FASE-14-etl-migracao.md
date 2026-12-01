@@ -15,7 +15,9 @@ Schemas no destino: `legacy` (cópia bruta), `etl` (mapas, `etl.quarentena` e `e
 
 Cada etapa é idempotente: `TRUNCATE ... CASCADE` do domínio no destino, depois `INSERT ... SELECT` ou um lote em TypeScript, e por fim o `setval` das identities.
 
-- [ ] Commit.
+A CLI usa `ETL_DESTINO_DATABASE_URL` e lê a cópia bruta já restaurada no schema `legacy`. O executor trava o destino e confirma toda a seleção na mesma transação. Refazer uma etapa com tabelas em `public` pode esvaziar dependentes via `CASCADE`, por isso a recarga deve prosseguir com as etapas seguintes. O executor recusa uma seleção com etapas ainda sem importador antes de alterar o banco. A quarentena do domínio é refeita a cada recarga e a conferência completa entra em 14.4.
+
+- [x] Commit.
 
 ## Tarefa 14.2 — Transformações padrão
 Aplicar as do relatório 12 §7.5:
@@ -38,13 +40,18 @@ Mais as transformações específicas de `MUDANCAS`:
 **Descartar:** `bkp_*`, `tmp_documento`, as tabelas de materiais e formulários, `system_sql_log`, `system_request_log` e as tabelas de documentos do Mad Builder. O log de alterações (`system_change_log`) migra para `auditoria` só nos últimos 5 anos; o log de acesso, só nos últimos 12 meses.
 
 **Testes:** cada transformação com linhas fictícias, num banco legado de teste montado a partir de `docs/banco/curciol-schema.sql`, somente com dados fictícios.
+O teste `13/RN-SEG-007` cobre a preservação dos hashes bcrypt e a sinalização dos hashes MD5.
 
-- [ ] Commit.
+As duas etapas com vínculos para dados já importados limpam o domínio em ordem de dependência, conforme PEND-093. Os controllers confirmados recebem o mapa de consulta em PEND-094. O complemento do indexador usa decimal canônico no campo textual atual, conforme PEND-095. As referências de arquivo e os metadados que dependem delas seguem na tarefa 14.3.
+
+- [x] Commit.
 
 ## Tarefa 14.3 — Arquivos
 A etapa de arquivos copia os arquivos de `files/` e `assinaturas/` do PHP (que o operador coloca num diretório local, em `LEGADO_FILES_DIR`) para `FILES_DIR`, cria as linhas em `arquivo` (com o sha256) e reescreve as referências. Arquivo inexistente vai para a quarentena.
 
-- [ ] Commit.
+Os caminhos relativos de configuração partem da raiz do repositório. A cópia verifica o tipo, segue o limite de arquivo do produto, e reaproveita o destino quando a mesma origem tem o mesmo hash. O PDF de um documento histórico é associado quando existir ao lado do DOCX, conforme PEND-048. As assinaturas antigas tornam-se versões do remetente do escritório.
+
+- [x] Commit.
 
 ## Tarefa 14.4 — Conferência
 `pnpm etl conferir` gera `etl-relatorio-<data>.md` com:
@@ -57,9 +64,13 @@ A etapa de arquivos copia os arquivos de `files/` e `assinaturas/` do PHP (que o
 
 O relatório falha (exit code ≠ 0) se houver qualquer diferença fora da tolerância (0,00 em dinheiro) ou quarentena não aceita.
 
-- [ ] Commit.
+A conferência é somente leitura e usa a mesma trava da carga. Os valores da origem são convertidos por registro antes da soma. A amostra do portal seleciona até 50 clientes em ordem de ID e compara os IDs visíveis com a regra de família. Uma tabela legada com dados e sem mapeamento também reprova a conferência.
+
+- [x] Commit.
 
 ## Tarefa 14.5 — Ensaio cronometrado
 Um script `tools/etl/ensaio.sh` que roda tudo do zero e mede o tempo. Documente em `docs/plano/ROTEIRO-VIRADA.md` o tempo medido e os passos.
 
-- [ ] Commit e merge.
+O ensaio restaura um dump custom do schema `legacy` consolidado em staging, aplica as migrações, executa a carga e gera a conferência. O roteiro registra a aprovação do ensaio local com dados fictícios em 31 segundos.
+
+- [x] Commit e merge.

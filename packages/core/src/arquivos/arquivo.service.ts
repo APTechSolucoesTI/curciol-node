@@ -55,7 +55,7 @@ function extensaoNormalizada(extensao: string) {
   return ext === "jpeg" ? "jpg" : ext;
 }
 
-async function detectarFormato(
+export async function detectarFormato(
   bytes: Uint8Array,
 ): Promise<{ ext: string; mime: string } | undefined> {
   try {
