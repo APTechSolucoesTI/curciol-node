@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { prepararConta } from "./fixtures-acesso";
 
-test("11/RN-INF-009 e 11/RN-ACE-024: arquivos privados e instaladores legados retornam 404", async ({
+test("11/RN-INF-009 11/RN-ACE-024 13/RN-SEG-015: arquivos privados e ferramentas legadas retornam 404", async ({
   page,
 }) => {
   await prepararConta(page);
@@ -9,6 +9,12 @@ test("11/RN-INF-009 e 11/RN-ACE-024: arquivos privados e instaladores legados re
     "/.git/config",
     "/docs/PROMPT-MESTRE.md",
     "/files/privado.pdf",
+    "/SystemSQLPanel",
+    "/SystemDatabaseExplorer",
+    "/SystemPHPInfoView",
+    "/db-mad-manager.php",
+    "/install.php",
+    "/MadRestServer.php",
     "/DatabaseInstall",
     "/ExtensionsInstall",
     "/PathInstall",

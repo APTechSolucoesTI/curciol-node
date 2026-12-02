@@ -92,6 +92,7 @@ O `docker-compose.prod.yml` mantém o PostgreSQL na rede interna e monta o mesmo
 9. smoke test com a lista de verificação;
 10. rollback = reabrir o PHP, que nunca é alterado.
 
+- [x] Homologação funcional com dados fictícios, incluindo geração de Word e PDF no worker.
 - [ ] Ensaio completo na homologação, com o tempo registrado.
 
 ## Tarefa 15.6 — ⚠️ Lembrete: backup

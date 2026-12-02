@@ -37,6 +37,10 @@ O tempo começa na restauração do dump consolidado. Meça também a obtenção
 
 A infraestrutura da homologação foi validada em 1º de dezembro de 2026. O domínio `curciol-homologacao.aptechinfo.app.br` respondeu por HTTPS em `/login` e `/api/health`. O PostgreSQL aplicou as 39 migrações, o worker iniciou e o banco permanece na rede interna. Para medir o ensaio completo, use a cópia de staging aprovada dos três bancos e do acervo. Registre a revisão implantada, o total de registros, a duração de cada etapa e o resultado da conferência. A medição local de 31 segundos usa dados fictícios.
 
+O operador autorizou em 2 de dezembro de 2026 a demonstração com dados fictícios e adiou a carga de `files/` e `assinaturas/`. A homologação recebeu as imagens `curciol-node-hom-web:53ea0c6-tracing` e `curciol-node-hom-worker:53ea0c6`, com as tags gravadas no Compose do Dokploy. O banco exclusivo da homologação aplicou 42 migrações e recebeu um escritório e uma conta fictícios.
+
+O teste pelo domínio público confirmou HTTPS, autenticação, abertura do contrato, upload da minuta fictícia, preenchimento do Word e download do PDF convertido pelo worker. A conferência das minutas legadas aguarda o backup de teste do operador.
+
 ## Ensaio com os dumps de 2 de dezembro de 2026
 
 O ensaio no PostgreSQL 17 isolado restaurou uma cópia de cada dump em seu próprio banco. A consolidação copiou 198 tabelas de origem para o schema `legacy` do destino descartável. O operador deixou `files/` e `assinaturas/` fora desta rodada.

@@ -13,6 +13,13 @@ const nextConfig: NextConfig = {
   typescript: e2e ? { tsconfigPath: "tsconfig.e2e.json" } : undefined,
   serverExternalPackages: ["@node-rs/argon2", "pdfmake", "exceljs"],
   outputFileTracingRoot: resolve(process.cwd(), "../.."),
+  outputFileTracingIncludes: {
+    // O Node 24 usa os exports module-sync destas dependências do ExcelJS.
+    "/*": [
+      "../../node_modules/async-function/*.mjs",
+      "../../node_modules/generator-function/*.mjs",
+    ],
+  },
   transpilePackages: [
     "@curciol/ui",
     "@curciol/db",
