@@ -298,7 +298,7 @@ export const pessoaEndereco = pgTable(
     cidadeId: id("cidade_id")
       .notNull()
       .references(() => cidade.id),
-    cep: varchar("cep", { length: 8 }).notNull(),
+    cep: varchar("cep", { length: 10 }).notNull(),
     rua: varchar("rua", { length: 500 }).notNull(),
     bairro: varchar("bairro", { length: 500 }).notNull(),
     numero: varchar("numero", { length: 100 }).notNull(),
@@ -308,7 +308,6 @@ export const pessoaEndereco = pgTable(
   },
   (t) => [
     referenciaLocal("pessoa_endereco_pessoa_fk", t, t.pessoaId, pessoa),
-    check("pessoa_endereco_cep_ck", sql`${t.cep} ~ '^[0-9]{8}$'`),
     index("pessoa_endereco_pessoa_idx").on(t.escritorioId, t.pessoaId),
     index("pessoa_endereco_cidade_idx").on(t.cidadeId),
   ],

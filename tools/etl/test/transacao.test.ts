@@ -380,6 +380,11 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, cpf_cnpj, telefone, usuario, senha, idapchat)
             values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', 'portal-ficticio', 'senha fictícia', 81)`;
             await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2)`;
+            await tx`insert into legacy.pessoa_endereco
+              (id, pessoa_id, cidade_id, cep, rua, bairro, numero, principal)
+              values (33, 21, 1, '1234567', 'Rua de teste', 'Centro', '1', 'S'),
+                     (34, 21, 1, '12345-678', 'Rua de teste', 'Centro', '2', 'N'),
+                     (35, 21, 1, '12345 678', 'Rua de teste', 'Centro', '3', 'N')`;
             await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, principal, idapchat)
             values (32, 21, '(19) 90000-0003', 'S', 82)`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
@@ -418,9 +423,10 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_documento_financeiro (id, tipo_conta_id, nome, padrao_id) values (4,1,'Manual',2)`;
             await tx`insert into legacy.tipo_pagamento (id, nome) values (1, 'PIX')`;
             await tx`insert into legacy.conta (id, pessoa_id, categoria_conta_id, tipo_conta_id, escritorio_id,
-            tipo_documento_financeiro_id, data_emissao, descricao, total_conta, tipo_lancamento, requisicao_pagamento_id, numero_documento)
-            values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S', 107, 'FAT-042/2026'),
-              (75, 21, 1, 1, 4, 4, '2026-01-11', 'Conta histórica fictícia', 5.50, 'S', null, 'FAT-042/2026')`;
+            tipo_documento_financeiro_id, data_emissao, descricao, total_conta, tipo_lancamento,
+            requisicao_pagamento_id, numero_documento, atendimento_id, conta_origem_id)
+            values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S', 107, 'FAT-042/2026', 60, 60),
+              (75, 21, 1, 1, 4, 4, '2026-01-11', 'Conta histórica fictícia', 5.50, 'S', null, 'FAT-042/2026', null, 70)`;
             await tx`insert into legacy.lancamento (id, conta_id, tipo_pagamento_id, dt_vencimento, valor, anterior_publicacao, recebido_sem_repasse)
             values (71, 70, 1, '2026-02-10', 20.125, true, 10.25),
               (76, 75, 1, '2026-02-11', 5.50, false, null)`;
@@ -622,6 +628,15 @@ describe("transação do ETL", () => {
             ]);
             expect(
               await tx`
+              select id::text, atendimento_id::text, conta_origem_id::text from public.conta
+              where escritorio_id = 4 order by id
+            `,
+            ).toEqual([
+              { id: "70", atendimento_id: "60", conta_origem_id: null },
+              { id: "75", atendimento_id: null, conta_origem_id: "70" },
+            ]);
+            expect(
+              await tx`
               select c.id::text, c.historica, c.numero_documento, l.id::text as lancamento_id, l.valor::text
               from public.conta c join public.lancamento l on l.escritorio_id=c.escritorio_id and l.conta_id=c.id
               where c.escritorio_id=4 and c.numero_documento='FAT-042/2026' order by c.id
@@ -651,6 +666,16 @@ describe("transação do ETL", () => {
             ).toEqual([
               { tipo: "acrescimo", valor: "10.00" },
               { tipo: "desconto", valor: "5.00" },
+            ]);
+            expect(
+              await tx`
+              select id::text, cep, principal from public.pessoa_endereco
+              where escritorio_id = 4 and pessoa_id = 21 order by id
+            `,
+            ).toEqual([
+              { id: "33", cep: "1234567", principal: true },
+              { id: "34", cep: "12345678", principal: false },
+              { id: "35", cep: "12345678", principal: false },
             ]);
             expect(
               await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,

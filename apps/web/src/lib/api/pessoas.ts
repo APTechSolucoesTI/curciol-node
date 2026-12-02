@@ -115,7 +115,11 @@ function dadosPessoa(
     ...dados,
     papel,
     id,
-    enderecos: enderecos?.map((e) => ({ ...e, cidadeId: BigInt(e.cidadeId) })),
+    enderecos: enderecos?.map((e) => ({
+      ...e,
+      id: numero(e.id) ?? undefined,
+      cidadeId: BigInt(e.cidadeId),
+    })),
     representantes: representantes?.map((r) => ({
       ...r,
       representanteId: BigInt(r.representanteId),

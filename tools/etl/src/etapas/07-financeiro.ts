@@ -97,6 +97,8 @@ export const financeiro: Etapa = {
       "conta",
       "conta_origem_id",
       "conta",
+      // O PHP também grava aqui o ID do atendimento, já preservado em atendimento_id.
+      tx`nullif(l.conta_origem_id, l.atendimento_id)`,
     );
     await restaurarReferencia(
       tx,

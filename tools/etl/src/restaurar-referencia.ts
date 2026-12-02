@@ -1,4 +1,4 @@
-import type { TransactionSql } from "postgres";
+import type { Fragment, TransactionSql } from "postgres";
 
 export async function restaurarReferencia(
   tx: TransactionSql,
@@ -6,8 +6,9 @@ export async function restaurarReferencia(
   origem: string,
   coluna: string,
   referenciada: string,
+  fonteLegada?: Fragment,
 ) {
-  const fonte = tx("l." + coluna);
+  const fonte = fonteLegada ?? tx("l." + coluna);
   await tx`
     update public.${tx(origem)} o set ${tx(coluna)} = r.id
     from legacy.${tx(origem)} l

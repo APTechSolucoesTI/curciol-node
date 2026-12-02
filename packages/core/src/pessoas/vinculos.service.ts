@@ -17,6 +17,7 @@ import {
   usuarioEscritorio,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
+import { cepPessoaValido } from "@curciol/shared/pessoas";
 import { and, eq, exists, inArray, isNull } from "drizzle-orm";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
@@ -39,6 +40,7 @@ type Representante = {
   principal: boolean;
 };
 type Endereco = {
+  id?: bigint;
   cidadeId: bigint;
   cep: string;
   rua: string;
@@ -431,7 +433,19 @@ async function gravarEnderecos(
     if (registros.length !== ids.length)
       naoEncontrado("Cidade não encontrada.");
   }
-  const entradas = informados.map((e) => ({
+  const escopo = and(
+    eq(pessoaEndereco.escritorioId, atual.escritorioId),
+    eq(pessoaEndereco.pessoaId, atual.id),
+  );
+  const anteriores = informados.some(({ cep }) => !cepPessoaValido.test(cep))
+    ? await tx
+        .select({ id: pessoaEndereco.id, cep: pessoaEndereco.cep })
+        .from(pessoaEndereco)
+        .where(escopo)
+        .for("update")
+    : [];
+  const cepAnterior = new Map(anteriores.map(({ id, cep }) => [id, cep]));
+  const entradas = informados.map(({ id, ...e }) => ({
     ...e,
     escritorioId: atual.escritorioId,
     pessoaId: atual.id,
@@ -439,12 +453,18 @@ async function gravarEnderecos(
     bairro: e.bairro.trim(),
     numero: e.numero.trim(),
     complemento: e.complemento?.trim() || null,
-    cep: e.cep.replace(/\D/g, ""),
+    cep: cepPessoaValido.test(e.cep)
+      ? e.cep.replace("-", "")
+      : id !== undefined &&
+          cepAnterior.get(id) === e.cep &&
+          cepAnterior.delete(id)
+        ? e.cep
+        : null,
   }));
   if (
     entradas.some(
       (e) =>
-        e.cep.length !== 8 ||
+        e.cep === null ||
         !e.rua ||
         e.rua.length > 500 ||
         !e.bairro ||
@@ -458,15 +478,11 @@ async function gravarEnderecos(
       "endereco_invalido",
       "Confira o CEP, a rua, o bairro e o número do endereço.",
     );
-  await tx
-    .delete(pessoaEndereco)
-    .where(
-      and(
-        eq(pessoaEndereco.escritorioId, atual.escritorioId),
-        eq(pessoaEndereco.pessoaId, atual.id),
-      ),
-    );
-  if (entradas.length) await tx.insert(pessoaEndereco).values(entradas);
+  await tx.delete(pessoaEndereco).where(escopo);
+  if (entradas.length)
+    await tx
+      .insert(pessoaEndereco)
+      .values(entradas.map((e) => ({ ...e, cep: e.cep! })));
 }
 
 export async function salvarVinculosPessoa(

@@ -67,6 +67,8 @@ Na repetição com as contas históricas, o dump consolidado foi restaurado e in
 
 Todas as comparações de valores financeiros e saldos passaram. Com o aceite registrado das 3.248 concessões de acesso em PEND-103, a conferência levou 24 s e reprovou com 42 divergências de contagens e mapeamento. Restaram 1.893 ocorrências, incluindo 962 do acervo excluído nesta rodada. Entre as demais estão 268 endereços com CEP inválido, 218 acessos ao portal com documento inválido ou ausente e 107 contas cujo ID de origem também está ausente no dump. Consulte PEND-104 para retomar.
 
+O operador confirmou que o comportamento em produção é a referência de compatibilidade. A inspeção da cópia confirmou 8.035 endereços, dos quais 268 têm CEP de um ou sete dígitos. A migração de compatibilidade conserva esses valores e permite manter o CEP registrado ao editar o endereço. Nos 218 cadastros de portal em análise, a cópia mostrou ausência de usuário numérico, que é o campo consultado pelo PHP. O código do PHP e a cópia confirmaram que 107 referências em `conta_origem_id` identificam atendimentos. A carga preserva esses vínculos pela coluna `atendimento_id` e trata como origem financeira as outras 493 referências. Veja PEND-105 a PEND-107. A conferência completa deve ser repetida com a nova migração.
+
 ## Verificações antes de liberar o tráfego
 
 - [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.

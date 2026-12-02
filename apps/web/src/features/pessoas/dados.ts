@@ -1,5 +1,6 @@
 import type { detalharPessoa, listarPessoas } from "@curciol/core/pessoas";
 import {
+  cepPessoaValido,
   formatarCepPessoa,
   formatarDocumentoPessoa,
   type FormularioPessoaDados,
@@ -112,7 +113,7 @@ export function valoresPessoa(
       })),
     enderecos: (registro?.enderecos ?? []).map(({ cidade, uf, ...e }) => ({
       ...e,
-      cep: formatarCepPessoa(e.cep),
+      cep: cepPessoaValido.test(e.cep) ? formatarCepPessoa(e.cep) : e.cep,
     })),
   };
 }

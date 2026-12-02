@@ -288,6 +288,13 @@
       "when": 1796220638536,
       "tag": "0040_contas_historicas",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796228055476,
+      "tag": "0041_preservar_cep_legado",
+      "breakpoints": true
     }
   ]
 }

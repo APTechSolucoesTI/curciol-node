@@ -88,15 +88,23 @@ const contato = z.strictObject({
   confirmarNome: z.enum(["usar_dono", "manter"]).optional(),
 });
 
-export const enderecoPessoa = z.strictObject({
-  cidadeId: idPessoa,
-  cep: z.string().regex(/^\d{5}-?\d{3}$/, "Informe os 8 números do CEP."),
-  rua: z.string().trim().min(1, "Informe a rua.").max(500),
-  bairro: z.string().trim().min(1, "Informe o bairro.").max(500),
-  numero: z.string().trim().min(1, "Informe o número.").max(100),
-  complemento: texto(500),
-  principal: z.boolean(),
-});
+export const cepPessoaValido = /^\d{5}-?\d{3}$/;
+
+export const enderecoPessoa = z
+  .strictObject({
+    id: idPessoa.optional(),
+    cidadeId: idPessoa,
+    cep: z.string().max(10),
+    rua: z.string().trim().min(1, "Informe a rua.").max(500),
+    bairro: z.string().trim().min(1, "Informe o bairro.").max(500),
+    numero: z.string().trim().min(1, "Informe o número.").max(100),
+    complemento: texto(500),
+    principal: z.boolean(),
+  })
+  .refine(({ id, cep }) => id !== undefined || cepPessoaValido.test(cep), {
+    path: ["cep"],
+    message: "Informe os 8 números do CEP.",
+  });
 
 export const schemaPessoa = z.strictObject({
   nome: z.string().trim().min(1, "Informe o nome.").max(255),

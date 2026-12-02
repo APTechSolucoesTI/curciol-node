@@ -12,7 +12,12 @@ import type { Etapa } from "./tipos.ts";
 const copias: readonly CopiaTabela[] = [
   {
     origem: "pessoa_endereco",
-    substituir: { cep: (tx) => transformarColuna(tx, "l.cep", "digitos") },
+    substituir: {
+      cep: (tx) => {
+        const digitos = transformarColuna(tx, "l.cep", "digitos");
+        return tx`case when length(${digitos}) = 8 then ${digitos} else l.cep end`;
+      },
+    },
   },
   {
     origem: "pessoa_representantes_legais",
