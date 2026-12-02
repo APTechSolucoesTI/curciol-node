@@ -144,7 +144,12 @@ export function Requisicoes({
       id: "status",
       rotulo: "Status",
       enableSorting: false,
-      cell: ({ row }) => <Badge>{row.original.status}</Badge>,
+      cell: ({ row }) => (
+        <div className="flex flex-col items-start gap-1">
+          <Badge>{row.original.status}</Badge>
+          {row.original.historica && <Badge variant="info">Histórica</Badge>}
+        </div>
+      ),
     },
     {
       id: "data",
@@ -182,6 +187,7 @@ export function Requisicoes({
       />
       <TabelaProcessual
         nome="Requisições de pagamento"
+        listKey="requisicoes-pagamento"
         colunas={colunas}
         fonte={fonte}
         consulta={lista}
@@ -237,6 +243,11 @@ export function Requisicoes({
           <EstadoConsulta consulta={ficha} carregar={atualizar}>
             {(dados) => (
               <div className="grid gap-4">
+                {dados.requisicao.historica && (
+                  <p className="text-sm text-muted-foreground">
+                    Requisição histórica disponível para consulta.
+                  </p>
+                )}
                 <Dados
                   campos={[
                     [
@@ -282,9 +293,15 @@ export function Requisicoes({
                         key={caminhoCredor}
                         ficha={dadosCredor}
                         caminho={caminhoCredor}
-                        acoes={acoes}
+                        acoes={
+                          dadosCredor.requisicao.historica
+                            ? { ...acoes, criar: false, editar: false, excluir: false }
+                            : acoes
+                        }
                         verLevantamentos={verLevantamentos}
-                        gerarLevantamentos={gerarLevantamentos}
+                        gerarLevantamentos={
+                          gerarLevantamentos && !dadosCredor.requisicao.historica
+                        }
                         atualizar={atualizar}
                       />
                     )}

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -9,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 import {
@@ -77,15 +79,15 @@ export const requisicaoPagamento = pgTable(
     escritorioId: escritorioLocal(),
     processoId: id("processo_id").notNull(),
     tiposRequisicaoPagamentoId: id("tipos_requisicao_pagamento_id").notNull(),
+    historica: boolean("historica").default(false).notNull(),
     ...colunasAuditoria(),
   },
   (t) => [
     unique().on(t.escritorioId, t.id),
-    unique("requisicao_processo_tipo_unique").on(
-      t.escritorioId,
-      t.processoId,
-      t.tiposRequisicaoPagamentoId,
-    ),
+    uniqueIndex("requisicao_processo_tipo_unique")
+      .on(t.escritorioId, t.processoId, t.tiposRequisicaoPagamentoId)
+      .where(sql`not ${t.historica}`),
+    index("requisicao_processo_idx").on(t.escritorioId, t.processoId),
     referenciaLocal("requisicao_processo_fk", t, t.processoId, processo),
     referenciaLocal(
       "requisicao_tipo_fk",

@@ -322,7 +322,9 @@ export function ListaFinanceira({
   const itens = dados?.itens ?? [];
   const habilitados = itens
     .filter((row) =>
-      extrato ? !row.loteId && row.situacao !== "Estornado" : !row.cancelada,
+      extrato
+        ? !row.loteId && row.situacao !== "Estornado"
+        : !row.historica && !row.cancelada,
     )
     .map((row) => row.id);
   const selecaoAtiva = Boolean(
@@ -467,22 +469,27 @@ export function ListaFinanceira({
         header: "Situação",
         enableSorting: false,
         cell: ({ row }) => (
-          <StatusBadge
-            status={
-              row.original.cancelada
-                ? "default"
-                : row.original.quitada
-                  ? "success"
-                  : "info"
-            }
-            label={
-              row.original.cancelada
-                ? "Cancelada"
-                : row.original.quitada
-                  ? "Quitada"
-                  : "Em aberto"
-            }
-          />
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge
+              status={
+                row.original.cancelada
+                  ? "default"
+                  : row.original.quitada
+                    ? "success"
+                    : "info"
+              }
+              label={
+                row.original.cancelada
+                  ? "Cancelada"
+                  : row.original.quitada
+                    ? "Quitada"
+                    : "Em aberto"
+              }
+            />
+            {row.original.historica === true && (
+              <StatusBadge status="info" label="Histórica" />
+            )}
+          </div>
         ),
       },
     );

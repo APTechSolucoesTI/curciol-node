@@ -12,8 +12,6 @@ const copias: readonly CopiaTabela[] = [
     "orgao",
     "area",
     "assunto",
-    "envolvimento",
-    "status_processual",
     "tipo_andamento",
     "jornal",
   ].map((origem) => ({ origem })),
@@ -24,6 +22,8 @@ const copias: readonly CopiaTabela[] = [
         tx`${codigoLegado(tx, "tipo_processo")}::public.codigo_tipo_processo`,
     },
   },
+  { origem: "envolvimento" },
+  { origem: "status_processual" },
   { origem: "processo" },
   { origem: "processo_vinculo" },
   { origem: "contraparte" },
@@ -78,7 +78,17 @@ const copias: readonly CopiaTabela[] = [
         tx`${codigoLegado(tx, "status_requisicao_pagamento")}::public.codigo_status_requisicao_pagamento`,
     },
   },
-  { origem: "requisicao_pagamento" },
+  {
+    origem: "requisicao_pagamento",
+    substituir: {
+      historica: (tx) => tx`exists (
+        select 1 from legacy.requisicao_pagamento anterior
+        where anterior.processo_id = l.processo_id
+          and anterior.tipos_requisicao_pagamento_id = l.tipos_requisicao_pagamento_id
+          and anterior.id < l.id
+      )`,
+    },
+  },
   { origem: "requisicao_pagamento_cliente" },
   {
     origem: "requisicao_pagamento_etapa2",

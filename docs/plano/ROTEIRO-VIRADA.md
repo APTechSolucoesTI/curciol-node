@@ -37,6 +37,36 @@ O tempo começa na restauração do dump consolidado. Meça também a obtenção
 
 A infraestrutura da homologação foi validada em 1º de dezembro de 2026. O domínio `curciol-homologacao.aptechinfo.app.br` respondeu por HTTPS em `/login` e `/api/health`. O PostgreSQL aplicou as 39 migrações, o worker iniciou e o banco permanece na rede interna. Para medir o ensaio completo, use a cópia de staging aprovada dos três bancos e do acervo. Registre a revisão implantada, o total de registros, a duração de cada etapa e o resultado da conferência. A medição local de 31 segundos usa dados fictícios.
 
+## Ensaio com os dumps de 2 de dezembro de 2026
+
+O ensaio no PostgreSQL 17 isolado restaurou uma cópia de cada dump em seu próprio banco. A consolidação copiou 198 tabelas de origem para o schema `legacy` do destino descartável. O operador deixou `files/` e `assinaturas/` fora desta rodada.
+
+| Passo | Duração |
+|---|---:|
+| Restauração de `curciol` | 23 s |
+| Restauração de `curciol_communication` | Menos de 1 s |
+| Restauração de `curciol_log` | 15 s |
+| Consolidação no schema `legacy` | 56 s |
+| Aplicação das 39 migrações do destino | 10 s |
+
+Os mapas foram conferidos com os catálogos dos dumps. As decisões sobre Cartão e sobre os estados históricos das requisições estão em PEND-099.
+
+Uma tentativa foi revertida depois de 27 min 48 s ao validar a restrição de resíduo das parcerias. O legado grava os percentuais em pontos percentuais e o destino guarda frações. O ETL passou a dividir os quatro campos por 100, preservando o participante marcado. Foram também mapeados os códigos legados `A` e `D` dos ajustes por profissional para acréscimo e desconto, respectivamente, com os valores originais.
+
+A segunda tentativa passou pela etapa de levantamentos e foi revertida aos 17 min 57 s porque o PostgreSQL com `max_locks_per_transaction = 64` esgotou a tabela de travas durante a etapa de comunicação. Para a repetição, a suíte sintética e a carga usam instâncias distintas. O novo destino usa `max_locks_per_transaction = 512`, recebeu as 198 tabelas do dump consolidado em 31 s e aplicou as migrações em 7 s.
+
+O operador aprovou preservar como históricas as 26 requisições adicionais que repetem as combinações de processo e tipo. A migração mantém os IDs das requisições e os vínculos de credores, pagamentos, levantamentos e contas. A primeira requisição pelo ID de cada combinação segue operacional. A ficha das demais pode ser consultada com as permissões existentes. Veja PEND-100.
+
+A carga com a migração de requisições históricas concluiu as 11 etapas em 26 min 44 s. Foram conferidas 26 requisições históricas, 49 vínculos de credores, 3 levantamentos e 16 contas vinculadas. Também foram carregadas as 14 parcerias e 1.055.394 alterações de auditoria. Dos 109 lançamentos de Cartão, 100 entraram. Os outros 9 pertencem a contas ausentes no destino.
+
+A conferência terminou em 38 s e reprovou com 66 divergências, distribuídas em 48 contagens por tabela, 2 tabelas sem mapeamento, 8 comparações de contas e lançamentos e 8 comparações de saldos. A quarentena soma 6.115 ocorrências abertas, incluindo 3.248 concessões sem correspondência confirmada e 962 ocorrências de arquivos ausentes. As 50 contas ausentes têm conflito com o tipo e o número de documento de outra conta do mesmo escritório. Veja PEND-101.
+
+O operador aprovou preservar as 50 contas, seus números de documento e seus lançamentos como histórico. A migração mantém a conta de menor ID por escritório, tipo de documento e número como operacional. As demais contas e parcelas ficam disponíveis para consulta e continuam nas conferências de valores. Veja PEND-102.
+
+Na repetição com as contas históricas, o dump consolidado foi restaurado e indexado em 34 s. As 41 migrações levaram 7 s e as 11 etapas de carga, 18 min 49 s. Foram conferidas 50 contas históricas, 258 lançamentos vinculados, todos os 109 lançamentos de Cartão e os 107 ajustes de profissionais. As contagens das requisições históricas e de seus vínculos permaneceram iguais às da rodada anterior.
+
+Todas as comparações de valores financeiros e saldos passaram. Com o aceite registrado das 3.248 concessões de acesso em PEND-103, a conferência levou 24 s e reprovou com 42 divergências de contagens e mapeamento. Restaram 1.893 ocorrências, incluindo 962 do acervo excluído nesta rodada. Entre as demais estão 268 endereços com CEP inválido, 218 acessos ao portal com documento inválido ou ausente e 107 contas cujo ID de origem também está ausente no dump. Consulte PEND-104 para retomar.
+
 ## Verificações antes de liberar o tráfego
 
 - [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.

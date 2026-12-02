@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { criarDb } from "../packages/db/src/client.ts";
-import { contaCaixa, tipoContaCaixa } from "../packages/db/src/schema/index.ts";
+import {
+  conta,
+  contaCaixa,
+  tipoContaCaixa,
+} from "../packages/db/src/schema/index.ts";
 import { semearFinanceiro } from "../packages/db/src/seed/financeiro.ts";
 import {
   criarCliente,
@@ -56,7 +60,9 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   const listaInicial = aguardarConsulta(caminhoLista);
   await page.goto("/financeiro/contas-a-receber");
   await listaInicial;
-  const opcoes = aguardarConsulta(/^\/api\/financeiro\/contas-a-receber\/opcoes$/);
+  const opcoes = aguardarConsulta(
+    /^\/api\/financeiro\/contas-a-receber\/opcoes$/,
+  );
   await page.getByRole("button", { name: "Nova conta" }).click();
   await opcoes;
   const painel = page.getByRole("dialog", { name: "Nova conta", exact: true });
@@ -137,10 +143,65 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
       (await arquivo.body()).subarray(0, assinatura.length).toString("ascii"),
     ).toBe(assinatura);
   }
-  const dashboard = aguardarConsulta(/^\/api\/financeiro\/dashboard-contas-caixa$/);
+  const dashboard = aguardarConsulta(
+    /^\/api\/financeiro\/dashboard-contas-caixa$/,
+  );
   await page.goto("/dashboard/contas-caixa");
   await dashboard;
   await expect(
     page.getByText("R$ 30,00", { exact: true }).first(),
   ).toBeVisible();
+
+  const dbHistorico = criarDb(urlBancoE2e());
+  let idHistorico: bigint;
+  try {
+    const [historica] = await dbHistorico
+      .update(conta)
+      .set({ historica: true })
+      .where(
+        and(
+          eq(conta.escritorioId, escritorioId),
+          eq(conta.descricao, "Serviço em três parcelas"),
+        ),
+      )
+      .returning({ id: conta.id });
+    idHistorico = historica.id;
+  } finally {
+    await dbHistorico.$client.end({ timeout: 2 });
+  }
+  for (const largura of [1440, 820, 390]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.emulateMedia({
+      colorScheme: largura === 1440 ? "light" : "dark",
+    });
+    const carregar = aguardarConsulta(caminhoLista);
+    await page.goto("/financeiro/contas-a-receber");
+    await carregar;
+    await expect(page.getByText("Histórica", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: `Selecionar registro ${idHistorico}`,
+      }),
+    ).toBeDisabled();
+    await page
+      .getByRole("button", { name: "Serviço em três parcelas" })
+      .press("Enter");
+    await expect(
+      detalhe.getByText("Conta histórica disponível para consulta."),
+    ).toBeVisible();
+    await expect(
+      detalhe.getByRole("heading", { name: "Parcela 1", exact: true }),
+    ).toBeVisible();
+    await expect(
+      detalhe.getByRole("button", { name: "Editar conta" }),
+    ).toHaveCount(0);
+    await expect(
+      detalhe.getByRole("button", { name: /^Quitar parcialmente parcela/ }),
+    ).toHaveCount(0);
+    if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
+      await page.screenshot({
+        path: test.info().outputPath(`conta-historica-${largura}.png`),
+        animations: "disabled",
+      });
+  }
 });

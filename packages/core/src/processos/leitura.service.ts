@@ -687,6 +687,7 @@ export async function listarRequisicoes(
       devedor: sql<string>`${devedor.nome}`.as("devedor"),
       tipo: sql<string>`${tiposRequisicaoPagamento.nome}`.as("tipo"),
       status: sql<string>`${statusRequisicaoPagamento.nome}`.as("status"),
+      historica: requisicaoPagamento.historica,
       dataBase: requisicaoPagamentoCliente.dataBase,
       valor: requisicaoPagamentoCliente.valor,
     })

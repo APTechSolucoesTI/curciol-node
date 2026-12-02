@@ -82,6 +82,7 @@ export async function listarContas(
     id: conta.id,
     descricao: conta.descricao,
     numeroDocumento: conta.numeroDocumento,
+    historica: conta.historica,
     pessoa: pessoa.nome,
     pessoaId: pessoa.id,
     totalConta: conta.totalConta,

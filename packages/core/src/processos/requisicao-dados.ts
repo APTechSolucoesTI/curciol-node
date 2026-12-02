@@ -133,3 +133,8 @@ export async function lerRequisicao(
     throw naoEncontrado("Requisição de pagamento não encontrada.");
   return encontrada;
 }
+
+export function exigirRequisicaoOperacional(requisicao: Pick<Requisicao, "historica">) {
+  if (requisicao.historica)
+    throw conflito("A requisição histórica está disponível somente para consulta.");
+}

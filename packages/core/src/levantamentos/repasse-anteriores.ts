@@ -205,6 +205,7 @@ export async function liberarParcelasAnteriores(
           and(
             eq(lancamento.escritorioId, esc),
             eq(lancamento.anteriorPublicacao, true),
+            eq(conta.historica, false),
             isNull(conta.canceladoEm),
             isNull(lancamento.canceladoEm),
             or(

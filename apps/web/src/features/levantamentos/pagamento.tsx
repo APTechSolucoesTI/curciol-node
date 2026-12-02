@@ -62,6 +62,7 @@ const camposDaSimulacao = [
   "descontoIrrf",
 ];
 type ContextoPagamento = {
+  historica: boolean;
   clienteNome: string;
   devedorNome: string;
   numeroProcesso: string;
@@ -333,7 +334,9 @@ function GerarFinanceiro({
     return (
       <EmptyState
         title={
-          atual.elegivel
+          atual.historica
+            ? "Requisição histórica disponível para consulta"
+            : atual.elegivel
             ? "Você não pode gerar o financeiro deste pagamento"
             : "Pagamento sem depósito lançado"
         }
@@ -884,7 +887,9 @@ export function PagamentoLevantamento({
         title={
           consulta.dados?.financeiro
             ? "Financeiro do levantamento"
-            : "Gerar financeiro do levantamento"
+            : consulta.dados?.historica
+              ? "Levantamento histórico"
+              : "Gerar financeiro do levantamento"
         }
       />
       <EstadoLevantamentos consulta={consulta} tentar={atualizar}>

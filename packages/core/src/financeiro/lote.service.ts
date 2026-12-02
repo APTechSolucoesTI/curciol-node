@@ -21,6 +21,7 @@ import {
   validarDataCompensacao,
 } from "./conta-caixa.service.ts";
 import {
+  exigirContaOperacional,
   obterTipoConta,
   type Conta,
   type TipoConta,
@@ -108,6 +109,7 @@ async function selecionarContas(
   const contas = await (travar ? consulta.for("update") : consulta);
   if (contas.length !== ids.length)
     throw new ErroNegocio("conta_nao_encontrada", "Conta não encontrada.", 404);
+  contas.forEach(exigirContaOperacional);
   return contas;
 }
 

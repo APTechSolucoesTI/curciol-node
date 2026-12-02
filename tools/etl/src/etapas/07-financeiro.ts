@@ -36,6 +36,13 @@ const copias: readonly CopiaTabela[] = [
     origem: "conta",
     substituir: {
       conta_origem_id: (tx) => tx`null::bigint`,
+      historica: (tx) => tx`exists (
+        select 1 from legacy.conta anterior
+        where anterior.escritorio_id = l.escritorio_id
+          and anterior.tipo_documento_financeiro_id = l.tipo_documento_financeiro_id
+          and anterior.numero_documento = l.numero_documento
+          and anterior.id < l.id
+      )`,
       tipo_lancamento: (tx) => tx`case upper(btrim(l.tipo_lancamento))
         when 'S' then 'simples' when 'P' then 'parcelada' when 'R' then 'recorrente' end`,
     },
@@ -67,8 +74,14 @@ const copias: readonly CopiaTabela[] = [
     "lote_pagamento_item",
     "conta_profissional",
     "lancamento_profissional",
-    "lancamento_profissional_ajuste",
   ].map((origem) => ({ origem })),
+  {
+    origem: "lancamento_profissional_ajuste",
+    substituir: {
+      tipo: (tx) => tx`case upper(btrim(l.tipo))
+        when 'A' then 'acrescimo' when 'D' then 'desconto' end`,
+    },
+  },
 ];
 
 export const financeiro: Etapa = {

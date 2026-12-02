@@ -274,6 +274,20 @@
       "when": 1795834123478,
       "tag": "0038_portal-indice-representante",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796219355974,
+      "tag": "0039_requisicoes_historicas",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796220638536,
+      "tag": "0040_contas_historicas",
+      "breakpoints": true
     }
   ]
 }
