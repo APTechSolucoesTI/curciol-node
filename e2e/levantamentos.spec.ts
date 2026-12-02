@@ -24,7 +24,7 @@ import {
   criarContratoTeste,
   criarPessoa,
 } from "../packages/db/test/fixtures";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { prepararConta } from "./fixtures-acesso";
 import { urlBancoE2e } from "./ambiente";
 
@@ -75,6 +75,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
         escritorioId,
         processoId: acao.id,
         tiposRequisicaoPagamentoId: tipoReq.id,
+        historica: true,
       })
       .returning();
     const [credor] = await db
@@ -255,15 +256,6 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
       page.getByRole("combobox", { name: "Contrato", exact: true }),
     ).toBeVisible();
 
-    await db
-      .update(requisicaoPagamento)
-      .set({ historica: true })
-      .where(
-        and(
-          eq(requisicaoPagamento.escritorioId, escritorioId),
-          eq(requisicaoPagamento.id, req.id),
-        ),
-      );
     for (const largura of [1440, 820, 390]) {
       await page.setViewportSize({ width: largura, height: 900 });
       await page.emulateMedia({
@@ -279,7 +271,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
         .getByRole("button", { name: "Visualizar requisição" })
         .press("Enter");
       await expect(
-        page.getByText("Requisição histórica disponível para consulta."),
+        page.getByText("Requisição importada do legado."),
       ).toBeVisible();
       await page.getByRole("tab", { name: "Pagamentos e MLE" }).click();
       await expect(
@@ -287,7 +279,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Editar pagamento" }),
-      ).toHaveCount(0);
+      ).toBeVisible();
       if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
         await page.screenshot({
           path: test.info().outputPath(`requisicao-historica-${largura}.png`),
@@ -298,10 +290,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
     await expect(
       page.getByRole("link", { name: "Prestação de contas (PDF)" }),
     ).toBeVisible();
-    await expect(page.getByText("Desquitar recebimento")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Desfazer financeiro" }),
-    ).toHaveCount(0);
+    await expect(page.getByText("Desquitar recebimento")).toBeVisible();
   } finally {
     await db.$client.end({ timeout: 2 });
   }

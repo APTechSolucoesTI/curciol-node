@@ -20,7 +20,6 @@ import {
 import {
   conflito,
   dataCivil,
-  exigirRequisicaoOperacional,
   filtroCredor,
   invalida,
   lerRequisicao,
@@ -198,7 +197,6 @@ export function salvarRequisicao(
       entrada.id === undefined
         ? undefined
         : (await lerRequisicao(tx, escritorioId, entrada.id)).requisicao;
-    if (antigo) exigirRequisicaoOperacional(antigo);
     if (!entrada.processoId) throw invalida("Selecione o processo.");
     const principal = await lerProcesso(tx, escritorioId, entrada.processoId);
     if (
@@ -244,11 +242,16 @@ export function salvarRequisicao(
           eq(requisicaoPagamento.historica, false),
         ),
       );
-    if (outro && outro.id !== antigo?.id)
+    const mesmaOrigemHistorica =
+      antigo?.historica === true &&
+      antigo.processoId === principal.id &&
+      antigo.tiposRequisicaoPagamentoId === tipo.id;
+    if (outro && outro.id !== antigo?.id && !mesmaOrigemHistorica)
       throw conflito("Já existe uma requisição desse tipo para o processo.");
     const campos = {
       processoId: principal.id,
       tiposRequisicaoPagamentoId: tipo.id,
+      historica: mesmaOrigemHistorica,
     };
     const [requisicao] = antigo
       ? await tx
@@ -368,7 +371,6 @@ export function editarClienteRequisicao(
       escritorioId,
       requisicaoId,
     );
-    exigirRequisicaoOperacional(requisicao);
     const anterior = await travarCredor(
       tx,
       escritorioId,
@@ -469,8 +471,6 @@ export function excluirPagamentoRequisicao(
   deps: Pick<DependenciasRequisicao, "conferirFinanceiro">,
 ) {
   return transacaoProcessual(ctx, async (tx, escritorioId) => {
-    const { requisicao } = await lerRequisicao(tx, escritorioId, requisicaoId);
-    exigirRequisicaoOperacional(requisicao);
     const credor = await travarCredor(tx, escritorioId, requisicaoId, credorId);
     const filtro = and(
       filtroPagamentos(credor),

@@ -245,7 +245,7 @@ export function Requisicoes({
               <div className="grid gap-4">
                 {dados.requisicao.historica && (
                   <p className="text-sm text-muted-foreground">
-                    Requisição histórica disponível para consulta.
+                    Requisição importada do legado.
                   </p>
                 )}
                 <Dados
@@ -293,15 +293,9 @@ export function Requisicoes({
                         key={caminhoCredor}
                         ficha={dadosCredor}
                         caminho={caminhoCredor}
-                        acoes={
-                          dadosCredor.requisicao.historica
-                            ? { ...acoes, criar: false, editar: false, excluir: false }
-                            : acoes
-                        }
+                        acoes={acoes}
                         verLevantamentos={verLevantamentos}
-                        gerarLevantamentos={
-                          gerarLevantamentos && !dadosCredor.requisicao.historica
-                        }
+                        gerarLevantamentos={gerarLevantamentos}
                         atualizar={atualizar}
                       />
                     )}

@@ -28,10 +28,6 @@ import { dbTeste } from "../../db/test/setup.ts";
 import { semearFinanceiro } from "../../db/src/seed/financeiro.ts";
 import { recalcularConta } from "../src/financeiro/conta.persistencia.ts";
 import {
-  gerarLevantamento,
-  simularLevantamento,
-} from "../src/levantamentos/levantamento.service.ts";
-import {
   detalharRequisicao,
   listarRequisicoes,
 } from "../src/processos/leitura.service.ts";
@@ -401,7 +397,7 @@ it("04/RN-REQ-005 04/RN-REQ-006 04/RN-REQ-007: atualiza campos informados e exig
   ]);
 });
 
-it("13/RN-ARQ-001: preserva a leitura da requisição histórica e limita as operações à requisição ativa nos serviços", async () => {
+it("13/RN-ARQ-001: preserva a requisição importada e aplica as regras comuns de edição", async () => {
   const { ctx, escritorioId, entrada, mle, deps } =
     await preparar("req-historica");
   const cadastro = { ...entrada, tipoId: mle.id };
@@ -426,42 +422,34 @@ it("13/RN-ARQ-001: preserva a leitura da requisição histórica e limita as ope
     historica: true,
   });
   const bloqueio = { status: 409, codigo: "requisicao_em_conflito" };
+  const ativa = await salvarRequisicao(ctx, cadastro, deps);
+  expect(ativa.requisicao).toMatchObject({ historica: false });
   await expect(
     salvarRequisicao(ctx, { ...cadastro, id: requisicao.id }, deps),
-  ).rejects.toMatchObject(bloqueio);
+  ).resolves.toMatchObject({
+    requisicao: { id: requisicao.id, historica: true },
+  });
   await expect(
-    editarClienteRequisicao(ctx, requisicao.id, credor.id, {}, deps),
-  ).rejects.toMatchObject(bloqueio);
-  await expect(
-    excluirPagamentoRequisicao(
+    editarClienteRequisicao(
       ctx,
       requisicao.id,
       credor.id,
-      pagamento.id,
+      { obs: "Observação após a migração" },
       deps,
     ),
-  ).rejects.toMatchObject(bloqueio);
-  const simulacao = {
-    beneficiarioCreditoId: 1n,
-    dataLevantamento: "2026-11-23",
-    valorLevantado: "100.00",
-    pctNf: "0",
-  };
-  await expect(
-    simularLevantamento(ctx, pagamento.id, simulacao),
-  ).rejects.toMatchObject(bloqueio);
-  await expect(
-    gerarLevantamento(ctx, pagamento.id, {
-      ...simulacao,
-      contaCaixaId: 1n,
-      compensado: false,
-      categoriaContaId: 1n,
-      tipoDocumentoFinanceiroId: 1n,
-      tipoPagamentoId: 1n,
-    }),
-  ).rejects.toMatchObject(bloqueio);
-  const ativa = await salvarRequisicao(ctx, cadastro, deps);
-  expect(ativa.requisicao).toMatchObject({ historica: false });
+  ).resolves.toMatchObject({
+    cliente: { id: credor.id, obs: "Observação após a migração" },
+  });
+  await excluirPagamentoRequisicao(
+    ctx,
+    requisicao.id,
+    credor.id,
+    pagamento.id,
+    deps,
+  );
+  expect(
+    (await detalharRequisicao(ctx, requisicao.id, deps, credor.id)).pagamentos,
+  ).toEqual([]);
   await expect(salvarRequisicao(ctx, cadastro, deps)).rejects.toMatchObject(
     bloqueio,
   );

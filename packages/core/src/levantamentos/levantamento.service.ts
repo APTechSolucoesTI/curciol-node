@@ -7,7 +7,6 @@ import {
   levantamentoFinanceiro,
   levantamentoFinanceiroRepasse,
   repasseColaborador,
-  requisicaoPagamento,
 } from "@curciol/db/schema";
 import { formatarBR } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
@@ -38,7 +37,6 @@ import {
   desquitarParcela,
 } from "../financeiro/quitacao.service.ts";
 import { aplicarQuitacao } from "../processos/requisicao-quitacao.ts";
-import { exigirRequisicaoOperacional } from "../processos/requisicao-dados.ts";
 import { calcularLevantamento, dataCivilLevantamento } from "./calculo.ts";
 import {
   carimbo,
@@ -269,7 +267,6 @@ export function simularLevantamento(
       escritorioId,
       pagamentoId,
     );
-    exigirRequisicaoOperacional(pagamento.requisicao);
     return simular(
       tx,
       ctx,
@@ -298,8 +295,7 @@ export async function gerarLevantamento(
   const escritorioId = BigInt(ctx.escritorioId);
   try {
     return await ctx.db.transaction(async (tx) => {
-      const origem = await lerPagamentoLevantamento(tx, escritorioId, pagamentoId);
-      exigirRequisicaoOperacional(origem.requisicao);
+      await lerPagamentoLevantamento(tx, escritorioId, pagamentoId);
       // Baixas também travam o caixa antes de atualizar o credor.
       const caixas = await travarCaixas(tx, escritorioId, [
         entrada.contaCaixaId,
@@ -615,25 +611,16 @@ export async function desquitarLevantamento(
 ) {
   exigirGeracao(ctx);
   const escritorioId = BigInt(ctx.escritorioId);
-  const [registro] = await ctx.db
-    .select({ financeiro: ficha, historica: requisicaoPagamento.historica })
+  const [financeiro] = await ctx.db
+    .select()
     .from(ficha)
-    .innerJoin(
-      requisicaoPagamento,
-      and(
-        eq(requisicaoPagamento.escritorioId, escritorioId),
-        eq(requisicaoPagamento.id, ficha.requisicaoPagamentoId),
-      ),
-    )
     .where(escopoFicha(escritorioId, pagamentoId));
-  if (!registro)
+  if (!financeiro)
     throw new ErroNegocio(
       "levantamento_nao_encontrado",
       "Este pagamento não tem financeiro gerado.",
       404,
     );
-  exigirRequisicaoOperacional(registro);
-  const { financeiro } = registro;
   if (!financeiro.contaReceberId)
     conflitoLevantamento("A ficha não tem conta a receber.");
   const [parcela] = await ctx.db
@@ -665,7 +652,6 @@ export async function desfazerLevantamento(ctx: Contexto, pagamentoId: bigint) {
       pagamentoId,
       true,
     );
-    exigirRequisicaoOperacional(atual.requisicao);
     const financeiro = await fichaParaAlteracao(tx, escritorioId, pagamentoId, true);
     if (financeiro.id !== anterior.id || financeiro.contaReceberId !== anterior.contaReceberId)
       conflitoLevantamento("O financeiro mudou. Recarregue a ficha antes de desfazer.");

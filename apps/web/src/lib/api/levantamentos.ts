@@ -283,7 +283,6 @@ async function carregarPagamento(
   );
   if (somenteFicha && !atual.financeiro) return desconhecido();
   const podeGerar =
-    !atual.requisicao.historica &&
     temPermissao(ctx, "levantamentos:gerar") &&
     Boolean(
       ctx.usuario.isAdmin || ctx.usuario.isSocio || ctx.usuario.isFinanceiro,
@@ -354,7 +353,6 @@ async function carregarPagamento(
     devedorNome: atual.devedorNome,
     numeroProcesso: atual.numeroProcesso,
     ordem: atual.ordem,
-    historica: atual.requisicao.historica,
     pagamento: {
       dataDeposito: atual.pagamento.dataDeposito,
       dataDeferimentoMle: atual.pagamento.dataDeferimentoMle,

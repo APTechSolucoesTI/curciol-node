@@ -1,5 +1,4 @@
 import {
-  requisicaoPagamento,
   requisicaoPagamentoCliente,
   requisicaoPagamentoEtapa3,
   statusRequisicaoPagamento,
@@ -166,17 +165,9 @@ export async function atualizarPorConta(
 ) {
   if (conta.tipo !== "receber" || conta.requisicaoPagamentoId === null) return;
   const escritorioId = BigInt(ctx.escritorioId);
-  const [registro] = await tx
-    .select({ credor: requisicaoPagamentoCliente })
+  const [credor] = await tx
+    .select()
     .from(requisicaoPagamentoCliente)
-    .innerJoin(
-      requisicaoPagamento,
-      and(
-        eq(requisicaoPagamento.escritorioId, escritorioId),
-        eq(requisicaoPagamento.id, requisicaoPagamentoCliente.requisicaoPagamentoId),
-        eq(requisicaoPagamento.historica, false),
-      ),
-    )
     .where(
       and(
         eq(requisicaoPagamentoCliente.escritorioId, escritorioId),
@@ -187,6 +178,6 @@ export async function atualizarPorConta(
         eq(requisicaoPagamentoCliente.pessoaId, conta.pessoaId),
       ),
     )
-    .for("update", { of: requisicaoPagamentoCliente });
-  if (registro) await aplicarQuitacao(tx, ctx, registro.credor, deps);
+    .for("update");
+  if (credor) await aplicarQuitacao(tx, ctx, credor, deps);
 }
