@@ -39,7 +39,13 @@ A infraestrutura da homologação foi validada em 1º de dezembro de 2026. O dom
 
 O operador autorizou em 2 de dezembro de 2026 a demonstração com dados fictícios e adiou a carga de `files/` e `assinaturas/`. A homologação recebeu as imagens `curciol-node-hom-web:53ea0c6-tracing` e `curciol-node-hom-worker:53ea0c6`, com as tags gravadas no Compose do Dokploy. O banco exclusivo da homologação aplicou 42 migrações e recebeu um escritório e uma conta fictícios.
 
-O teste pelo domínio público confirmou HTTPS, autenticação, abertura do contrato, upload da minuta fictícia, preenchimento do Word e download do PDF convertido pelo worker. A conferência das minutas legadas aguarda o backup de teste do operador.
+O teste pelo domínio público confirmou HTTPS, autenticação, abertura do contrato, upload da minuta fictícia, preenchimento do Word e download do PDF convertido pelo worker.
+
+Na rodada real de 2 de dezembro, a conversão dos três dumps em banco isolado concluiu as 11 etapas em cerca de 16 minutos. Após aplicar os 3.248 aceites de PEND-103, a conferência totalizou 40 divergências de contagem ou mapeamento e 1.518 ocorrências pendentes. Todas as comparações financeiras e de saldos passaram.
+
+A cópia operacional restaurada no PostgreSQL da homologação manteve 1 escritório, 25 usuários legados, 12.076 pessoas, 10.829 processos, 16.485 contratos, 1.029 contas e 2.281 lançamentos. A verificação pública confirmou o bloqueio sem a credencial do ingresso HTTPS, login com segundo fator e exibição de registros em Clientes, Contratos e Contas a receber. A conta ficou pronta para o operador configurar seu autenticador. A carga publicada usa as tabelas da aplicação e mantém as integrações externas desconfiguradas. O acervo de documentos e assinaturas fica para outra rodada.
+
+O banco usado pela homologação continua se chamando `curciol` e a base de demonstração foi preservada como `curciol_demo_20261202`. Para reverter na homologação, pare apenas web e worker desse ambiente, renomeie os dois bancos na mesma transação e reinicie os serviços. O operador definiu domínio e contêiner distintos para a futura produção.
 
 ## Ensaio com os dumps de 2 de dezembro de 2026
 
