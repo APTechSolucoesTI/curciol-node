@@ -501,7 +501,7 @@ function GradeParcelas({
 export function ContaDetalhes({
   url,
   opcoes,
-  acoes: permissoes,
+  acoes,
   tipo,
   aoAtualizar,
 }: {
@@ -518,7 +518,6 @@ export function ContaDetalhes({
     url,
     versao,
   );
-  const acoes: Acoes = dados?.conta.historica === true ? {} : permissoes;
   const aoSalvar = () => {
     setAcao(undefined);
     setMensagem("Conta atualizada.");
@@ -540,7 +539,7 @@ export function ContaDetalhes({
             </p>
             {dados.conta.historica === true && (
               <p className="mt-1 text-sm text-muted-foreground">
-                Conta histórica disponível para consulta.
+                Conta importada do legado.
               </p>
             )}
           </div>

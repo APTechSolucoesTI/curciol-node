@@ -29,8 +29,9 @@ import {
 } from "../src/financeiro/conta.service.ts";
 import { detalharConta } from "../src/financeiro/leitura.service.ts";
 import { obterPreviaQuitacaoEmLote } from "../src/financeiro/lote.service.ts";
+import { quitarParcela } from "../src/financeiro/quitacao.service.ts";
 
-import { parcelas, preparar } from "./financeiro-fixtures.ts";
+import { fixture, parcelas, preparar } from "./financeiro-fixtures.ts";
 
 it("06/RN-FIN-001 06/RN-FIN-003 06/RN-FIN-021: valida campos, normaliza a moeda brasileira e cria parcela simples", async () => {
   const { ctx, dados, escritorioId } = await preparar("fin-conta-simples");
@@ -117,10 +118,9 @@ it("06/RN-FIN-002 06/RN-FIN-013: enumera documentos concorrentes e só aceita or
   ]);
 });
 
-it("preserva o documento e as parcelas da conta histórica e restringe a edição e a baixa", async () => {
-  const { ctx, dados, escritorioId, categoriaPagar } = await preparar(
-    "fin-conta-historica",
-  );
+it("preserva o documento da conta histórica e permite editar e quitar parcelas abertas", async () => {
+  const { ctx, dados, escritorioId, categoriaPagar, dadosBaixa } =
+    await fixture("fin-conta-historica");
   const pagar = {
     ...dados,
     tipo: "pagar" as const,
@@ -145,20 +145,25 @@ it("preserva o documento e as parcelas da conta histórica e restringe a ediçã
     numeroDocumento: "FAT-042/2026",
   });
   expect(ficha.parcelas).toHaveLength(1);
-  await expect(
-    editarConta(ctx, original.id, { descricao: "Alteração" }),
-  ).rejects.toMatchObject({ status: 409 });
-  await expect(
-    alterarVencimentoParcela(
-      ctx,
-      original.id,
-      ficha.parcelas[0].id,
-      "2026-12-31",
-    ),
-  ).rejects.toMatchObject({ status: 409 });
+  await editarConta(ctx, original.id, { descricao: "Alteração" });
+  await alterarVencimentoParcela(
+    ctx,
+    original.id,
+    ficha.parcelas[0].id,
+    "2026-12-31",
+  );
   await expect(
     obterPreviaQuitacaoEmLote(ctx, { contasIds: [original.id], tipo: "pagar" }),
-  ).rejects.toMatchObject({ status: 409 });
+  ).resolves.toMatchObject({ quantidade: 1 });
+  await quitarParcela(ctx, original.id, ficha.parcelas[0].id, dadosBaixa);
+  expect(await detalharConta(ctx, "pagar", original.id)).toMatchObject({
+    conta: {
+      descricao: "Alteração",
+      numeroDocumento: "FAT-042/2026",
+      quitada: true,
+    },
+    parcelas: [{ dtVencimento: "2026-12-31", dtPagamento: "2026-11-19" }],
+  });
 });
 
 it("06/RN-FIN-004 D-04: repete em contas completas com números e vencimentos próprios", async () => {

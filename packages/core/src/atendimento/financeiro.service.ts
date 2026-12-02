@@ -15,7 +15,6 @@ import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
 import {
   distribuirParcelas,
-  exigirContaOperacional,
   filtroConta,
   filtroParcela,
   obterParcelas,
@@ -144,7 +143,6 @@ export async function sincronizarContaAvulsa(
     atual.profissionalId === profissionalId
   )
     return;
-  exigirContaOperacional(atual);
   const parcelas = await obterParcelas(tx, atual);
   if (
     parcelas.length !== 1 ||

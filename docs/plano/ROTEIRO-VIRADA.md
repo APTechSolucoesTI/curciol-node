@@ -61,7 +61,7 @@ A carga com a migração de requisições históricas concluiu as 11 etapas em 2
 
 A conferência terminou em 38 s e reprovou com 66 divergências, distribuídas em 48 contagens por tabela, 2 tabelas sem mapeamento, 8 comparações de contas e lançamentos e 8 comparações de saldos. A quarentena soma 6.115 ocorrências abertas, incluindo 3.248 concessões sem correspondência confirmada e 962 ocorrências de arquivos ausentes. As 50 contas ausentes têm conflito com o tipo e o número de documento de outra conta do mesmo escritório. Veja PEND-101.
 
-O operador aprovou preservar as 50 contas, seus números de documento e seus lançamentos como histórico. A migração mantém a conta de menor ID por escritório, tipo de documento e número como operacional. As demais contas e parcelas ficam disponíveis para consulta e continuam nas conferências de valores. Veja PEND-102.
+O operador aprovou preservar as 50 contas, seus números de documento e seus lançamentos como histórico. A migração identifica as contas adicionais pelo ID por escritório, tipo de documento e número. Todas as contas e parcelas entram na conferência de valores e seguem as regras de edição e baixa conforme seu estado, inclusive as 20 com parcelas abertas. Veja PEND-102 e PEND-107.
 
 Na repetição com as contas históricas, o dump consolidado foi restaurado e indexado em 34 s. As 41 migrações levaram 7 s e as 11 etapas de carga, 18 min 49 s. Foram conferidas 50 contas históricas, 258 lançamentos vinculados, todos os 109 lançamentos de Cartão e os 107 ajustes de profissionais. As contagens das requisições históricas e de seus vínculos permaneceram iguais às da rodada anterior.
 

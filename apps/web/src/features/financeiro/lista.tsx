@@ -322,9 +322,7 @@ export function ListaFinanceira({
   const itens = dados?.itens ?? [];
   const habilitados = itens
     .filter((row) =>
-      extrato
-        ? !row.loteId && row.situacao !== "Estornado"
-        : !row.historica && !row.cancelada,
+      extrato ? !row.loteId && row.situacao !== "Estornado" : !row.cancelada,
     )
     .map((row) => row.id);
   const selecaoAtiva = Boolean(

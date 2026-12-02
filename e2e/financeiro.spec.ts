@@ -182,22 +182,20 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
       page.getByRole("checkbox", {
         name: `Selecionar registro ${idHistorico}`,
       }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     await page
       .getByRole("button", { name: "Serviço em três parcelas" })
       .press("Enter");
-    await expect(
-      detalhe.getByText("Conta histórica disponível para consulta."),
-    ).toBeVisible();
+    await expect(detalhe.getByText("Conta importada do legado.")).toBeVisible();
     await expect(
       detalhe.getByRole("heading", { name: "Parcela 1", exact: true }),
     ).toBeVisible();
     await expect(
       detalhe.getByRole("button", { name: "Editar conta" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     await expect(
       detalhe.getByRole("button", { name: /^Quitar parcialmente parcela/ }),
-    ).toHaveCount(0);
+    ).toHaveCount(3);
     if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
       await page.screenshot({
         path: test.info().outputPath(`conta-historica-${largura}.png`),

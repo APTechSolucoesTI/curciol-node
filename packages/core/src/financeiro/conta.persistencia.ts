@@ -51,11 +51,6 @@ export function filtroParcela(escritorioId: bigint, parcelaId: bigint) {
   );
 }
 
-export function exigirContaOperacional(atual: Pick<Conta, "historica">) {
-  if (atual.historica)
-    conflito("A conta histórica está disponível somente para consulta.");
-}
-
 export async function travarConta(
   tx: TransacaoFinanceira,
   escritorioId: bigint,
@@ -68,7 +63,6 @@ export async function travarConta(
     .for("update");
   if (!atual)
     throw new ErroNegocio("conta_nao_encontrada", "Conta não encontrada.", 404);
-  exigirContaOperacional(atual);
   return atual;
 }
 

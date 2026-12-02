@@ -24,7 +24,6 @@ import {
   recalcularConta,
   salvarDivisoes,
   travarConta,
-  exigirContaOperacional,
   validarCaixa,
   validarCategoria,
   validarPessoa,
@@ -199,7 +198,6 @@ async function obterContaDoContrato(
     dataEmissao: hojeFinanceiro(ctx.agora),
   };
   if (atual) {
-    exigirContaOperacional(atual);
     const [depois] = await tx
       .update(conta)
       .set({ ...campos, criadoPor: atual.criadoPor ?? autorContrato(ctx) })
