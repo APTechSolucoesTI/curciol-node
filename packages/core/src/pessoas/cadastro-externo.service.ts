@@ -60,6 +60,7 @@ async function obterCidade(tx: Transacao, local: Localidade) {
       .where(
         and(
           eq(cidade.codigoIbge, codigoIbge),
+          eq(estado.exterior, false),
           isNull(cidade.excluidoEm),
           isNull(estado.excluidoEm),
         ),
@@ -75,7 +76,13 @@ async function obterCidade(tx: Transacao, local: Localidade) {
   const [uf] = await tx
     .select({ id: estado.id })
     .from(estado)
-    .where(and(eq(estado.sigla, sigla), isNull(estado.excluidoEm)));
+    .where(
+      and(
+        eq(estado.sigla, sigla),
+        eq(estado.exterior, false),
+        isNull(estado.excluidoEm),
+      ),
+    );
   if (!uf) return null;
   await tx
     .insert(cidade)
@@ -115,6 +122,7 @@ export async function consultarCepCadastro(
       .where(
         and(
           eq(cidade.id, cache.cidadeId),
+          eq(estado.exterior, false),
           isNull(cidade.excluidoEm),
           isNull(estado.excluidoEm),
         ),

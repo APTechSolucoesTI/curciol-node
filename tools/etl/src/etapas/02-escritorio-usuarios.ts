@@ -12,15 +12,16 @@ import type { Etapa } from "./tipos.ts";
 
 async function importarGeografia(tx: TransactionSql) {
   await tx`
-    insert into public.estado (id, nome, sigla, codigo_ibge, criado_em, atualizado_em)
-    select id, normalize(nome, NFC), sigla, codigo_ibge,
+    insert into public.estado (id, nome, sigla, codigo_ibge, exterior, criado_em, atualizado_em)
+    select id, normalize(nome, NFC), sigla, nullif(btrim(codigo_ibge), '0'),
+      btrim(codigo_ibge) is not distinct from '0',
       coalesce(${transformarColuna(tx, "data_criacao", "hora-sp")}, now()),
       ${transformarColuna(tx, "data_modificacao", "hora-sp")}
     from legacy.estado order by id on conflict do nothing
   `;
   await tx`
     insert into public.cidade (id, nome, estado_id, codigo_ibge, criado_em, atualizado_em)
-    select c.id, normalize(c.nome, NFC), c.estado_id, c.codigo_ibge,
+    select c.id, normalize(c.nome, NFC), c.estado_id, nullif(btrim(c.codigo_ibge), '0'),
       coalesce(${transformarColuna(tx, "c.data_criacao", "hora-sp")}, now()),
       ${transformarColuna(tx, "c.data_modificacao", "hora-sp")}
     from legacy.cidade c join public.estado e on e.id = c.estado_id

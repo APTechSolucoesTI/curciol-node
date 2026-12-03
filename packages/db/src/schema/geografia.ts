@@ -1,22 +1,33 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   pgTable,
   text,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 import { colunasAuditoria, exclusaoLogica, identidade } from "./_comum.ts";
 
-export const estado = pgTable("estado", {
-  id: identidade(),
-  nome: text("nome").notNull(),
-  sigla: varchar("sigla", { length: 2 }).notNull().unique(),
-  codigoIbge: text("codigo_ibge").unique(),
-  excluidoEm: exclusaoLogica(),
-  ...colunasAuditoria(),
-});
+export const estado = pgTable(
+  "estado",
+  {
+    id: identidade(),
+    nome: text("nome").notNull(),
+    sigla: varchar("sigla", { length: 2 }).notNull(),
+    codigoIbge: text("codigo_ibge").unique(),
+    exterior: boolean("exterior").default(false).notNull(),
+    excluidoEm: exclusaoLogica(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    uniqueIndex("estado_sigla_brasil_unique")
+      .on(t.sigla)
+      .where(sql`not ${t.exterior}`),
+  ],
+);
 
 export const cidade = pgTable(
   "cidade",
@@ -26,7 +37,7 @@ export const cidade = pgTable(
       .notNull()
       .references(() => estado.id),
     nome: text("nome").notNull(),
-    codigoIbge: text("codigo_ibge").notNull().unique(),
+    codigoIbge: text("codigo_ibge").unique(),
     excluidoEm: exclusaoLogica(),
     ...colunasAuditoria(),
   },

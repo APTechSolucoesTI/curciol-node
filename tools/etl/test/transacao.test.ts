@@ -366,8 +366,11 @@ describe("transação do ETL", () => {
               (101, 'ENVIO', '5519900000000', 21, null, null, 2, '2026-01-12 08:05', 'dado interno'),
               (102, 'TRANSFERENCIA', '5519900000001', null, 9, '5519900000002', 19, '2026-01-12 08:10', 'dado interno')`;
             await tx`insert into legacy.estado (id, nome, sigla) values (1, 'São Paulo', 'SP')`;
+            await tx`insert into legacy.estado (id, nome, sigla, codigo_ibge)
+              values (2, 'Maranhão', 'MA', '21'), (3, 'Massachusetts', 'MA', '0')`;
             await tx`insert into legacy.cidade (id, estado_id, nome, codigo_ibge)
-            values (1, 1, 'Cidade Fictícia', '9999999')`;
+            values (1, 1, 'Cidade Fictícia', '9999999'),
+              (2, 2, 'São Luís', '2111300'), (3, 3, 'Boston', '0')`;
             await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep)
             values (4, 10, 1, 'Equipe Fictícia', '00.000.000/0001-01', '(19) 90000-0001', 'equipe@example.invalid', 'Rua Teste', 'Bairro', '00000-000')`;
             await tx`update legacy.escritorio set url_apmail = 'https://example.invalid',
@@ -566,6 +569,14 @@ describe("transação do ETL", () => {
                 telefone: "5519900000002",
                 idapchat: "81",
               },
+            ]);
+            expect(
+              await tx`select c.nome, e.nome as estado, c.codigo_ibge
+              from public.cidade c join public.estado e on e.id = c.estado_id
+              where e.sigla = 'MA' order by c.id`,
+            ).toEqual([
+              { nome: "São Luís", estado: "Maranhão", codigo_ibge: "2111300" },
+              { nome: "Boston", estado: "Massachusetts", codigo_ibge: null },
             ]);
             expect(
               await tx`select idapchat::text, principal from public.pessoa_contato
