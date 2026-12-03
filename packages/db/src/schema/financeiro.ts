@@ -577,6 +577,23 @@ export const lotePagamentoItem = pgTable(
   ],
 );
 
+export const lotePagamentoItemHistorico = pgTable(
+  "lote_pagamento_item_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    lotePagamentoId: id("lote_pagamento_id").notNull(),
+    lancamentoId: id("lancamento_id").notNull(),
+    extratoId: id("extrato_id").notNull(),
+    valor: dinheiro("valor").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("lote_item_hist_lote_fk", t, t.lotePagamentoId, lotePagamento),
+    index("lote_item_hist_lote_idx").on(t.escritorioId, t.lotePagamentoId),
+  ],
+);
+
 export const financeiroConfiguracao = pgTable(
   "financeiro_configuracao",
   {

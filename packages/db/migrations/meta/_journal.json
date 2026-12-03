@@ -351,6 +351,13 @@
       "when": 1796321611329,
       "tag": "0049_fichas-avulsas-historicas",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796323527514,
+      "tag": "0050_itens-de-lote-historicos",
+      "breakpoints": true
     }
   ]
 }

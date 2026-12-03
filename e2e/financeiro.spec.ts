@@ -4,6 +4,10 @@ import { criarDb } from "../packages/db/src/client.ts";
 import {
   conta,
   contaCaixa,
+  extrato as tabelaExtrato,
+  lotePagamento,
+  lotePagamentoItem,
+  lotePagamentoItemHistorico,
   tipoContaCaixa,
 } from "../packages/db/src/schema/index.ts";
 import { semearFinanceiro } from "../packages/db/src/seed/financeiro.ts";
@@ -154,6 +158,7 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
 
   const dbHistorico = criarDb(urlBancoE2e());
   let idHistorico: bigint;
+  let idLote: bigint;
   try {
     const [historica] = await dbHistorico
       .update(conta)
@@ -166,6 +171,47 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
       )
       .returning({ id: conta.id });
     idHistorico = historica.id;
+    idLote = await dbHistorico.transaction(async (tx) => {
+      const [movimento] = await tx
+        .select()
+        .from(tabelaExtrato)
+        .where(eq(tabelaExtrato.escritorioId, escritorioId));
+      if (!movimento?.lancamentoId)
+        throw new Error("Movimento de teste sem lançamento");
+      const [lote] = await tx
+        .insert(lotePagamento)
+        .values({
+          escritorioId,
+          dataPagamento: movimento.dataLancamento,
+          quantidade: 1,
+          total: "30.00",
+        })
+        .returning();
+      await tx
+        .update(tabelaExtrato)
+        .set({ lotePagamentoId: lote.id })
+        .where(
+          and(
+            eq(tabelaExtrato.escritorioId, escritorioId),
+            eq(tabelaExtrato.id, movimento.id),
+          ),
+        );
+      await tx.insert(lotePagamentoItem).values({
+        escritorioId,
+        lotePagamentoId: lote.id,
+        lancamentoId: movimento.lancamentoId,
+        extratoId: movimento.id,
+        valor: "30.00",
+      });
+      await tx.insert(lotePagamentoItemHistorico).values({
+        escritorioId,
+        lotePagamentoId: lote.id,
+        lancamentoId: 920n,
+        extratoId: 921n,
+        valor: "24.30",
+      });
+      return lote.id;
+    });
   } finally {
     await dbHistorico.$client.end({ timeout: 2 });
   }
@@ -199,6 +245,33 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
     if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
       await page.screenshot({
         path: test.info().outputPath(`conta-historica-${largura}.png`),
+        animations: "disabled",
+      });
+    const carregarExtrato = aguardarConsulta(/^\/api\/financeiro\/extrato$/);
+    await page.goto("/financeiro/extrato");
+    await carregarExtrato;
+    await page
+      .getByRole("button", { name: `Ver lote ${idLote}` })
+      .press("Enter");
+    const lote = page.getByRole("dialog", { name: "Ver lote" });
+    const referencias = lote.getByText("Referências históricas (1)", {
+      exact: true,
+    });
+    const historico = lote.getByRole("table", {
+      name: "Referências históricas do lote",
+    });
+    await expect(lote.getByText("1 movimentação(ões)")).toBeVisible();
+    await expect(historico).toBeHidden();
+    await referencias.press("Enter");
+    await expect(historico.getByRole("cell", { name: "920" })).toBeVisible();
+    await expect(historico.getByRole("cell", { name: "921" })).toBeVisible();
+    await expect(historico.getByRole("cell", { name: "R$ 24,30" })).toBeVisible();
+    await expect(
+      lote.getByRole("checkbox", { name: /^Selecionar movimento/ }),
+    ).toHaveCount(1);
+    if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
+      await page.screenshot({
+        path: test.info().outputPath(`lote-historico-${largura}.png`),
         animations: "disabled",
       });
   }

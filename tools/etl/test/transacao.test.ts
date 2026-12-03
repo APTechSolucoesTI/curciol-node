@@ -331,6 +331,7 @@ describe("transação do ETL", () => {
             tabelas.delete("processo_publicacoes_historico");
             tabelas.delete("atendimento_ficha_historica");
             tabelas.delete("compromisso_historico");
+            tabelas.delete("lote_pagamento_item_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -500,6 +501,10 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_extrato (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.extrato (id, escritorio_id, conta_caixa_id, tipo_extrato_id, entrada_valor, data_lancamento, compensado, data_compensacao)
               values (81, 4, 80, 1, 5.5, '2026-01-11', 'S', '2026-01-11')`;
+            await tx`insert into legacy.lote_pagamento (id, data_pagamento, quantidade, total)
+              values (82, '2026-01-11', 3, 42.14)`;
+            await tx`insert into legacy.lote_pagamento_item (id, lote_pagamento_id, lancamento_id, extrato_id, valor)
+              values (83, 82, 76, 81, 5.50), (84, 82, 920, 921, 24.30), (85, 82, 76, 922, 12.34)`;
             await tx`insert into legacy.parceria_levantamento (id, nome, tipo, marco1, marco2) values
               (50, 'Parceria fictícia', 'FIXA', null, null),
               (51, 'Parceria temporal fictícia', 'TEMPORAL', '2026-01-01', '2026-02-01')`;
@@ -565,6 +570,15 @@ describe("transação do ETL", () => {
                 encerrado: true,
                 sem_detalhes_sensiveis: true,
               },
+            ]);
+            expect(await tx`select id::integer, lancamento_id::integer, extrato_id::integer, valor::text
+              from public.lote_pagamento_item_historico where escritorio_id = 4 and lote_pagamento_id = 82`).toEqual([
+              { id: 84, lancamento_id: 920, extrato_id: 921, valor: "24.30" },
+            ]);
+            expect(await tx`select id::integer from public.lote_pagamento_item
+              where escritorio_id = 4 and lote_pagamento_id = 82`).toEqual([{ id: 83 }]);
+            expect(await tx`select legacy_id from etl.quarentena where tabela = 'lote_pagamento_item'`).toEqual([
+              { legacy_id: "85" },
             ]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
@@ -879,6 +893,7 @@ describe("transação do ETL", () => {
             ).toEqual([
               { tabela: "contrato_processo", legacy_id: "115" },
               { tabela: "jornal", legacy_id: "51" },
+              { tabela: "lote_pagamento_item", legacy_id: "85" },
               { tabela: "portal_acesso", legacy_id: "24" },
               { tabela: "processo", legacy_id: "199" },
               { tabela: "processo_vinculo", legacy_id: "202" },
@@ -889,7 +904,7 @@ describe("transação do ETL", () => {
             where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
             ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
             const primeiroRelatorio = await coletarConferencia(tx);
-            expect(primeiroRelatorio.pendentes).toBe("3");
+            expect(primeiroRelatorio.pendentes).toBe("4");
             expect(
               resultadoDaConferencia(
                 primeiroRelatorio.linhas,
@@ -899,6 +914,7 @@ describe("transação do ETL", () => {
             await tx`update etl.quarentena set aceita = true where tabela = 'system_group_program' and legacy_id = '52'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'portal_acesso' and legacy_id = '24'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'processo' and legacy_id = '199'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'lote_pagamento_item' and legacy_id = '85'`;
             const conciliado = await coletarConferencia(tx);
             expect(
               conciliado.linhas.filter(({ conforme }) => !conforme),
@@ -908,6 +924,11 @@ describe("transação do ETL", () => {
             ).toBe(true);
             expect(conciliado.linhas).toEqual(
               expect.arrayContaining([
+                expect.objectContaining({
+                  chave: "lote_pagamento_item → lote_pagamento_item (3 no legado, 1 aceitos fora da carga)",
+                  esperado: "2",
+                  encontrado: "2",
+                }),
                 expect.objectContaining({
                   chave: "Cliente 21",
                   esperado: "101",

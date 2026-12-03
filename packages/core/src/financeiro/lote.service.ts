@@ -5,6 +5,7 @@ import {
   lancamento,
   lotePagamento,
   lotePagamentoItem,
+  lotePagamentoItemHistorico,
   pessoa,
   tipoDocumentoFinanceiro,
   tipoPagamento,
@@ -767,9 +768,28 @@ export async function obterLoteExtrato(
     pessoaId === undefined
       ? todas
       : todas.filter((linha) => linha.pessoaId === pessoaId);
+  const itensHistoricos =
+    pessoaId === undefined
+      ? await ctx.db
+          .select({
+            id: lotePagamentoItemHistorico.id,
+            lancamentoId: lotePagamentoItemHistorico.lancamentoId,
+            extratoId: lotePagamentoItemHistorico.extratoId,
+            valor: lotePagamentoItemHistorico.valor,
+          })
+          .from(lotePagamentoItemHistorico)
+          .where(
+            and(
+              eq(lotePagamentoItemHistorico.escritorioId, escritorioId),
+              eq(lotePagamentoItemHistorico.lotePagamentoId, id),
+            ),
+          )
+          .orderBy(asc(lotePagamentoItemHistorico.id))
+      : [];
   return {
     lote,
     linhas,
+    itensHistoricos,
     resumo: resumirMovimentos(todas.map((linha) => linha.movimento)),
   };
 }

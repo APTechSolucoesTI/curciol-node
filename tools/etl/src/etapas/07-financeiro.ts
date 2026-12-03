@@ -87,10 +87,27 @@ const copias: readonly CopiaTabela[] = [
 export const financeiro: Etapa = {
   numero: "07",
   nome: "financeiro",
-  tabelas: copias.map(({ origem }) => origem),
+  tabelas: [...copias.map(({ origem }) => origem), "lote_pagamento_item_historico"],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await tx`
+      insert into public.lote_pagamento_item_historico
+        (id, escritorio_id, lote_pagamento_id, lancamento_id, extrato_id, valor)
+      select l.id, lote.escritorio_id, lote.id, l.lancamento_id, l.extrato_id, l.valor
+      from legacy.lote_pagamento_item l
+      join public.lote_pagamento lote
+        on lote.escritorio_id = ${escritorio}::bigint and lote.id = l.lote_pagamento_id
+      join etl.quarentena q on q.tabela = 'lote_pagamento_item' and q.legacy_id = l.id::text
+      where not q.aceita and q.motivo = 'Dados inválidos ou referência ausente no destino.'
+        and not exists (select from legacy.lancamento p where p.id = l.lancamento_id)
+        and not exists (select from legacy.extrato e where e.id = l.extrato_id)
+    `;
+    await tx`
+      delete from etl.quarentena q using public.lote_pagamento_item_historico h
+      where h.escritorio_id = ${escritorio}::bigint
+        and q.tabela = 'lote_pagamento_item' and q.legacy_id = h.id::text
+    `;
     await restaurarReferencia(
       tx,
       escritorio,

@@ -57,6 +57,7 @@ const destinosHistoricos = new Map([
   ["processo_publicacoes", "processo_publicacoes_historico"],
   ["atendimento", "atendimento_ficha_historica"],
   ["compromisso", "compromisso_historico"],
+  ["lote_pagamento_item", "lote_pagamento_item_historico"],
 ]);
 const listasEmHistorico = new Map([
   ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],
