@@ -431,6 +431,13 @@ describe("transação do ETL", () => {
             values (110, 4, '2020-01', 'Contrato fictício')`;
             await tx`insert into legacy.contrato_pessoa (id, contrato_id, cliente_id) values (112, 110, 21)`;
             await tx`insert into legacy.contrato_processo (id, contrato_id, processo_id) values (113, 110, 101), (114, 110, 102)`;
+            await tx`insert into legacy.contrato_processo (id, contrato_id, processo_id, data_criacao)
+              values (115, 110, 101, '2026-01-10 10:00:00')`;
+            await tx`insert into legacy.jornal (id, nome, data_criacao)
+              values (50, 'Diário fictício', '2026-01-10 10:00:00'),
+                (51, 'Diário fictício', '2026-01-11 10:00:00')`;
+            await tx`insert into legacy.publicacao (id, jornal_id, etapa_verificada)
+              values (50, 51, 'N')`;
             await tx`insert into legacy.contrato_pagamento_opcao (id, nome, recebe_indexador, descricao1, descricaon)
             values (3, 'Percentual', 'S', 'Uma parcela', 'Parcelas')`;
             await tx`insert into legacy.contrato_pagamento_parcela (id, contrato_id, contrato_opcao_pagamento_id, complemento_indexador)
@@ -779,8 +786,20 @@ describe("transação do ETL", () => {
               { id: "35", cep: "12345678", principal: false },
             ]);
             expect(
+              await tx`select id::text, jornal_id::text from public.publicacao where escritorio_id = 4 and id = 50`,
+            ).toEqual([{ id: "50", jornal_id: "50" }]);
+            expect(
+              await tx`select tabela, legacy_id, aceita from etl.quarentena
+              where tabela in ('contrato_processo', 'jornal') order by tabela`,
+            ).toEqual([
+              { tabela: "contrato_processo", legacy_id: "115", aceita: true },
+              { tabela: "jornal", legacy_id: "51", aceita: true },
+            ]);
+            expect(
               await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,
             ).toEqual([
+              { tabela: "contrato_processo", legacy_id: "115" },
+              { tabela: "jornal", legacy_id: "51" },
               { tabela: "portal_acesso", legacy_id: "24" },
               { tabela: "processo", legacy_id: "199" },
               { tabela: "processo_vinculo", legacy_id: "202" },

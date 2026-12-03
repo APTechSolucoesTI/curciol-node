@@ -28,7 +28,7 @@ export type CopiaTabela = {
     (tx: TransactionSql, escritorio: string | undefined) => Fragment
   >;
   filtrar?: (tx: TransactionSql, escritorio: string | undefined) => Fragment;
-  conciliarDuplicadosIdenticos?: boolean;
+  conciliarDuplicadosIdenticos?: true | "sem-auditoria";
 };
 
 export async function conciliarDuplicadosIdenticos(
@@ -36,10 +36,17 @@ export async function conciliarDuplicadosIdenticos(
   origem: string,
   destino: string,
   escritorio: string,
+  ignorarAuditoria = false,
 ) {
+  const camposIgnorados = [
+    "id",
+    ...(ignorarAuditoria ? Object.values(nomesAuditoria) : []),
+  ];
+  const motivo = ignorarAuditoria
+    ? "Registro legado com os mesmos dados de outro já representado no destino, exceto auditoria."
+    : "Vínculo legado idêntico a outro já representado no destino.";
   await tx`
-    update etl.quarentena q set aceita = true,
-      motivo = 'Vínculo legado idêntico a outro já representado no destino.'
+    update etl.quarentena q set aceita = true, motivo = ${motivo}
     from legacy.${tx(origem)} l
     where q.tabela = ${origem} and q.legacy_id = l.id::text
       and q.motivo = 'Registro duplicado.'
@@ -47,7 +54,8 @@ export async function conciliarDuplicadosIdenticos(
         select 1 from public.${tx(destino)} d
         join legacy.${tx(origem)} original on original.id = d.id
         where d.escritorio_id = ${escritorio}::bigint
-          and (to_jsonb(original) - 'id') = (to_jsonb(l) - 'id')
+          and (to_jsonb(original) - ${tx.array(camposIgnorados)}::text[])
+            = (to_jsonb(l) - ${tx.array(camposIgnorados)}::text[])
       )
   `;
 }
@@ -257,5 +265,11 @@ export async function copiarTabela(
     ultimoId = lote.at(-1)!.id;
   }
   if (copia.conciliarDuplicadosIdenticos && escritorio)
-    await conciliarDuplicadosIdenticos(tx, copia.origem, destino, escritorio);
+    await conciliarDuplicadosIdenticos(
+      tx,
+      copia.origem,
+      destino,
+      escritorio,
+      copia.conciliarDuplicadosIdenticos === "sem-auditoria",
+    );
 }

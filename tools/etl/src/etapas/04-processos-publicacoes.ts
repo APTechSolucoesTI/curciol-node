@@ -15,8 +15,8 @@ const copias: readonly CopiaTabela[] = [
     "area",
     "assunto",
     "tipo_andamento",
-    "jornal",
   ].map((origem) => ({ origem })),
+  { origem: "jornal", conciliarDuplicadosIdenticos: "sem-auditoria" },
   {
     origem: "tipo_processo",
     substituir: {
@@ -59,6 +59,15 @@ const copias: readonly CopiaTabela[] = [
   {
     origem: "publicacao",
     renomear: { numero_processo: "numero_unico_processo" },
+    substituir: {
+      jornal_id: (tx, escritorio) => tx`coalesce((
+        select j.id from legacy.jornal original
+        join public.jornal j on j.nome = normalize(original.nome, NFC)
+          and j.escritorio_id = ${escritorio ?? null}::bigint
+          and j.excluido_em is null
+        where original.id = l.jornal_id
+      ), l.jornal_id)`,
+    },
   },
   { origem: "processo_publicacoes" },
   { origem: "publicacao_movimentacao" },
