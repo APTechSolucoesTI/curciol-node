@@ -138,9 +138,12 @@ export async function lerFichaAutorizada(ctx: Contexto, id: bigint) {
   return registro;
 }
 
-async function lerFichasLegadas(ctx: Contexto, registro: Atendimento) {
-  if (registro.agendamentoId === null) return [];
-  const { escritorioId } = registro;
+export function lerFichasLegadas(
+  ctx: Contexto,
+  clienteId: bigint,
+  agendamentoId: bigint | null,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
   const ficha = atendimentoFichaHistorica;
   return ctx.db
     .select({
@@ -167,8 +170,8 @@ async function lerFichasLegadas(ctx: Contexto, registro: Atendimento) {
     .from(ficha)
     .where(and(
       eq(ficha.escritorioId, escritorioId),
-      eq(ficha.agendamentoId, registro.agendamentoId),
-      sql`${ficha.original}->>'cliente_id' = ${String(registro.clienteId)}`,
+      eq(ficha.clienteId, clienteId),
+      agendamentoId === null ? isNull(ficha.agendamentoId) : eq(ficha.agendamentoId, agendamentoId),
     ))
     .orderBy(sql`${ficha.original}->>'dt_inicio' desc nulls last`, ficha.id);
 }
@@ -291,7 +294,9 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
           ),
         )
         .orderBy(atendimentoContrato.id),
-      lerFichasLegadas(ctx, registro),
+      registro.agendamentoId === null
+        ? []
+        : lerFichasLegadas(ctx, registro.clienteId, registro.agendamentoId),
     ]);
   return {
     registro,

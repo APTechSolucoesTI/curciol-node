@@ -150,6 +150,7 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
     await db.insert(atendimentoFichaHistorica).values([
       {
         escritorioId,
+        clienteId: cliente.id,
         agendamentoId: fichaAtiva.agendamentoId!,
         atendimentoAtivoId: fichaAtiva.id,
         original: { cliente_id: String(cliente.id), dt_inicio: "2026-01-12T09:25:00" },
@@ -158,10 +159,18 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
       },
       {
         escritorioId,
+        clienteId: outroCliente.id,
         agendamentoId: fichaAtiva.agendamentoId!,
         atendimentoAtivoId: fichaAtiva.id,
         original: { cliente_id: String(outroCliente.id), dt_inicio: "2026-01-12T08:00:00" },
         historicos: [{ id: "2", historico: "Nota fictícia de outro cliente." }],
+        procedimentos: [],
+      },
+      {
+        escritorioId,
+        clienteId: cliente.id,
+        original: { cliente_id: String(cliente.id), dt_inicio: "2026-01-12T13:00:00", dt_final: "2026-01-12T11:00:00" },
+        historicos: [{ id: "3", historico: "Registro da anotação avulsa antiga." }],
         procedimentos: [],
       },
     ]);
@@ -268,6 +277,33 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
       await expect(
         page.getByRole("tab", { name: "Próximos atendimentos" }),
       ).toBeFocused();
+    }
+    if (process.env.CURCIOL_VISUAL_ATENDIMENTO !== "1") {
+      await ficha.getByRole("button", { name: "Histórico do cliente" }).click();
+      const resumoAvulso = page.getByText("Ficha #", { exact: false });
+      await expect(resumoAvulso).toHaveCount(1);
+      await expect(resumoAvulso).toContainText("12/01/2026 13:00");
+      await resumoAvulso.press("Enter");
+      await expect(page.getByText("Fim registrado em 12/01/2026 11:00")).toBeVisible();
+      await expect(page.getByText("Registro da anotação avulsa antiga.")).toBeVisible();
+      if (process.env.CURCIOL_VISUAL_FICHAS_LEGADAS === "1") {
+        const secao = page.getByRole("heading", { name: "Fichas históricas do legado" }).locator("..");
+        for (const [nome, width, height] of [
+          ["desktop", 1440, 900],
+          ["tablet", 820, 900],
+          ["mobile", 390, 844],
+        ] as const) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(
+            (escuro) => document.documentElement.classList.toggle("dark", escuro),
+            nome === "tablet",
+          );
+          await secao.screenshot({
+            path: info.outputPath(`avulsos-legados-${nome}.png`),
+            animations: "disabled",
+          });
+        }
+      }
     }
   } finally {
     await db.$client.end({ timeout: 2 });

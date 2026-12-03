@@ -470,6 +470,11 @@ describe("transação do ETL", () => {
                 (65, 60, 21, 21, 1, '2026-01-12 09:25:00', '2026-01-12 09:55:00', 'Ficha anterior')`;
             await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
               values (65, 65, 'Nota fictícia original.', '2026-01-12 09:30:00')`;
+            await tx`insert into legacy.atendimento
+              (id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (66, 21, 21, 2, '2026-01-12 13:00:00', '2026-01-12 11:00:00', 'Avulso anterior')`;
+            await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
+              values (66, 66, 'Nota fictícia avulsa.', '2026-01-12 11:30:00')`;
             await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
             values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02), (65, 21, 65, 1, 1, 12.34)`;
             await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
@@ -738,6 +743,18 @@ describe("transação do ETL", () => {
               nota: "Nota fictícia original.",
               valor: "12.34",
             }]);
+            expect(
+              await tx`select id::text, atendimento_ativo_id::text, agendamento_id::text,
+                original->>'dt_inicio' as inicio, original->>'dt_final' as fim,
+                historicos->0->>'historico' as nota
+                from public.atendimento_ficha_historica where escritorio_id=4 and id=66`,
+            ).toEqual([{
+              id: "66", atendimento_ativo_id: null, agendamento_id: null,
+              inicio: "2026-01-12T13:00:00", fim: "2026-01-12T11:00:00", nota: "Nota fictícia avulsa.",
+            }]);
+            expect(
+              await tx`select id from public.atendimento where escritorio_id=4 and id=66`,
+            ).toEqual([]);
             expect(
               await tx`select complemento_indexador from public.contrato_pagamento_parcela
             where escritorio_id = 4 and id = 111`,

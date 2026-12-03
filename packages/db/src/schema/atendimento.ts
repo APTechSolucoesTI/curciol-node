@@ -102,16 +102,23 @@ export const atendimentoFichaHistorica = pgTable(
   {
     id: identidade(),
     escritorioId: escritorioLocal(),
-    agendamentoId: id("agendamento_id").notNull(),
-    atendimentoAtivoId: id("atendimento_ativo_id").notNull(),
+    clienteId: id("cliente_id").notNull(),
+    agendamentoId: id("agendamento_id"),
+    atendimentoAtivoId: id("atendimento_ativo_id"),
     original: jsonb("original").notNull(),
     historicos: jsonb("historicos").notNull(),
     procedimentos: jsonb("procedimentos").notNull(),
     ...colunasAuditoria(),
   },
   (t) => [
+    referenciaLocal("ficha_hist_cliente_fk", t, t.clienteId, pessoa),
     referenciaLocal("ficha_hist_agendamento_fk", t, t.agendamentoId, agendamento),
     index("ficha_hist_agendamento_idx").on(t.escritorioId, t.agendamentoId),
+    index("ficha_hist_cliente_idx").on(t.escritorioId, t.clienteId),
+    check(
+      "ficha_hist_origem_ck",
+      sql`(${t.agendamentoId} is null) = (${t.atendimentoAtivoId} is null)`,
+    ),
   ],
 );
 

@@ -44,7 +44,7 @@ import {
   type Opcao,
   type Opcoes,
 } from "./dados";
-import { PainelFicha } from "./ficha";
+import { FichasLegadas, PainelFicha } from "./ficha";
 import { FormularioAnotacao } from "./formularios";
 import { apiApmail, ConversaApmail } from "../email/apmail";
 
@@ -260,6 +260,7 @@ function HistoricoCliente({
   const [conversa, setConversa] = useState<string>();
   const consulta = usarAtendimento<{
     itens: ItemCliente[];
+    fichasLegadas: Ficha["fichasLegadas"];
     total: number;
     page: number;
     pageSize: number;
@@ -316,58 +317,61 @@ function HistoricoCliente({
         </Button>
       )}
       <EstadoAtendimento consulta={consulta}>
-        {({ itens, total, pageSize }) =>
-          itens.length ? (
-            <Tabs value={aba} onValueChange={setAba}>
-              <TabsList aria-label="Histórico do cliente">
-                <TabsTrigger value="lista">Atendimentos</TabsTrigger>
-                <TabsTrigger value="tempo">Linha do tempo</TabsTrigger>
-              </TabsList>
-              <TabsContent value="lista">
-                <ul className="divide-y divide-border rounded-md border border-border">
-                  {itens.map((item) => entrada(item, false))}
-                </ul>
-              </TabsContent>
-              <TabsContent value="tempo">
-                <ol className="divide-y divide-border rounded-md border border-border">
-                  {itens.map((item) => entrada(item, true))}
-                </ol>
-              </TabsContent>
-              <nav
-                aria-label="Paginação do histórico"
-                className="mt-3 flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="text-xs text-muted-foreground">
-                  {(pagina - 1) * pageSize + 1}–
-                  {Math.min(pagina * pageSize, total)} de {total}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pagina === 1}
-                    onClick={() => setPagina((p) => p - 1)}
-                  >
-                    Anterior
-                  </Button>
-                  <span className="text-xs">
-                    Página {pagina} de {Math.ceil(total / pageSize)}
+        {({ itens, total, pageSize, fichasLegadas }) => (
+          <>
+            {itens.length ? (
+              <Tabs value={aba} onValueChange={setAba}>
+                <TabsList aria-label="Histórico do cliente">
+                  <TabsTrigger value="lista">Atendimentos</TabsTrigger>
+                  <TabsTrigger value="tempo">Linha do tempo</TabsTrigger>
+                </TabsList>
+                <TabsContent value="lista">
+                  <ul className="divide-y divide-border rounded-md border border-border">
+                    {itens.map((item) => entrada(item, false))}
+                  </ul>
+                </TabsContent>
+                <TabsContent value="tempo">
+                  <ol className="divide-y divide-border rounded-md border border-border">
+                    {itens.map((item) => entrada(item, true))}
+                  </ol>
+                </TabsContent>
+                <nav
+                  aria-label="Paginação do histórico"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="text-xs text-muted-foreground">
+                    {(pagina - 1) * pageSize + 1}–
+                    {Math.min(pagina * pageSize, total)} de {total}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pagina * pageSize >= total}
-                    onClick={() => setPagina((p) => p + 1)}
-                  >
-                    Próxima
-                  </Button>
-                </div>
-              </nav>
-            </Tabs>
-          ) : (
-            <EmptyState title="Nenhum atendimento para este cliente" />
-          )
-        }
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pagina === 1}
+                      onClick={() => setPagina((p) => p - 1)}
+                    >
+                      Anterior
+                    </Button>
+                    <span className="text-xs">
+                      Página {pagina} de {Math.ceil(total / pageSize)}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pagina * pageSize >= total}
+                      onClick={() => setPagina((p) => p + 1)}
+                    >
+                      Próxima
+                    </Button>
+                  </div>
+                </nav>
+              </Tabs>
+            ) : fichasLegadas.length === 0 ? (
+              <EmptyState title="Nenhum atendimento para este cliente" />
+            ) : null}
+            <FichasLegadas fichas={fichasLegadas} />
+          </>
+        )}
       </EstadoAtendimento>
       <Sheet open={Boolean(conversa)} onOpenChange={(aberto) => { if (!aberto) setConversa(undefined); }}>
         <SheetContent className="w-full overflow-y-auto sm:w-[70vw] sm:max-w-4xl">

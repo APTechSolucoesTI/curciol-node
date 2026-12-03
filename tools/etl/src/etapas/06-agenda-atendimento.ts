@@ -119,23 +119,31 @@ async function preservarCompromissosHistoricos(tx: TransactionSql, escritorio: s
 async function preservarFichasHistoricas(tx: TransactionSql, escritorio: string) {
   await tx`
     insert into public.atendimento_ficha_historica
-      (id, escritorio_id, agendamento_id, atendimento_ativo_id, original, historicos, procedimentos)
-    select l.id, ativo.escritorio_id, ativo.agendamento_id, ativo.id, to_jsonb(l),
+      (id, escritorio_id, cliente_id, agendamento_id, atendimento_ativo_id, original, historicos, procedimentos)
+    select l.id, cliente.escritorio_id, cliente.id, ativo.agendamento_id, ativo.id, to_jsonb(l),
       coalesce((select jsonb_agg(to_jsonb(h) order by h.data_criacao, h.id)
         from legacy.atendimento_historico h where h.atendimento_id = l.id), '[]'::jsonb),
       coalesce((select jsonb_agg(to_jsonb(p) order by p.id)
         from legacy.atendimento_procedimento p where p.atendimento_id = l.id), '[]'::jsonb)
     from legacy.atendimento l
     join etl.quarentena q on q.tabela = 'atendimento' and q.legacy_id = l.id::text
-    join public.atendimento ativo on ativo.escritorio_id = ${escritorio}::bigint
+    join public.pessoa cliente on cliente.escritorio_id = ${escritorio}::bigint and cliente.id = l.cliente_id
+    join public.pessoa profissional on profissional.escritorio_id = cliente.escritorio_id and profissional.id = l.profissional_id
+    join public.tipo_atendimento tipo on tipo.id = l.tipo_atendimento_id
+    left join public.atendimento ativo on ativo.escritorio_id = cliente.escritorio_id
       and ativo.agendamento_id = l.agendamento_id and ativo.cliente_id = l.cliente_id
       and ativo.profissional_id = l.profissional_id
-    where q.motivo = 'Registro duplicado.' and not q.aceita
+    where not q.aceita and (
+      (ativo.id is not null and q.motivo = 'Registro duplicado.')
+      or (l.agendamento_id is null and tipo.codigo = 'AVULSO' and l.dt_final < l.dt_inicio
+        and q.motivo = 'Dados inválidos ou referência ausente no destino.')
+    )
   `;
   await tx`
     delete from etl.quarentena q using public.atendimento_ficha_historica f
     where f.escritorio_id = ${escritorio}::bigint
-      and ((q.tabela = 'atendimento' and q.legacy_id = f.id::text and q.motivo = 'Registro duplicado.')
+      and ((q.tabela = 'atendimento' and q.legacy_id = f.id::text
+          and q.motivo in ('Registro duplicado.', 'Dados inválidos ou referência ausente no destino.'))
         or (q.tabela = 'atendimento_historico' and exists (
           select from jsonb_array_elements(f.historicos) h where h->>'id' = q.legacy_id))
         or (q.tabela = 'atendimento_procedimento' and exists (

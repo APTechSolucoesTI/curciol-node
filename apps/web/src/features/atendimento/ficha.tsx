@@ -68,7 +68,7 @@ function dataHoraLegada(valor: string | null) {
   return `${formatarBR(valor.slice(0, 10))} ${valor.slice(11, 16)}`;
 }
 
-function FichasLegadas({ fichas }: { fichas: Ficha["fichasLegadas"] }) {
+export function FichasLegadas({ fichas }: { fichas: Ficha["fichasLegadas"] }) {
   if (!fichas.length) return null;
   return (
     <section className="mt-4 grid gap-2">
