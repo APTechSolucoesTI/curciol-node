@@ -323,6 +323,20 @@
       "when": 1796305484415,
       "tag": "0045_eventos-processuais-historicos",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796306847898,
+      "tag": "0046_fichas-de-atendimento-historicas",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796307005914,
+      "tag": "0047_fichas-historicas-por-agendamento",
+      "breakpoints": true
     }
   ]
 }

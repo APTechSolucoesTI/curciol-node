@@ -3,6 +3,7 @@ import {
   bigint,
   check,
   index,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -93,6 +94,24 @@ export const atendimento = pgTable(
     index("atendimento_finalizado_por_idx").on(t.finalizadoPor),
     check("atendimento_periodo_ck", sql`${t.dtFinal} >= ${t.dtInicio}`),
     check("atendimento_valor_ck", sql`${t.valorTotal} >= 0`),
+  ],
+);
+
+export const atendimentoFichaHistorica = pgTable(
+  "atendimento_ficha_historica",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendamentoId: id("agendamento_id").notNull(),
+    atendimentoAtivoId: id("atendimento_ativo_id").notNull(),
+    original: jsonb("original").notNull(),
+    historicos: jsonb("historicos").notNull(),
+    procedimentos: jsonb("procedimentos").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("ficha_hist_agendamento_fk", t, t.agendamentoId, agendamento),
+    index("ficha_hist_agendamento_idx").on(t.escritorioId, t.agendamentoId),
   ],
 );
 

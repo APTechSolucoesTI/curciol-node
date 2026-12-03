@@ -5,6 +5,7 @@ import {
   arquivo,
   atendimento,
   atendimentoContrato,
+  atendimentoFichaHistorica,
   atendimentoHistorico,
   atendimentoProcedimento,
   pessoa,
@@ -15,7 +16,7 @@ import {
   usuarioEscritorio,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { alterarEstadoAgendamento } from "../agenda/agendamento.service.ts";
 import { agendasAcessiveis } from "../agenda/leitura.service.ts";
@@ -137,11 +138,46 @@ export async function lerFichaAutorizada(ctx: Contexto, id: bigint) {
   return registro;
 }
 
+async function lerFichasLegadas(ctx: Contexto, registro: Atendimento) {
+  if (registro.agendamentoId === null) return [];
+  const { escritorioId } = registro;
+  const ficha = atendimentoFichaHistorica;
+  return ctx.db
+    .select({
+      id: ficha.id,
+      inicio: sql<string | null>`${ficha.original}->>'dt_inicio'`,
+      fim: sql<string | null>`${ficha.original}->>'dt_final'`,
+      informacoes: sql<string | null>`${ficha.original}->>'informacoes'`,
+      notas: sql<{ id: string; data: string | null; texto: string }[]>`coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', item->>'id', 'data', item->>'data_criacao', 'texto', item->>'historico'
+        ) order by posicao)
+        from jsonb_array_elements(${ficha.historicos}) with ordinality as h(item, posicao)
+      ), '[]'::jsonb)`,
+      procedimentos: sql<{ id: string; nome: string; quantidade: string; valor: string | null }[]>`coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', item->>'id', 'nome', coalesce(${procedimento.nome}, '#' || (item->>'procedimento_id')),
+          'quantidade', item->>'quantidade', 'valor', item->>'valor'
+        ) order by posicao)
+        from jsonb_array_elements(${ficha.procedimentos}) with ordinality as i(item, posicao)
+        left join ${procedimento} on ${procedimento.escritorioId} = ${escritorioId}
+          and ${procedimento.id}::text = item->>'procedimento_id'
+      ), '[]'::jsonb)`,
+    })
+    .from(ficha)
+    .where(and(
+      eq(ficha.escritorioId, escritorioId),
+      eq(ficha.agendamentoId, registro.agendamentoId),
+      sql`${ficha.original}->>'cliente_id' = ${String(registro.clienteId)}`,
+    ))
+    .orderBy(sql`${ficha.original}->>'dt_inicio' desc nulls last`, ficha.id);
+}
+
 export async function lerAtendimento(ctx: Contexto, id: bigint) {
   const registro = await lerFichaAutorizada(ctx, id);
   const { escritorioId } = registro;
   const profissional = alias(pessoa, "profissional_atendimento");
-  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos] =
+  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos, fichasLegadas] =
     await Promise.all([
       ctx.db
         .select({
@@ -255,6 +291,7 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
           ),
         )
         .orderBy(atendimentoContrato.id),
+      lerFichasLegadas(ctx, registro),
     ]);
   return {
     registro,
@@ -265,6 +302,7 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
     anexos,
     padroes,
     contratos,
+    fichasLegadas,
   };
 }
 

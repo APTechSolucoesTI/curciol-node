@@ -4,6 +4,8 @@ import { criarDb } from "../packages/db/src/client.ts";
 import {
   agenda,
   agendamento,
+  atendimento,
+  atendimentoFichaHistorica,
   estadoAgenda,
   estadoCivil,
   nacionalidade,
@@ -138,6 +140,31 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
       .getByRole("button", { name: "Confirmar", exact: true })
       .click();
     expect((await confirmar).ok()).toBe(true);
+    const [fichaAtiva] = await db
+      .select()
+      .from(atendimento)
+      .where(eq(atendimento.escritorioId, escritorioId));
+    const outroCliente = await criarCliente(db, escritorioId, {
+      nome: "Cliente anterior fictício",
+    });
+    await db.insert(atendimentoFichaHistorica).values([
+      {
+        escritorioId,
+        agendamentoId: fichaAtiva.agendamentoId!,
+        atendimentoAtivoId: fichaAtiva.id,
+        original: { cliente_id: String(cliente.id), dt_inicio: "2026-01-12T09:25:00" },
+        historicos: [{ id: "1", historico: "Registro fictício da ficha legada." }],
+        procedimentos: [],
+      },
+      {
+        escritorioId,
+        agendamentoId: fichaAtiva.agendamentoId!,
+        atendimentoAtivoId: fichaAtiva.id,
+        original: { cliente_id: String(outroCliente.id), dt_inicio: "2026-01-12T08:00:00" },
+        historicos: [{ id: "2", historico: "Nota fictícia de outro cliente." }],
+        procedimentos: [],
+      },
+    ]);
     const lista = page.waitForResponse(
       (r) =>
         r.request().method() === "GET" &&
@@ -166,6 +193,33 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
       .click();
     expect((await inicio).ok()).toBe(true);
     const ficha = page.getByRole("dialog", { name: /^Atendimento \d+$/ });
+    const fichaLegada = ficha.getByText("Ficha #", { exact: false });
+    await expect(fichaLegada).toHaveCount(1);
+    await expect(fichaLegada).toContainText("12/01/2026 09:25");
+    await fichaLegada.focus();
+    await fichaLegada.press("Enter");
+    await expect(ficha.getByText("Registro fictício da ficha legada.")).toBeVisible();
+    await expect(ficha.getByText("Nota fictícia de outro cliente.")).toHaveCount(0);
+    if (process.env.CURCIOL_VISUAL_FICHAS_LEGADAS === "1") {
+      const secao = ficha.getByRole("heading", { name: "Fichas históricas do legado" }).locator("..");
+      const viewportInicial = page.viewportSize();
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900],
+        ["tablet", 820, 900],
+        ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await secao.screenshot({
+          path: info.outputPath(`fichas-legadas-${nome}.png`),
+          animations: "disabled",
+        });
+      }
+      if (viewportInicial) await page.setViewportSize(viewportInicial);
+    }
     await ficha.getByRole("button", { name: "Adicionar histórico" }).click();
     await ficha
       .getByRole("textbox", { name: "Histórico", exact: true })

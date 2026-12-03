@@ -55,6 +55,11 @@ const vinculosSemId = new Set([
 const destinosHistoricos = new Map([
   ["processo_vinculo", "processo_vinculo_historico"],
   ["processo_publicacoes", "processo_publicacoes_historico"],
+  ["atendimento", "atendimento_ficha_historica"],
+]);
+const listasFichaHistorica = new Map([
+  ["atendimento_historico", "historicos"],
+  ["atendimento_procedimento", "procedimentos"],
 ]);
 
 function dentroDoPrazo(tx: TransactionSql, tabela: string) {
@@ -191,11 +196,15 @@ export async function conferirContagens(
     `
         : tx`0`;
     const tabelaHistorica = destinosHistoricos.get(tabela);
+    const listaFichaHistorica = listasFichaHistorica.get(tabela);
     const historico =
       tabelaHistorica
         ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
           where h.escritorio_id = ${escritorio}::bigint)`
-        : tx`0`;
+        : listaFichaHistorica
+          ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaFichaHistorica)})), 0)
+            from public.atendimento_ficha_historica h where h.escritorio_id = ${escritorio}::bigint)`
+          : tx`0`;
     const [linha] = await tx<
       {
         bruto: string;

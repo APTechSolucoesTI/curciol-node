@@ -60,6 +60,14 @@ export type Ficha = {
   observacao: string | null;
   situacao: Situacao;
   historicos: EventoHistorico[];
+  fichasLegadas: {
+    id: string;
+    inicio: string | null;
+    fim: string | null;
+    informacoes: string | null;
+    notas: { id: string; data: string | null; texto: string }[];
+    procedimentos: { id: string; nome: string; quantidade: string; valor: string | null }[];
+  }[];
   procedimentos: {
     item: {
       id: string;

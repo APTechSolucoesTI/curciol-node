@@ -1,4 +1,5 @@
 import { copiarTabela, type CopiaTabela } from "../copiar-tabela.ts";
+import type { TransactionSql } from "postgres";
 import { identificarEscritorioLegado } from "../escritorio-legado.ts";
 import { codigoLegado } from "../mapas/sql.ts";
 import { recalcularTotaisAtendimento } from "../totais-atendimento.ts";
@@ -77,10 +78,38 @@ const copias: readonly CopiaTabela[] = [
 export const agendaAtendimento: Etapa = {
   numero: "06",
   nome: "agenda-atendimento",
-  tabelas: copias.map(({ origem }) => origem),
+  tabelas: [...copias.map(({ origem }) => origem), "atendimento_ficha_historica"],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await preservarFichasHistoricas(tx, escritorio);
     await recalcularTotaisAtendimento(tx, escritorio);
   },
 };
+
+async function preservarFichasHistoricas(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.atendimento_ficha_historica
+      (id, escritorio_id, agendamento_id, atendimento_ativo_id, original, historicos, procedimentos)
+    select l.id, ativo.escritorio_id, ativo.agendamento_id, ativo.id, to_jsonb(l),
+      coalesce((select jsonb_agg(to_jsonb(h) order by h.data_criacao, h.id)
+        from legacy.atendimento_historico h where h.atendimento_id = l.id), '[]'::jsonb),
+      coalesce((select jsonb_agg(to_jsonb(p) order by p.id)
+        from legacy.atendimento_procedimento p where p.atendimento_id = l.id), '[]'::jsonb)
+    from legacy.atendimento l
+    join etl.quarentena q on q.tabela = 'atendimento' and q.legacy_id = l.id::text
+    join public.atendimento ativo on ativo.escritorio_id = ${escritorio}::bigint
+      and ativo.agendamento_id = l.agendamento_id and ativo.cliente_id = l.cliente_id
+      and ativo.profissional_id = l.profissional_id
+    where q.motivo = 'Registro duplicado.' and not q.aceita
+  `;
+  await tx`
+    delete from etl.quarentena q using public.atendimento_ficha_historica f
+    where f.escritorio_id = ${escritorio}::bigint
+      and ((q.tabela = 'atendimento' and q.legacy_id = f.id::text and q.motivo = 'Registro duplicado.')
+        or (q.tabela = 'atendimento_historico' and exists (
+          select from jsonb_array_elements(f.historicos) h where h->>'id' = q.legacy_id))
+        or (q.tabela = 'atendimento_procedimento' and exists (
+          select from jsonb_array_elements(f.procedimentos) p where p->>'id' = q.legacy_id)))
+  `;
+}

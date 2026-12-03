@@ -329,6 +329,7 @@ describe("transação do ETL", () => {
             tabelas.delete("job_execucao");
             tabelas.delete("processo_vinculo_historico");
             tabelas.delete("processo_publicacoes_historico");
+            tabelas.delete("atendimento_ficha_historica");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -454,8 +455,17 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_atendimento (id, nome) values (1, 'Agendado'), (2, 'Avulso')`;
             await tx`insert into legacy.atendimento (id, cliente_id, profissional_id, tipo_atendimento_id, valor_total)
             values (60, 21, 21, 2, 99)`;
+            await tx`insert into legacy.estado_agenda (id, nome, cor) values (1, 'Agendado', '#112233')`;
+            await tx`insert into legacy.agendamento (id, cliente_id, estado_agenda_id, agenda_id, dt_inicial, dt_final)
+              values (60, 21, 1, 35, '2026-01-12 10:00:00', '2026-01-12 10:30:00')`;
+            await tx`insert into legacy.atendimento
+              (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (64, 60, 21, 21, 1, '2026-01-12 10:00:00', '2026-01-12 10:30:00', 'Ficha ativa'),
+                (65, 60, 21, 21, 1, '2026-01-12 09:25:00', '2026-01-12 09:55:00', 'Ficha anterior')`;
+            await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
+              values (65, 65, 'Nota fictícia original.', '2026-01-12 09:30:00')`;
             await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
-            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02)`;
+            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02), (65, 21, 65, 1, 1, 12.34)`;
             await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.categoria_conta (id, tipo_conta_id, nome) values (1, 1, 'Receita de serviços')`;
             await tx`insert into legacy.tipo_doc_financeiro_padrao (id, nome) values (2, 'Manual')`;
@@ -699,6 +709,17 @@ describe("transação do ETL", () => {
             expect(
               await tx`select valor_total::text from public.atendimento where escritorio_id = 4 and id = 60`,
             ).toEqual([{ valor_total: "30.55" }]);
+            expect(
+              await tx`select id::text, atendimento_ativo_id::text, original->>'dt_inicio' as inicio,
+                historicos->0->>'historico' as nota, procedimentos->0->>'valor' as valor
+                from public.atendimento_ficha_historica where escritorio_id = 4 and id = 65`,
+            ).toEqual([{
+              id: "65",
+              atendimento_ativo_id: "64",
+              inicio: "2026-01-12T09:25:00",
+              nota: "Nota fictícia original.",
+              valor: "12.34",
+            }]);
             expect(
               await tx`select complemento_indexador from public.contrato_pagamento_parcela
             where escritorio_id = 4 and id = 111`,
