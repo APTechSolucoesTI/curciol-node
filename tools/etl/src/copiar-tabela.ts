@@ -28,7 +28,29 @@ export type CopiaTabela = {
     (tx: TransactionSql, escritorio: string | undefined) => Fragment
   >;
   filtrar?: (tx: TransactionSql, escritorio: string | undefined) => Fragment;
+  conciliarDuplicadosIdenticos?: boolean;
 };
+
+export async function conciliarDuplicadosIdenticos(
+  tx: TransactionSql,
+  origem: string,
+  destino: string,
+  escritorio: string,
+) {
+  await tx`
+    update etl.quarentena q set aceita = true,
+      motivo = 'Vínculo legado idêntico a outro já representado no destino.'
+    from legacy.${tx(origem)} l
+    where q.tabela = ${origem} and q.legacy_id = l.id::text
+      and q.motivo = 'Registro duplicado.'
+      and exists (
+        select 1 from public.${tx(destino)} d
+        join legacy.${tx(origem)} original on original.id = d.id
+        where d.escritorio_id = ${escritorio}::bigint
+          and (to_jsonb(original) - 'id') = (to_jsonb(l) - 'id')
+      )
+  `;
+}
 
 const nomesAuditoria: Readonly<Record<string, string>> = {
   criado_em: "data_criacao",
@@ -234,4 +256,6 @@ export async function copiarTabela(
     await gravarLote(lote.map(({ id }) => id));
     ultimoId = lote.at(-1)!.id;
   }
+  if (copia.conciliarDuplicadosIdenticos && escritorio)
+    await conciliarDuplicadosIdenticos(tx, copia.origem, destino, escritorio);
 }

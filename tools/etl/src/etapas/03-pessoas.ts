@@ -152,21 +152,12 @@ async function importarContatos(tx: TransactionSql, escritorioId: string) {
   `;
   for (const contato of contatos) {
     const telefone = contato.telefone
-      ? normalizarTelefone(contato.telefone)
+      ? (normalizarTelefone(contato.telefone) ?? contato.telefone)
       : null;
-    if (contato.telefone && !telefone) {
-      await registrarQuarentena(
-        tx,
-        "pessoa_contato",
-        contato.id,
-        "Telefone inválido.",
-      );
-      continue;
-    }
     const [inserido] = await tx`
       insert into public.pessoa_contato (id, escritorio_id, pessoa_id, descricao, telefone,
         email, principal, nome, representante_id, idapchat, criado_em, atualizado_em)
-      select l.id, p.escritorio_id, p.id, l.descricao, ${telefone ?? null}, l.email,
+      select l.id, p.escritorio_id, p.id, l.descricao, ${telefone}, l.email,
         ${transformarColuna(tx, "l.principal", "booleano")}, normalize(l.nome, NFC),
         l.representante_id, l.idapchat, coalesce(${transformarColuna(tx, "l.created_at", "hora-sp")}, now()),
         ${transformarColuna(tx, "l.updated_at", "hora-sp")}
@@ -189,23 +180,26 @@ async function importarContatos(tx: TransactionSql, escritorioId: string) {
 
 async function importarPortal(tx: TransactionSql, escritorioId: string) {
   const clientes = await tx<
-    { id: string; login: string | null; senha: string }[]
+    { id: string; login: string; documento: string | null; senha: string }[]
   >`
-    select l.id::text, p.cpf_cnpj as login, l.senha from legacy.pessoa l
+    select l.id::text, l.usuario as login, p.cpf_cnpj as documento, l.senha from legacy.pessoa l
     join public.pessoa p on p.id = l.id and p.escritorio_id = ${escritorioId}::bigint
-    where nullif(l.senha, '') is not null and exists (
+    where nullif(l.senha, '') is not null and l.usuario ~ '^[0-9]+$' and exists (
       select 1 from public.pessoa_grupo pg join public.pessoa_papel_tipo g
         on g.id = pg.grupo_id and g.escritorio_id = pg.escritorio_id
       where pg.pessoa_id = p.id and pg.escritorio_id = p.escritorio_id and g.codigo = 'cliente'
     ) order by l.id
   `;
   for (const cliente of clientes) {
-    if (!cliente.login || !/^\d{11}(?:\d{3})?$/.test(cliente.login)) {
+    if (
+      cliente.login !== cliente.documento ||
+      !/^\d{11}(?:\d{3})?$/.test(cliente.login)
+    ) {
       await registrarQuarentena(
         tx,
         "portal_acesso",
         cliente.id,
-        "Documento de acesso ausente ou inválido.",
+        "Usuário legado do portal divergente do documento válido.",
       );
       continue;
     }

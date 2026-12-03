@@ -25,7 +25,7 @@ const copias: readonly CopiaTabela[] = [
     },
   },
   { origem: "tipo_compromisso" },
-  { origem: "agenda_profissional" },
+  { origem: "agenda_profissional", conciliarDuplicadosIdenticos: true },
   { origem: "compromisso" },
   { origem: "bloqueio" },
   { origem: "agenda_excecao" },

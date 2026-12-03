@@ -13,6 +13,7 @@ const dePara: Readonly<Record<string, string>> = {
   system_user_unit: "usuario_escritorio",
   system_access_log: "log_acesso",
   system_change_log: "auditoria",
+  log_crontab: "job_execucao",
   email_assinatura: "email_assinatura_versao",
 };
 const descartadas = new Set([
@@ -213,7 +214,8 @@ export async function conferirContagens(
       (select count(*)::text from public.portal_acesso
         where escritorio_id = ${escritorio}::bigint) as encontrado
     from legacy.pessoa l join public.pessoa p on p.id = l.id and p.escritorio_id = ${escritorio}::bigint
-    where nullif(l.senha, '') is not null and p.cpf_cnpj ~ '^[0-9]{11}([0-9]{3})?$'
+    where nullif(l.senha, '') is not null and l.usuario = p.cpf_cnpj
+      and p.cpf_cnpj ~ '^[0-9]{11}([0-9]{3})?$'
       and exists (select 1 from legacy.pessoa_grupo pg join etl.map_grupo g on g.legacy_id = pg.grupo_id
         where pg.pessoa_id = l.id and g.novo_codigo = 'cliente')
   `;

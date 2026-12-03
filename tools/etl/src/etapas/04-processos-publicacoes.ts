@@ -3,6 +3,8 @@ import { identificarEscritorioLegado } from "../escritorio-legado.ts";
 import { codigoLegado } from "../mapas/sql.ts";
 import type { Etapa } from "./tipos.ts";
 
+const limiteValorCausa = "999999999999.99";
+
 const copias: readonly CopiaTabela[] = [
   ...[
     "tribunal",
@@ -24,8 +26,16 @@ const copias: readonly CopiaTabela[] = [
   },
   { origem: "envolvimento" },
   { origem: "status_processual" },
-  { origem: "processo" },
-  { origem: "processo_vinculo" },
+  {
+    origem: "processo",
+    substituir: {
+      valor_causa: (
+        tx,
+      ) => tx`case when abs(round(l.valor_causa::numeric, 2)) <= ${limiteValorCausa}::numeric
+        then round(l.valor_causa::numeric, 2) end`,
+    },
+  },
+  { origem: "processo_vinculo", conciliarDuplicadosIdenticos: true },
   { origem: "contraparte" },
   { origem: "classificacoes_contraparte_dados" },
   { origem: "classificacoes_contraparte" },
@@ -108,5 +118,12 @@ export const processosPublicacoes: Etapa = {
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await tx`
+      insert into etl.quarentena (tabela, legacy_id, motivo)
+      select 'processo', l.id::text, 'Valor da causa excede o limite; processo e vínculos preservados.'
+      from legacy.processo l join public.processo p on p.id = l.id and p.escritorio_id = ${escritorio}::bigint
+      where p.valor_causa is null and abs(round(l.valor_causa::numeric, 2)) > ${limiteValorCausa}::numeric
+      on conflict do nothing
+    `;
   },
 };

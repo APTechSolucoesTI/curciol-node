@@ -276,7 +276,7 @@ describe("transação do ETL", () => {
     ).rejects.toBe(fim);
   });
 
-  it("13/RN-SEG-007: reimporta os domínios a partir do esquema legado, preserva bcrypt e sinaliza MD5", async () => {
+  it("13/RN-SEG-007 08/RN-CT-011 11/RN-POR-004: reimporta os domínios sem criar acessos indevidos ao portal", async () => {
     const dump = await readFile(
       new URL("../../../docs/banco/curciol-schema.sql", import.meta.url),
       "utf8",
@@ -307,6 +307,8 @@ describe("transação do ETL", () => {
               "email_config",
               "pessoa",
               "pessoa_contato",
+              "apchat_fila",
+              "log_crontab",
               "grupo",
               "pessoa_grupo",
               "tipo_pessoa",
@@ -324,6 +326,7 @@ describe("transação do ETL", () => {
             tabelas.delete("portal_acesso");
             tabelas.delete("auditoria");
             tabelas.delete("log_acesso");
+            tabelas.delete("job_execucao");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -356,6 +359,12 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.system_change_log (id, logdate, login, tablename, pkvalue, operation, columnname, newvalue) values
             (92, now() at time zone 'America/Sao_Paulo' - interval '59 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'senha', 'não exportar'),
             (93, now() at time zone 'America/Sao_Paulo' - interval '61 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'nome', 'nunca importar')`;
+            await tx`insert into legacy.log_crontab (id,system_unit_id,classe,metodo,data_hora,status,observacao) values
+              (101, 10, 'Buscar Publicações', 'APIPublicacaoController::buscarPublicacoes', '2026-01-12 08:02', 0, 'dado interno'),
+              (102, 10, 'Buscar Publicações', 'APIPublicacaoController::buscarPublicacoes', '2026-01-13 08:02', 1, 'dado interno')`;
+            await tx`insert into legacy.apchat_fila (id,motivo,numero,pessoa_id,contato_antigo_id,numero_antigo,tentativas,proxima_tentativa,ultimo_erro) values
+              (101, 'ENVIO', '5519900000000', 21, null, null, 2, '2026-01-12 08:05', 'dado interno'),
+              (102, 'TRANSFERENCIA', '5519900000001', null, 9, '5519900000002', 19, '2026-01-12 08:10', 'dado interno')`;
             await tx`insert into legacy.estado (id, nome, sigla) values (1, 'São Paulo', 'SP')`;
             await tx`insert into legacy.cidade (id, estado_id, nome, codigo_ibge)
             values (1, 1, 'Cidade Fictícia', '9999999')`;
@@ -378,8 +387,10 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_pessoa (id, nome) values (1, 'Física')`;
             await tx`insert into legacy.grupo (id, nome, cor) values (2, 'Cliente', '#ffffff')`;
             await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, cpf_cnpj, telefone, usuario, senha, idapchat)
-            values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', 'portal-ficticio', 'senha fictícia', 81)`;
-            await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2)`;
+            values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', '01234567890', 'senha fictícia', 81),
+              (23, 1, 'Cliente sem usuário', '01234567891', null, 'sem-usuario-numerico', 'senha sem acesso', null),
+              (24, 1, 'Cliente com documento divergente', '01234567892', null, '01234567893', 'senha para conferir', null)`;
+            await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2), (32, 23, 2), (33, 24, 2)`;
             await tx`insert into legacy.pessoa_endereco
               (id, pessoa_id, cidade_id, cep, rua, bairro, numero, principal)
               values (33, 21, 1, '1234567', 'Rua de teste', 'Centro', '1', 'S'),
@@ -387,9 +398,14 @@ describe("transação do ETL", () => {
                      (35, 21, 1, '12345 678', 'Rua de teste', 'Centro', '3', 'N')`;
             await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, principal, idapchat)
             values (32, 21, '(19) 90000-0003', 'S', 82)`;
+            await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, email, principal)
+              values (36, 21, '123', 'contato@example.invalid', 'N')`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
             await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa, exibir_cliente)
-            values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N')`;
+            values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N'),
+              (199, 1, '0000000-02.2020.0.00.0000', 1e19, 'N')`;
+            await tx`insert into legacy.processo_vinculo (id,processo_principal_id,processo_incidente_id) values
+              (201, 101, 199), (202, 101, 199), (203, 102, 199)`;
             await tx`insert into legacy.tipos_requisicao_pagamento (id, nome) values (2, 'RPV')`;
             await tx`insert into legacy.status_requisicao_pagamento (id, nome) values (5, 'Depositado')`;
             await tx`insert into legacy.requisicao_pagamento (id, processo_id, tipos_requisicao_pagamento_id)
@@ -469,6 +485,43 @@ describe("transação do ETL", () => {
           numero: "03",
           nome: "conferir-equipe",
           async importar(tx) {
+            expect(
+              await tx`select id::integer, job, status, inicio at time zone 'America/Sao_Paulo' =
+              case id when 101 then timestamp '2026-01-12 08:02' else timestamp '2026-01-13 08:02' end as horario_preservado,
+              mensagem is null as sem_detalhes_sensiveis from public.job_execucao where escritorio_id=4 order by id`,
+            ).toEqual([
+              {
+                id: 101,
+                job: "legado.publicacoes",
+                status: "ok",
+                horario_preservado: true,
+                sem_detalhes_sensiveis: true,
+              },
+              {
+                id: 102,
+                job: "legado.publicacoes",
+                status: "erro",
+                horario_preservado: true,
+                sem_detalhes_sensiveis: true,
+              },
+            ]);
+            expect(
+              await tx`select id::integer, tentativas, encerrado_em is not null as encerrado,
+              ultimo_erro is null as sem_detalhes_sensiveis from public.apchat_fila where escritorio_id=4 order by id`,
+            ).toEqual([
+              {
+                id: 101,
+                tentativas: 2,
+                encerrado: false,
+                sem_detalhes_sensiveis: true,
+              },
+              {
+                id: 102,
+                tentativas: 19,
+                encerrado: true,
+                sem_detalhes_sensiveis: true,
+              },
+            ]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
             from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id
@@ -513,6 +566,30 @@ describe("transação do ETL", () => {
               await tx`select idapchat::text, principal from public.pessoa_contato
             where escritorio_id = 4 and id = 32`,
             ).toEqual([{ idapchat: "82", principal: true }]);
+            expect(
+              await tx`select telefone, email, principal from public.pessoa_contato
+              where escritorio_id = 4 and id = 36`,
+            ).toEqual([
+              {
+                telefone: "123",
+                email: "contato@example.invalid",
+                principal: false,
+              },
+            ]);
+            expect(
+              await tx`select pessoa_id::text from public.portal_acesso where escritorio_id = 4 order by pessoa_id`,
+            ).toEqual([{ pessoa_id: "21" }]);
+            expect(
+              await tx`select p.valor_causa from public.processo p join public.processo_vinculo v
+                on v.processo_incidente_id=p.id and v.escritorio_id=p.escritorio_id
+              where p.escritorio_id=4 and p.id=199 and v.processo_principal_id=101`,
+            ).toEqual([{ valor_causa: null }]);
+            expect(
+              await tx`select legacy_id, aceita from etl.quarentena where tabela='processo_vinculo' order by legacy_id`,
+            ).toEqual([
+              { legacy_id: "202", aceita: true },
+              { legacy_id: "203", aceita: false },
+            ]);
             const [portal] =
               await tx`select login, senha_hash, senha_algoritmo from public.portal_acesso
             where escritorio_id = 4 and pessoa_id = 21`;
@@ -679,13 +756,19 @@ describe("transação do ETL", () => {
             ]);
             expect(
               await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,
-            ).toEqual([{ tabela: "system_group_program", legacy_id: "52" }]);
+            ).toEqual([
+              { tabela: "portal_acesso", legacy_id: "24" },
+              { tabela: "processo", legacy_id: "199" },
+              { tabela: "processo_vinculo", legacy_id: "202" },
+              { tabela: "processo_vinculo", legacy_id: "203" },
+              { tabela: "system_group_program", legacy_id: "52" },
+            ]);
             expect(
               await tx`select valor_legado::text, valor_novo::text from etl.diferencas
             where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
             ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
             const primeiroRelatorio = await coletarConferencia(tx);
-            expect(primeiroRelatorio.pendentes).toBe("1");
+            expect(primeiroRelatorio.pendentes).toBe("4");
             expect(
               resultadoDaConferencia(
                 primeiroRelatorio.linhas,
@@ -693,6 +776,9 @@ describe("transação do ETL", () => {
               ),
             ).toBe(false);
             await tx`update etl.quarentena set aceita = true where tabela = 'system_group_program' and legacy_id = '52'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'portal_acesso' and legacy_id = '24'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'processo' and legacy_id = '199'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'processo_vinculo' and legacy_id = '203'`;
             const conciliado = await coletarConferencia(tx);
             expect(
               conciliado.linhas.filter(({ conforme }) => !conforme),
