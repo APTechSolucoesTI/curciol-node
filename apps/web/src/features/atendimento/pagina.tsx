@@ -482,7 +482,8 @@ export function PaginaAtendimento({
           const item = row.original;
           return (
             <div className="flex min-w-16 gap-1">
-              {item.atendimentoId &&
+              {item.podeManipularAtendimento &&
+                item.atendimentoId &&
                 (modo === "proximos" || item.atendimentoIniciado) && (
                   <Button
                     variant="ghost"
@@ -498,6 +499,7 @@ export function PaginaAtendimento({
                 )}
               {modo === "proximos" &&
                 acoes.editar &&
+                item.podeManipularAtendimento &&
                 item.estado === "confirmado" && (
                   <Button
                     variant="ghost"

@@ -43,7 +43,11 @@ type OpcoesConfig = {
   itens: Linha[];
   profissionais?: Opcao[];
   procedimentos?: Opcao[];
-  relacionados?: { agendaId: string; pessoaId: string }[];
+  relacionados?: {
+    agendaId: string;
+    pessoaId: string;
+    manipulaAtendimento: boolean;
+  }[];
 };
 type Acoes = { criar: boolean; editar: boolean; excluir: boolean };
 
@@ -58,16 +62,18 @@ function FormAgenda({
   salvar: (valor: CamposAgenda) => Promise<void>;
   desabilitado: boolean;
 }) {
+  const relacionadosDaAgenda =
+    dados.relacionados?.filter((r) => r.agendaId === linha?.id) ?? [];
   const form = useForm<CamposAgenda>({
     resolver: resolverAgenda(cadastroAgenda),
     defaultValues: {
       nome: linha?.nome ?? "",
       cor: linha?.cor ?? "#1686a7",
       profissionalId: linha?.profissionalId ?? "",
-      relacionados:
-        dados.relacionados
-          ?.filter((r) => r.agendaId === linha?.id)
-          .map((r) => r.pessoaId) ?? [],
+      relacionados: relacionadosDaAgenda.map((r) => r.pessoaId),
+      relacionadosComAtendimento: relacionadosDaAgenda
+        .filter((r) => r.manipulaAtendimento)
+        .map((r) => r.pessoaId),
       horarioInicial: linha?.horarioInicial?.slice(0, 5) ?? "08:00",
       horarioFinal: linha?.horarioFinal?.slice(0, 5) ?? "18:00",
       horarioInicioIntervalo:
@@ -81,6 +87,20 @@ function FormAgenda({
     },
   });
   const selecionados = useWatch({ control: form.control });
+  function alternarRelacionado(pessoaId: string, marcado: boolean) {
+    const atuais = form.getValues("relacionados");
+    form.setValue(
+      "relacionados",
+      marcado ? [...atuais, pessoaId] : atuais.filter((id) => id !== pessoaId),
+    );
+    if (!marcado)
+      form.setValue(
+        "relacionadosComAtendimento",
+        (form.getValues("relacionadosComAtendimento") ?? []).filter(
+          (id) => id !== pessoaId,
+        ),
+      );
+  }
   return (
     <form
       onSubmit={form.handleSubmit(salvar)}
@@ -206,22 +226,38 @@ function FormAgenda({
           {dados.profissionais
             ?.filter((p) => p.id !== selecionados.profissionalId)
             .map((p) => (
-              <Label key={p.id} className="flex gap-2">
-                <Checkbox
-                  checked={selecionados.relacionados?.includes(p.id)}
-                  onCheckedChange={(marcado) =>
-                    form.setValue(
-                      "relacionados",
-                      marcado
-                        ? [...(selecionados.relacionados ?? []), p.id]
-                        : (selecionados.relacionados ?? []).filter(
-                            (id) => id !== p.id,
-                          ),
-                    )
-                  }
-                />
-                {p.nome}
-              </Label>
+              <div key={p.id} className="grid gap-2">
+                <Label className="flex gap-2">
+                  <Checkbox
+                    checked={selecionados.relacionados?.includes(p.id)}
+                    onCheckedChange={(marcado) =>
+                      alternarRelacionado(p.id, marcado === true)
+                    }
+                  />
+                  {p.nome}
+                </Label>
+                {selecionados.relacionados?.includes(p.id) && (
+                  <Label className="ml-6 flex gap-2">
+                    <Checkbox
+                      aria-label={`Pode manipular atendimentos · ${p.nome}`}
+                      checked={selecionados.relacionadosComAtendimento?.includes(
+                        p.id,
+                      )}
+                      onCheckedChange={(marcado) => {
+                        const atuais =
+                          form.getValues("relacionadosComAtendimento") ?? [];
+                        form.setValue(
+                          "relacionadosComAtendimento",
+                          marcado === true
+                            ? [...atuais, p.id]
+                            : atuais.filter((id) => id !== p.id),
+                        );
+                      }}
+                    />
+                    Pode manipular atendimentos
+                  </Label>
+                )}
+              </div>
             ))}
         </fieldset>
       </fieldset>
@@ -232,7 +268,7 @@ function FormAgenda({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
         </div>
       )}
     </form>
@@ -295,7 +331,7 @@ function FormEstado({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
         </div>
       )}
     </form>
@@ -332,7 +368,7 @@ function FormTipo({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
         </div>
       )}
     </form>

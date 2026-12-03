@@ -65,6 +65,7 @@ export type Item = {
 };
 export type Detalhe = Item & {
   podeEditarAgenda: boolean;
+  podeManipularAtendimento: boolean;
   financeiroGerado: boolean;
   pendenciasCadastro: string[];
   historico: {

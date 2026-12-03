@@ -78,6 +78,7 @@ export type ItemLista = {
   registro: { id: string; dtInicial: string; dtFinal: string };
   atendimentoId: string | null;
   atendimentoIniciado: boolean;
+  podeManipularAtendimento: boolean;
   cliente: string;
   especialidade: string | null;
   agenda: string;

@@ -139,6 +139,7 @@ export const agendaProfissional = pgTable(
     escritorioId: escritorioLocal(),
     agendaId: id("agenda_id").notNull(),
     profissionalId: id("profissional_id").notNull(),
+    manipulaAtendimento: boolean("manipula_atendimento").default(false).notNull(),
   },
   (t) => [
     referenciaLocal("agenda_relacionada_agenda_fk", t, t.agendaId, agenda),

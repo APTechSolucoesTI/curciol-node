@@ -102,11 +102,13 @@ async function exigirVinculo(
     );
   if (
     !reserva ||
-    (await agendasAcessiveis(ctx, db, reserva.agendaId)).length === 0
+    !(await agendasAcessiveis(ctx, db, reserva.agendaId)).some(
+      (item) => item.podeManipularAtendimento,
+    )
   )
     throw new ErroNegocio(
       "atendimento_sem_vinculo",
-      "Você não tem acesso à agenda deste atendimento.",
+      "Você não pode manipular atendimentos nesta agenda.",
       403,
     );
 }

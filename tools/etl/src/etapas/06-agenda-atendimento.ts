@@ -25,7 +25,11 @@ const copias: readonly CopiaTabela[] = [
     },
   },
   { origem: "tipo_compromisso" },
-  { origem: "agenda_profissional", conciliarDuplicadosIdenticos: true },
+  {
+    origem: "agenda_profissional",
+    conciliarDuplicadosIdenticos: true,
+    substituir: { manipula_atendimento: (tx) => tx`l.fl_manipula_atendimento is not distinct from 'S'` },
+  },
   { origem: "compromisso" },
   { origem: "bloqueio" },
   { origem: "agenda_excecao" },

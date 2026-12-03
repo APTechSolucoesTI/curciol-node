@@ -68,6 +68,7 @@
 - Data no passado só na edição, com confirmação [02 D-05].
 - As repetições levam os convidados [02 D-06].
 - Novo agendamento só nas agendas a que o usuário tem acesso [02 D-10].
+- Um profissional relacionado pode consultar a agenda. A permissão de abrir e manipular atendimentos agendados continua configurável por vínculo, conforme RN-ATD-008.
 
 ### 03 Atendimento
 - **Procedimento** continua (consulta ou retorno).

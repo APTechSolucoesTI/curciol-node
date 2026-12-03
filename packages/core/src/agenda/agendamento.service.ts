@@ -46,6 +46,7 @@ import {
 } from "./conflito.service.ts";
 import { datasDaRepeticao, type RepeticaoAgenda } from "./repeticao.ts";
 import { pendenciasDosClientes } from "./cadastro-cliente.service.ts";
+import { agendasAcessiveis } from "./leitura.service.ts";
 import { fichaAtiva, selecionarParceriaAgendamento } from "./agendamento-financeiro.service.ts";
 
 type Tx = Parameters<Parameters<Contexto["db"]["transaction"]>[0]>[0];
@@ -457,6 +458,9 @@ export async function alterarEstadoAgendamento(
     const anterior = await lerParaEditar(tx, escritorioId, id);
     if (acao === "reabrir") exigirReabertura(ctx);
     else await bloquearAgendas(tx, ctx, [anterior.agendaId]);
+    if ((acao === "iniciar" || acao === "finalizar") &&
+      !(await agendasAcessiveis(ctx, tx, anterior.agendaId)).some((item) => item.podeManipularAtendimento))
+      throw new ErroNegocio("atendimento_sem_vinculo", "Você não pode manipular atendimentos nesta agenda.", 403);
     const [estado] = await tx.select().from(estadoAgenda).where(and(
       eq(estadoAgenda.escritorioId, escritorioId), eq(estadoAgenda.id, anterior.estadoAgendaId),
     ));

@@ -72,6 +72,7 @@ export async function listarConfiguracaoAgenda(
       .select({
         agendaId: agendaProfissional.agendaId,
         pessoaId: agendaProfissional.profissionalId,
+        manipulaAtendimento: agendaProfissional.manipulaAtendimento,
       })
       .from(agendaProfissional)
       .where(eq(agendaProfissional.escritorioId, e)),
@@ -130,7 +131,13 @@ export async function salvarConfiguracaoAgenda(
     if (id !== undefined && !anterior) agendaAusente();
     let registro;
     if (tipo === "agendas" && "profissionalId" in dados) {
-      const { relacionados, profissionalId, procedimentoId, ...campos } = dados;
+      const {
+        relacionados,
+        relacionadosComAtendimento,
+        profissionalId,
+        procedimentoId,
+        ...campos
+      } = dados;
       if (campos.horarioInicial >= campos.horarioFinal)
         invalido("O início do expediente deve ser anterior ao fim.");
       const inicio = campos.horarioInicioIntervalo;
@@ -179,7 +186,10 @@ export async function salvarConfiguracaoAgenda(
       }
       const anteriorVinculos = anterior
         ? await tx
-            .select({ pessoaId: agendaProfissional.profissionalId })
+            .select({
+              pessoaId: agendaProfissional.profissionalId,
+              manipulaAtendimento: agendaProfissional.manipulaAtendimento,
+            })
             .from(agendaProfissional)
             .where(
               and(
@@ -188,6 +198,15 @@ export async function salvarConfiguracaoAgenda(
               ),
             )
         : [];
+      const anterioresComAtendimento = anteriorVinculos
+        .filter(({ manipulaAtendimento }) => manipulaAtendimento)
+        .map(({ pessoaId }) => pessoaId);
+      const autorizadosParaAtendimento = new Set(
+        relacionadosComAtendimento?.map(BigInt) ?? anterioresComAtendimento,
+      );
+      const outrosComAtendimento = outros.filter((p) =>
+        autorizadosParaAtendimento.has(p),
+      );
       const valores = {
         ...campos,
         profissionalId: principal,
@@ -218,6 +237,7 @@ export async function salvarConfiguracaoAgenda(
             escritorioId: e,
             agendaId: linha.id,
             profissionalId,
+            manipulaAtendimento: autorizadosParaAtendimento.has(profissionalId),
           })),
         );
       await registrarAuditoria(tx, ctx, {
@@ -228,9 +248,14 @@ export async function salvarConfiguracaoAgenda(
           ? {
               ...anterior,
               relacionados: anteriorVinculos.map(({ pessoaId }) => pessoaId),
+              relacionadosComAtendimento: anterioresComAtendimento,
             }
           : undefined,
-        depois: { ...linha, relacionados: outros },
+        depois: {
+          ...linha,
+          relacionados: outros,
+          relacionadosComAtendimento: outrosComAtendimento,
+        },
       });
       return linha;
     } else if (tipo === "estados" && anterior && "inicial" in dados) {

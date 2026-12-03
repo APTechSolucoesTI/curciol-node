@@ -390,6 +390,7 @@ describe("transação do ETL", () => {
             values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', '01234567890', 'senha fictícia', 81),
               (23, 1, 'Cliente sem usuário', '01234567891', null, 'sem-usuario-numerico', 'senha sem acesso', null),
               (24, 1, 'Cliente com documento divergente', '01234567892', null, '01234567893', 'senha para conferir', null)`;
+            await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome) values (25, 1, 'Profissional sem concessão')`;
             await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2), (32, 23, 2), (33, 24, 2)`;
             await tx`insert into legacy.pessoa_endereco
               (id, pessoa_id, cidade_id, cep, rua, bairro, numero, principal)
@@ -400,6 +401,10 @@ describe("transação do ETL", () => {
             values (32, 21, '(19) 90000-0003', 'S', 82)`;
             await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, email, principal)
               values (36, 21, '123', 'contato@example.invalid', 'N')`;
+            await tx`insert into legacy.agenda (id, escritorio_id, profissional_id, nome, dias)
+              values (35, 4, 21, 'Agenda fictícia', '1,2,3,4,5')`;
+            await tx`insert into legacy.agenda_profissional (id, agenda_id, profissional_id, fl_manipula_atendimento)
+              values (36, 35, 23, 'S'), (37, 35, 24, 'N'), (38, 35, 25, 'T')`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
             await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa, exibir_cliente)
             values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N'),
@@ -579,6 +584,14 @@ describe("transação do ETL", () => {
             expect(
               await tx`select pessoa_id::text from public.portal_acesso where escritorio_id = 4 order by pessoa_id`,
             ).toEqual([{ pessoa_id: "21" }]);
+            expect(
+              await tx`select profissional_id::text, manipula_atendimento from public.agenda_profissional
+              where escritorio_id = 4 and agenda_id = 35 order by profissional_id`,
+            ).toEqual([
+              { profissional_id: "23", manipula_atendimento: true },
+              { profissional_id: "24", manipula_atendimento: false },
+              { profissional_id: "25", manipula_atendimento: false },
+            ]);
             expect(
               await tx`select p.valor_causa from public.processo p join public.processo_vinculo v
                 on v.processo_incidente_id=p.id and v.escritorio_id=p.escritorio_id

@@ -19,6 +19,68 @@ import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
 
+test("03/RN-ATD-008: configura a permissão de atendimento do profissional relacionado", async ({
+  page,
+}, info) => {
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    const titular = await criarProfissional(db, unidade.id, {
+      nome: "Titular da Agenda",
+    });
+    const relacionado = await criarProfissional(db, unidade.id, {
+      nome: "Profissional Relacionado",
+    });
+    await db.insert(agenda).values({
+      escritorioId: unidade.id,
+      nome: "Agenda com permissão",
+      profissionalId: titular.id,
+    });
+    await page.goto("/configuracoes/geral/agendas");
+    const visualizar = page.getByRole("button", {
+      name: "Visualizar Agenda com permissão",
+    });
+    await visualizar.click();
+    const painel = page.getByRole("dialog", { name: "Agenda com permissão" });
+    await painel
+      .getByRole("checkbox", { name: relacionado.nome, exact: true })
+      .check();
+    const permissao = painel.getByRole("checkbox", {
+      name: `Pode manipular atendimentos · ${relacionado.nome}`,
+    });
+    await expect(permissao).not.toBeChecked();
+    await permissao.focus();
+    await permissao.press("Space");
+    await expect(permissao).toBeChecked();
+    await painel.getByRole("button", { name: "Salvar" }).click();
+    await expect(painel).not.toBeVisible();
+    await page.reload();
+    await visualizar.click();
+    await expect(permissao).toBeChecked();
+    if (process.env.CURCIOL_VISUAL_AGENDA_PERMISSAO === "1") {
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900],
+        ["tablet", 820, 900],
+        ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await permissao.scrollIntoViewIfNeeded();
+        await expect(permissao).toBeVisible();
+        await painel.screenshot({
+          path: info.outputPath(`permissao-agenda-${nome}.png`),
+          animations: "disabled",
+        });
+      }
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
+
 test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, agenda e confirma pela página pública", async ({
   page,
   browser,

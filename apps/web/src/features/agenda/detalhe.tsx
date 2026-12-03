@@ -450,6 +450,9 @@ export function DetalheAgendamento({
       : dado.estado === "confirmado"
         ? ["cancelar_confirmacao", "nao_compareceu", "iniciar"]
         : [];
+  const transicoesVisiveis = transicoes.filter(
+    (botao) => botao !== "iniciar" || dado.podeManipularAtendimento,
+  );
   return (
     <div className="space-y-3 pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -561,9 +564,9 @@ export function DetalheAgendamento({
                 Completar cadastro
               </Button>
             )}
-          {acoes.editar && dado.podeEditarAgenda && transicoes.length > 0 && (
+          {acoes.editar && dado.podeEditarAgenda && transicoesVisiveis.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {transicoes.map((botao) => (
+              {transicoesVisiveis.map((botao) => (
                 <Button
                   key={botao}
                   variant="outline"

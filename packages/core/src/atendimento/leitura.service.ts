@@ -204,7 +204,9 @@ export async function listarHistoricoCliente(
       "Cliente não encontrado.",
       404,
     );
-  const ids = (await agendasAcessiveis(ctx)).map((item) => item.agenda.id);
+  const ids = (await agendasAcessiveis(ctx))
+    .filter((item) => item.podeManipularAtendimento)
+    .map((item) => item.agenda.id);
   const podeAbrir = sql<boolean>`(${atendimento.agendamentoId} is null or coalesce(${inArray(agenda.id, ids)}, false))`;
   const historico = sql<string | null>`case when ${podeAbrir} then (
     select ${atendimentoHistorico.historico} from ${atendimentoHistorico}

@@ -63,8 +63,13 @@ export async function agendasAcessiveis(
       and(eq(usuario.id, BigInt(ctx.usuario.id)), eq(usuario.ativo, true)),
     );
   if (!operador?.pessoaId) return [];
+  const responsavel = eq(agenda.profissionalId, operador.pessoaId);
   return db
-    .select({ agenda, profissional: pessoa.nome })
+    .select({
+      agenda,
+      profissional: pessoa.nome,
+      podeManipularAtendimento: sql<boolean>`(${responsavel} or coalesce(${agendaProfissional.manipulaAtendimento}, false))`,
+    })
     .from(agenda)
     .innerJoin(
       pessoa,
@@ -73,25 +78,22 @@ export async function agendasAcessiveis(
         eq(pessoa.id, agenda.profissionalId),
       ),
     )
+    .leftJoin(
+      agendaProfissional,
+      and(
+        eq(agendaProfissional.escritorioId, escritorioId),
+        eq(agendaProfissional.agendaId, agenda.id),
+        eq(agendaProfissional.profissionalId, operador.pessoaId),
+      ),
+    )
     .where(
       and(
         eq(agenda.escritorioId, escritorioId),
         id === undefined ? undefined : eq(agenda.id, id),
         isNull(agenda.excluidoEm),
         or(
-          eq(agenda.profissionalId, operador.pessoaId),
-          exists(
-            db
-              .select({ id: agendaProfissional.id })
-              .from(agendaProfissional)
-              .where(
-                and(
-                  eq(agendaProfissional.escritorioId, escritorioId),
-                  eq(agendaProfissional.agendaId, agenda.id),
-                  eq(agendaProfissional.profissionalId, operador.pessoaId),
-                ),
-              ),
-          ),
+          responsavel,
+          eq(agendaProfissional.profissionalId, operador.pessoaId),
         ),
       ),
     )
@@ -297,6 +299,11 @@ export async function listarAgendamentos(
 ) {
   const selecionadas = idsDoFiltro(filtros.agendas);
   const acessiveis = await exigirAgendasAcessiveis(ctx, selecionadas);
+  const manipulaveis = new Set(
+    acessiveis
+      .filter((item) => item.podeManipularAtendimento)
+      .map((item) => item.agenda.id),
+  );
   const ids = selecionadas.length
     ? selecionadas
     : acessiveis.map((item) => item.agenda.id);
@@ -317,12 +324,21 @@ export async function listarAgendamentos(
   const total = await ctx.db.$count(
     consultarAgendamentos(ctx).where(selecao).as("agendamentos_filtrados"),
   );
-  return { itens, total, page: filtros.page, pageSize: filtros.pageSize };
+  return {
+    itens: itens.map((item) => ({
+      ...item,
+      podeManipularAtendimento: manipulaveis.has(item.registro.agendaId),
+    })),
+    total,
+    page: filtros.page,
+    pageSize: filtros.pageSize,
+  };
 }
 
 export async function lerDetalheAgendamento(ctx: Contexto, id: bigint) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const ids = (await agendasAcessiveis(ctx)).map((item) => item.agenda.id);
+  const acessiveis = await agendasAcessiveis(ctx);
+  const ids = acessiveis.map((item) => item.agenda.id);
   const [item] = await consultarAgendamentos(ctx).where(
     and(
       eq(agendamento.escritorioId, escritorioId),
@@ -428,6 +444,10 @@ export async function lerDetalheAgendamento(ctx: Contexto, id: bigint) {
     procedimentos,
     convidados: convidados.map(({ id }) => id),
     podeEditarAgenda: ids.includes(item.registro.agendaId),
+    podeManipularAtendimento: acessiveis.some(
+      (a) =>
+        a.agenda.id === item.registro.agendaId && a.podeManipularAtendimento,
+    ),
     financeiroGerado: ficha.length > 0,
     pendenciasCadastro: cadastro.get(item.registro.clienteId) ?? [],
   };
