@@ -316,6 +316,13 @@
       "when": 1796304268991,
       "tag": "0044_vinculos-processuais-historicos",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796305484415,
+      "tag": "0045_eventos-processuais-historicos",
+      "breakpoints": true
     }
   ]
 }

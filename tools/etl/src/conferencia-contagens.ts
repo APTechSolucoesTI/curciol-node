@@ -52,6 +52,10 @@ const vinculosSemId = new Set([
   "apmail_conversa_email",
   "apmail_sincronizacao",
 ]);
+const destinosHistoricos = new Map([
+  ["processo_vinculo", "processo_vinculo_historico"],
+  ["processo_publicacoes", "processo_publicacoes_historico"],
+]);
 
 function dentroDoPrazo(tx: TransactionSql, tabela: string) {
   if (tabela === "system_access_log")
@@ -186,9 +190,10 @@ export async function conferirContagens(
       case when exists (select 1 from legacy.system_group where lower(btrim(name)) = 'sócio') then 0 else 1 end
     `
         : tx`0`;
+    const tabelaHistorica = destinosHistoricos.get(tabela);
     const historico =
-      tabela === "processo_vinculo"
-        ? tx`(select count(*) from public.processo_vinculo_historico h
+      tabelaHistorica
+        ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
           where h.escritorio_id = ${escritorio}::bigint)`
         : tx`0`;
     const [linha] = await tx<

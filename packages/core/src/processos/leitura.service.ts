@@ -11,6 +11,7 @@ import {
   pessoa,
   processo,
   processoPublicacoes,
+  processoPublicacoesHistorico,
   processoVinculo,
   processoVinculoHistorico,
   publicacao,
@@ -328,7 +329,8 @@ export async function detalharProcesso(
           or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
         ),
       );
-  const [vinculos, contrapartes, linha, visibilidade, publicacoes] =
+  const historico = processoPublicacoesHistorico;
+  const [vinculos, contrapartes, linha, visibilidade, publicacoes, eventosHistoricos] =
     await Promise.all([
       vinculosDaFicha(processoVinculo, false).unionAll(
         vinculosDaFicha(processoVinculoHistorico, true),
@@ -407,6 +409,35 @@ export async function detalharProcesso(
             )
             .limit(100)
         : [],
+      ctx.db
+        .select({
+          id: historico.id,
+          publicacaoId: historico.publicacaoId,
+          andamentoId: historico.andamentoId,
+          titulo: sql<string | null>`coalesce(${publicacao.titulo}, ${andamento.titulo})`,
+          etapa: publicacaoEtapa.etapaNome,
+          data: historico.dateLog,
+          complemento: historico.complemento,
+        })
+        .from(historico)
+        .innerJoin(publicacaoEtapa, and(
+          eq(publicacaoEtapa.escritorioId, esc),
+          eq(publicacaoEtapa.id, historico.publicacaoEtapaId),
+        ))
+        .leftJoin(andamento, and(
+          eq(andamento.escritorioId, esc),
+          eq(andamento.id, historico.andamentoId),
+        ))
+        .leftJoin(publicacao, and(
+          eq(publicacao.escritorioId, esc),
+          eq(publicacao.id, historico.publicacaoId),
+        ))
+        .where(and(
+          eq(historico.escritorioId, esc),
+          eq(historico.processoId, idProcesso),
+          incluirPublicacoes ? undefined : isNotNull(historico.andamentoId),
+        ))
+        .orderBy(sql`${historico.dateLog} desc nulls last`, desc(historico.id)),
     ]);
   return {
     registro,
@@ -416,6 +447,7 @@ export async function detalharProcesso(
     andamentos: linha,
     visibilidade,
     publicacoes,
+    eventosHistoricos,
   };
 }
 

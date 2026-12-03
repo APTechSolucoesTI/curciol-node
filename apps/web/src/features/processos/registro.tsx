@@ -30,7 +30,7 @@ import {
 import { Eye, Pencil, Plus, Unlink } from "lucide-react";
 import Link from "next/link";
 import { TarefasLista } from "../tarefas/lista";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import {
   BuscaPessoa,
@@ -873,6 +873,9 @@ function Detalhe({
               criarTarefa={acoes.criarTarefa}
               atualizar={atualizar}
             />
+            <EventosHistoricos
+              eventos={ficha.eventosHistoricos.filter((item) => item.andamentoId)}
+            />
           </TabsContent>
           {acoes.verTarefas && <TabsContent value="tarefas"><TarefasLista usuario="" vinculo={{ processoId: registro.id, arquivadas: "todas" }} /></TabsContent>}
           {acoes.publicacoes && (
@@ -905,11 +908,48 @@ function Detalhe({
               ) : (
                 <EmptyState title="Nenhuma publicação vinculada" />
               )}
+              <EventosHistoricos
+                eventos={ficha.eventosHistoricos.filter((item) => item.publicacaoId)}
+              />
             </TabsContent>
           )}
         </Tabs>
       )}
     </div>
+  );
+}
+
+const dataHoraHistorica = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+function EventosHistoricos({ eventos }: { eventos: Ficha["eventosHistoricos"] }) {
+  const titulo = useId();
+  if (!eventos.length) return null;
+  return (
+    <section aria-labelledby={titulo} className="mt-4 grid gap-2">
+      <h3 id={titulo} className="font-semibold">Histórico do legado</h3>
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card px-4">
+        {eventos.map((item) => (
+          <li key={item.id} className="grid gap-1 py-2">
+            <p className="font-medium">
+              {item.titulo ?? (item.publicacaoId
+                ? "Publicação #" + item.publicacaoId
+                : "Andamento #" + item.andamentoId)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {item.data && <>{dataHoraHistorica.format(new Date(item.data))} · </>}
+              {item.etapa}
+            </p>
+            {item.complemento && (
+              <p className="whitespace-pre-wrap text-sm">{item.complemento}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

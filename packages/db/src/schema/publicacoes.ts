@@ -280,6 +280,45 @@ export const processoPublicacoes = pgTable(
   ],
 );
 
+export const processoPublicacoesHistorico = pgTable(
+  "processo_publicacoes_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    processoId: id("processo_id").notNull(),
+    publicacaoId: id("publicacao_id"),
+    andamentoId: id("andamento_id"),
+    publicacaoEtapaId: id("publicacao_etapa_id").notNull(),
+    dateLog: instante("date_log"),
+    complemento: text("complemento"),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("proc_pub_hist_processo_fk", t, t.processoId, processo),
+    referenciaLocal("proc_pub_hist_publicacao_fk", t, t.publicacaoId, publicacao),
+    referenciaLocal("proc_pub_hist_andamento_fk", t, t.andamentoId, andamento),
+    referenciaLocal(
+      "proc_pub_hist_etapa_fk",
+      t,
+      t.publicacaoEtapaId,
+      publicacaoEtapa,
+    ),
+    index("proc_pub_hist_processo_idx").on(
+      t.escritorioId,
+      t.processoId,
+      t.dateLog.desc(),
+      t.id.desc(),
+    ),
+    index("proc_pub_hist_publicacao_idx").on(t.escritorioId, t.publicacaoId),
+    index("proc_pub_hist_andamento_idx").on(t.escritorioId, t.andamentoId),
+    index("proc_pub_hist_etapa_idx").on(t.escritorioId, t.publicacaoEtapaId),
+    check(
+      "proc_pub_hist_origem_ck",
+      sql`num_nonnulls(${t.publicacaoId}, ${t.andamentoId}) = 1`,
+    ),
+  ],
+);
+
 export const publicacaoMovimentacao = pgTable(
   "publicacao_movimentacao",
   {

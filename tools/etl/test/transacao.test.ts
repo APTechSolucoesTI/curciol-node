@@ -328,6 +328,7 @@ describe("transação do ETL", () => {
             tabelas.delete("log_acesso");
             tabelas.delete("job_execucao");
             tabelas.delete("processo_vinculo_historico");
+            tabelas.delete("processo_publicacoes_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -437,8 +438,14 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.jornal (id, nome, data_criacao)
               values (50, 'Diário fictício', '2026-01-10 10:00:00'),
                 (51, 'Diário fictício', '2026-01-11 10:00:00')`;
-            await tx`insert into legacy.publicacao (id, jornal_id, etapa_verificada)
-              values (50, 51, 'N')`;
+            await tx`insert into legacy.publicacao_etapa (id, etapa_nome)
+              values (4, 'Decisão em Primeira Instância'), (5, 'Fase Recursal')`;
+            await tx`insert into legacy.publicacao (id, jornal_id, etapa_verificada, processo_id)
+              values (50, 51, 'N', 101)`;
+            await tx`insert into legacy.processo_publicacoes
+              (id, processo_id, publicacao_id, publicacao_etapa_id, date_log, complemento)
+              values (50, 101, 50, 4, '2026-01-10 10:00:00', 'Registro ativo'),
+                (51, 101, 50, 5, '2026-01-11 10:00:00', 'Registro histórico')`;
             await tx`insert into legacy.contrato_pagamento_opcao (id, nome, recebe_indexador, descricao1, descricaon)
             values (3, 'Percentual', 'S', 'Uma parcela', 'Parcelas')`;
             await tx`insert into legacy.contrato_pagamento_parcela (id, contrato_id, contrato_opcao_pagamento_id, complemento_indexador)
@@ -794,6 +801,16 @@ describe("transação do ETL", () => {
             expect(
               await tx`select id::text, jornal_id::text from public.publicacao where escritorio_id = 4 and id = 50`,
             ).toEqual([{ id: "50", jornal_id: "50" }]);
+            expect(
+              await tx`select id::text, publicacao_etapa_id::text, complemento,
+                  date_log at time zone 'America/Sao_Paulo' = '2026-01-11 10:00:00'::timestamp as data_original
+                from public.processo_publicacoes_historico where escritorio_id = 4 and processo_id = 101`,
+            ).toEqual([
+              { id: "51", publicacao_etapa_id: "5", complemento: "Registro histórico", data_original: true },
+            ]);
+            expect(
+              await tx`select id::text from public.processo_publicacoes where escritorio_id = 4 and publicacao_id = 50`,
+            ).toEqual([{ id: "50" }]);
             expect(
               await tx`select tabela, legacy_id, aceita from etl.quarentena
               where tabela in ('contrato_processo', 'jornal') order by tabela`,
