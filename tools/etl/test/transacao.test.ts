@@ -330,6 +330,7 @@ describe("transação do ETL", () => {
             tabelas.delete("processo_vinculo_historico");
             tabelas.delete("processo_publicacoes_historico");
             tabelas.delete("atendimento_ficha_historica");
+            tabelas.delete("compromisso_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -411,6 +412,11 @@ describe("transação do ETL", () => {
               values (35, 4, 21, 'Agenda fictícia', '1,2,3,4,5')`;
             await tx`insert into legacy.agenda_profissional (id, agenda_id, profissional_id, fl_manipula_atendimento)
               values (36, 35, 23, 'S'), (37, 35, 24, 'N'), (38, 35, 25, 'T')`;
+            await tx`insert into legacy.tipo_compromisso (id, nome) values (1, 'Reunião')`;
+            await tx`insert into legacy.compromisso
+              (id, agenda_id, tipo_compromisso_id, dt_inicio, dt_final, observacao)
+              values (624, 35, 1, '2027-05-26 14:00:00', '2027-03-26 16:00:00', 'Compromisso fictício anterior.'),
+                     (625, 35, 1, '2027-05-26 14:00:00', '2027-05-26 14:30:00', 'Compromisso fictício válido.')`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
             await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa, exibir_cliente)
             values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N'),
@@ -628,6 +634,18 @@ describe("transação do ETL", () => {
               { profissional_id: "24", manipula_atendimento: false },
               { profissional_id: "25", manipula_atendimento: false },
             ]);
+            expect(
+              await tx`select id::text, dt_inicio::text, dt_final::text, observacao
+                from public.compromisso_historico where escritorio_id = 4 and agenda_id = 35`,
+            ).toEqual([{
+              id: "624",
+              dt_inicio: "2027-05-26 14:00:00",
+              dt_final: "2027-03-26 16:00:00",
+              observacao: "Compromisso fictício anterior.",
+            }]);
+            expect(
+              await tx`select id::text from public.compromisso where escritorio_id = 4 and agenda_id = 35`,
+            ).toEqual([{ id: "625" }]);
             expect(
               await tx`select p.valor_causa from public.processo p join public.processo_vinculo v
                 on v.processo_incidente_id=p.id and v.escritorio_id=p.escritorio_id

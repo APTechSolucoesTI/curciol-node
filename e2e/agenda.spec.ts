@@ -4,6 +4,8 @@ import { criarDb } from "../packages/db/src/client.ts";
 import {
   agenda,
   agendamento,
+  compromissoHistorico,
+  tipoCompromisso,
   usuario,
 } from "../packages/db/src/schema/index.ts";
 import { semearAgenda } from "../packages/db/src/seed/agenda.ts";
@@ -18,6 +20,52 @@ import { urlBancoE2e } from "./ambiente.ts";
 import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
+
+test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", async ({ page }, info) => {
+  const { unidade, conta } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    const escritorioId = unidade.id;
+    const profissional = await criarProfissional(db, escritorioId);
+    await db.update(usuario).set({ pessoaId: profissional.id }).where(eq(usuario.id, conta.id));
+    const [calendario] = await db.insert(agenda).values({
+      escritorioId, profissionalId: profissional.id, nome: "Agenda histórica E2E",
+    }).returning();
+    const [tipo] = await db.insert(tipoCompromisso).values({
+      escritorioId, nome: "Reunião fictícia",
+    }).returning();
+    await db.insert(compromissoHistorico).values({
+      escritorioId, agendaId: calendario.id, tipoCompromissoId: tipo.id,
+      dtInicio: "2027-05-26 14:00:00", dtFinal: "2027-03-26 16:00:00",
+      observacao: "Observação histórica fictícia.", convidados: [],
+    });
+    await page.goto("/agendamentos/agenda");
+    await page.getByLabel("Data inicial").fill("2027-05-26");
+    await page.getByLabel("Data final").fill("2027-05-26");
+    const resumo = page.getByText("Compromissos históricos do período", { exact: true });
+    await expect(resumo).toBeVisible();
+    await resumo.focus();
+    await resumo.press("Enter");
+    await expect(page.getByText("Início 26/05/2027 14:00 · Fim 26/03/2027 16:00")).toBeVisible();
+    await expect(page.getByText("Observação histórica fictícia.")).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_COMPROMISSOS === "1") {
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900], ["tablet", 820, 900], ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await resumo.locator("..").screenshot({
+          path: info.outputPath(`compromissos-historicos-${nome}.png`), animations: "disabled",
+        });
+      }
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
 
 test("03/RN-ATD-008: configura a permissão de atendimento do profissional relacionado", async ({
   page,

@@ -60,7 +60,7 @@ Convenções do legado: booleanos como `char(1)` — atenção, há **dois padr�
 Relacionamentos: 1:N agendamento, bloqueio, compromisso, agenda_excecao (ON DELETE CASCADE), agenda_profissional, convidado, convidado_compromisso.
 
 ### 2.2 `agenda_profissional` — `AgendaProfissional` (`schema:73-78`)
-N:N agenda × pessoa (profissionais "relacionados", além do dono). Campos: `profissional_id` FK pessoa, `agenda_id` FK agenda, `fl_manipula_atendimento` char(1) S/N default 'N'. O vínculo define **quem enxerga a agenda** (seção 7). O indicador é consultado por `AtendimentoService.php:5-19` para permitir a manipulação da ficha, conforme RN-ATD-008.
+N:N agenda × pessoa (profissionais "relacionados", além do dono). Campos: `profissional_id` FK pessoa, `agenda_id` FK agenda, `fl_manipula_atendimento` char(1) S/N default 'N'. O vínculo define **quem enxerga a agenda** (seção 7). O indicador é consultado por `AtendimentoService.php:5-19` para permitir a manipulação da ficha, conforme a [regra de acesso à ficha no relatório 03](03-atendimento-formularios.md#4-regras-de-negócio).
 
 ### 2.3 `agendamento` — `Agendamento` (`app/model/Agendamento.php`, `schema:90-111`)
 | Campo | Tipo | Obrig. | Default | Significado |

@@ -101,6 +101,14 @@ export type Calendario = {
   bloqueios: Restricao[];
   excecoes: Restricao[];
   compromissos: { registro: Restricao; tipo: string }[];
+  compromissosHistoricos: {
+    id: string;
+    agenda: string;
+    tipo: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
   convidados: { id: string; agendaId: string }[];
 };
 

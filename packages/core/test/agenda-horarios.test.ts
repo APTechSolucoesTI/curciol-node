@@ -6,14 +6,17 @@ import {
   agendamento,
   bloqueio,
   compromisso,
+  compromissoHistorico,
   convidado,
   convidadoCompromisso,
   estadoAgenda,
   tipoCompromisso,
+  usuario,
 } from "../../db/src/schema/index.ts";
 import { semearAgenda } from "../../db/src/seed/agenda.ts";
 import { criarCliente, criarEscritorio, criarProfissional } from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
+import { lerCalendario } from "../src/agenda/leitura.service.ts";
 import {
   exigirLivre,
   exigirLivreCompromisso,
@@ -94,8 +97,58 @@ async function preparar(codigo: string) {
       observacao: "Expediente extraordinário",
     });
   }
-  return { ctx, escritorioId, principal, convidada, agendar, bloquear, comprometer, liberar };
+  return { ctx, escritorioId, principal, convidada, tipo, agendar, bloquear, comprometer, liberar };
 }
+
+it("02/RN-AG-008 02/RN-AG-014: consulta compromisso histórico pela agenda convidada sem bloquear o horário", async () => {
+  const f = await preparar("agenda-compromisso-arquivado");
+  const outro = await preparar("agenda-compromisso-arquivado-outro");
+  const [operador] = await dbTeste.insert(usuario).values({
+    nome: "Profissional fictício",
+    login: "agenda-compromisso-arquivado",
+    senhaHash: "fixture",
+    pessoaId: f.convidada.profissionalId,
+  }).returning();
+  const [historico] = await dbTeste.insert(compromissoHistorico).values({
+    escritorioId: f.escritorioId,
+    agendaId: f.principal.id,
+    tipoCompromissoId: f.tipo.id,
+    dtInicio: segunda + " 14:00:00",
+    dtFinal: segunda + " 13:00:00",
+    convidados: [{ agenda_id: String(f.convidada.id) }],
+  }).returning();
+  await dbTeste.insert(compromissoHistorico).values({
+    escritorioId: outro.escritorioId,
+    agendaId: outro.principal.id,
+    tipoCompromissoId: outro.tipo.id,
+    dtInicio: segunda + " 14:00:00",
+    dtFinal: segunda + " 13:00:00",
+    convidados: [{ agenda_id: String(f.convidada.id) }],
+  });
+  const ctx = {
+    ...f.ctx,
+    agora: instante("10:00:00"),
+    requestId: "agenda-compromisso-arquivado",
+    permissoes: new Set<string>(),
+    usuario: { id: Number(operador.id), isAdmin: false, isSocio: false, nome: operador.nome },
+  };
+  const resultado = await lerCalendario(ctx, {
+    inicio: segunda,
+    fim: segunda,
+    agendas: [String(f.convidada.id)],
+    page: 1,
+    pageSize: 10,
+    sort: "inicio",
+    dir: "asc",
+  });
+  expect(resultado.compromissos).toEqual([]);
+  expect(resultado.compromissosHistoricos).toMatchObject([
+    { id: historico.id, dtInicio: segunda + " 14:00:00", dtFinal: segunda + " 13:00:00" },
+  ]);
+  await expect(exigirLivreCompromisso(f.ctx, {
+    agendaId: f.convidada.id, ...periodo("13:45:00", "14:15:00"),
+  })).resolves.toBeUndefined();
+});
 
 it("02/RN-AG-001 02/RN-AG-002 02/RN-AG-006: normaliza minutos, permite encostar e subtrai todas as exceções", () => {
   const a = normalizarPeriodo(periodo("10:00:29", "10:30:59"));

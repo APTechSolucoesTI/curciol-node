@@ -78,14 +78,43 @@ const copias: readonly CopiaTabela[] = [
 export const agendaAtendimento: Etapa = {
   numero: "06",
   nome: "agenda-atendimento",
-  tabelas: [...copias.map(({ origem }) => origem), "atendimento_ficha_historica"],
+  tabelas: [
+    ...copias.map(({ origem }) => origem),
+    "atendimento_ficha_historica",
+    "compromisso_historico",
+  ],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
     await preservarFichasHistoricas(tx, escritorio);
+    await preservarCompromissosHistoricos(tx, escritorio);
     await recalcularTotaisAtendimento(tx, escritorio);
   },
 };
+
+async function preservarCompromissosHistoricos(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.compromisso_historico
+      (id, escritorio_id, agenda_id, tipo_compromisso_id, dt_inicio, dt_final,
+        observacao, convidados, criado_em, criado_por, atualizado_em, atualizado_por)
+    select l.id, a.escritorio_id, a.id, t.id, l.dt_inicio, l.dt_final, l.observacao,
+      coalesce((select jsonb_agg(to_jsonb(g) order by g.id)
+        from legacy.convidado_compromisso g where g.compromisso_id = l.id), '[]'::jsonb),
+      coalesce(l.data_criacao at time zone 'America/Sao_Paulo', now()), l.criacao_user_id,
+      l.data_modificacao at time zone 'America/Sao_Paulo', l.modificacao_user_id
+    from legacy.compromisso l
+    join public.agenda a on a.escritorio_id = ${escritorio}::bigint and a.id = l.agenda_id
+    join public.tipo_compromisso t on t.escritorio_id = a.escritorio_id and t.id = l.tipo_compromisso_id
+    where l.dt_final <= l.dt_inicio
+  `;
+  await tx`
+    delete from etl.quarentena q using public.compromisso_historico h
+    where h.escritorio_id = ${escritorio}::bigint
+      and ((q.tabela = 'compromisso' and q.legacy_id = h.id::text)
+        or (q.tabela = 'convidado_compromisso' and exists (
+          select from jsonb_array_elements(h.convidados) g where g->>'id' = q.legacy_id)))
+  `;
+}
 
 async function preservarFichasHistoricas(tx: TransactionSql, escritorio: string) {
   await tx`

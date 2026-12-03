@@ -56,10 +56,12 @@ const destinosHistoricos = new Map([
   ["processo_vinculo", "processo_vinculo_historico"],
   ["processo_publicacoes", "processo_publicacoes_historico"],
   ["atendimento", "atendimento_ficha_historica"],
+  ["compromisso", "compromisso_historico"],
 ]);
-const listasFichaHistorica = new Map([
-  ["atendimento_historico", "historicos"],
-  ["atendimento_procedimento", "procedimentos"],
+const listasEmHistorico = new Map([
+  ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],
+  ["atendimento_procedimento", ["atendimento_ficha_historica", "procedimentos"]],
+  ["convidado_compromisso", ["compromisso_historico", "convidados"]],
 ]);
 
 function dentroDoPrazo(tx: TransactionSql, tabela: string) {
@@ -196,14 +198,14 @@ export async function conferirContagens(
     `
         : tx`0`;
     const tabelaHistorica = destinosHistoricos.get(tabela);
-    const listaFichaHistorica = listasFichaHistorica.get(tabela);
+    const listaHistorica = listasEmHistorico.get(tabela);
     const historico =
       tabelaHistorica
         ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
           where h.escritorio_id = ${escritorio}::bigint)`
-        : listaFichaHistorica
-          ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaFichaHistorica)})), 0)
-            from public.atendimento_ficha_historica h where h.escritorio_id = ${escritorio}::bigint)`
+        : listaHistorica
+          ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaHistorica[1])})), 0)
+            from public.${tx(listaHistorica[0])} h where h.escritorio_id = ${escritorio}::bigint)`
           : tx`0`;
     const [linha] = await tx<
       {

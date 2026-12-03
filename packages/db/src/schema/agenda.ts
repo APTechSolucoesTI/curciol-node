@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -221,6 +222,28 @@ export const compromisso = pgTable(
     index("compromisso_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicio, t.dtFinal),
     index("compromisso_tipo_idx").on(t.escritorioId, t.tipoCompromissoId),
     check("compromisso_periodo_ck", sql`${t.dtFinal} > ${t.dtInicio}`),
+  ],
+);
+
+export const compromissoHistorico = pgTable(
+  "compromisso_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendaId: id("agenda_id").notNull(),
+    tipoCompromissoId: id("tipo_compromisso_id").notNull(),
+    dtInicio: timestamp("dt_inicio", { mode: "string" }).notNull(),
+    dtFinal: timestamp("dt_final", { mode: "string" }).notNull(),
+    observacao: text("observacao"),
+    convidados: jsonb("convidados").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("compromisso_hist_agenda_fk", t, t.agendaId, agenda),
+    referenciaLocal("compromisso_hist_tipo_fk", t, t.tipoCompromissoId, tipoCompromisso),
+    index("compromisso_hist_agenda_idx").on(t.escritorioId, t.agendaId, t.dtInicio),
+    index("compromisso_hist_tipo_idx").on(t.escritorioId, t.tipoCompromissoId),
+    check("compromisso_hist_periodo_ck", sql`${t.dtFinal} <= ${t.dtInicio}`),
   ],
 );
 

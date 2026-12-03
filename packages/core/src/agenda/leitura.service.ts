@@ -8,6 +8,7 @@ import {
   agendamentoProcedimento,
   bloqueio,
   compromisso,
+  compromissoHistorico,
   convidado,
   convidadoCompromisso,
   estadoAgenda,
@@ -558,7 +559,8 @@ export async function lerCalendario(
       422,
     );
   const db = ctx.db;
-  const [itens, bloqueios, excecoes, compromissos, convidados] =
+  const historico = compromissoHistorico;
+  const [itens, bloqueios, excecoes, compromissos, convidados, compromissosHistoricos] =
     await Promise.all([
       consultarAgendamentos(ctx)
         .where(filtroComum(ctx, ids, filtros, true))
@@ -641,6 +643,34 @@ export async function lerCalendario(
             gt(agendamento.dtFinal, inicio),
           ),
         ),
+      db
+        .select({
+          id: historico.id,
+          agenda: agenda.nome,
+          tipo: tipoCompromisso.nome,
+          dtInicio: historico.dtInicio,
+          dtFinal: historico.dtFinal,
+          observacao: historico.observacao,
+        })
+        .from(historico)
+        .innerJoin(agenda, and(eq(agenda.escritorioId, e), eq(agenda.id, historico.agendaId)))
+        .innerJoin(tipoCompromisso, and(
+          eq(tipoCompromisso.escritorioId, e),
+          eq(tipoCompromisso.id, historico.tipoCompromissoId),
+        ))
+        .where(and(
+          eq(historico.escritorioId, e),
+          sql`${historico.dtInicio} >= ${filtros.inicio}::date
+            and ${historico.dtInicio} < (${filtros.fim}::date + 1)`,
+          or(
+            inArray(historico.agendaId, ids),
+            sql`exists (
+              select from jsonb_array_elements(${historico.convidados}) g
+              where ${inArray(sql<bigint>`(g->>'agenda_id')::bigint`, ids)}
+            )`,
+          ),
+        ))
+        .orderBy(historico.dtInicio, historico.id),
     ]);
   const clientesAbertos = [
     ...new Set(
@@ -663,6 +693,7 @@ export async function lerCalendario(
     bloqueios,
     excecoes,
     compromissos,
+    compromissosHistoricos,
     convidados,
     agendas: acessiveis,
     selecionadas,
