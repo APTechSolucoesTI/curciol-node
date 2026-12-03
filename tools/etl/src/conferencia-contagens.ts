@@ -58,11 +58,15 @@ const destinosHistoricos = new Map([
   ["atendimento", "atendimento_ficha_historica"],
   ["compromisso", "compromisso_historico"],
   ["lote_pagamento_item", "lote_pagamento_item_historico"],
+  ["agendamento", "agendamento_historico"],
 ]);
 const listasEmHistorico = new Map([
   ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],
   ["atendimento_procedimento", ["atendimento_ficha_historica", "procedimentos"]],
   ["convidado_compromisso", ["compromisso_historico", "convidados"]],
+  ["convidado", ["agendamento_historico", "convidados"]],
+  ["estado_agendamento", ["agendamento_historico", "estados"]],
+  ["agendamento_procedimento", ["agendamento_historico", "procedimentos"]],
 ]);
 
 function dentroDoPrazo(tx: TransactionSql, tabela: string) {

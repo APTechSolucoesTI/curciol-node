@@ -4,7 +4,9 @@ import { criarDb } from "../packages/db/src/client.ts";
 import {
   agenda,
   agendamento,
+  agendamentoHistorico,
   compromissoHistorico,
+  estadoAgenda,
   tipoCompromisso,
   usuario,
 } from "../packages/db/src/schema/index.ts";
@@ -39,6 +41,16 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
       dtInicio: "2027-05-26 14:00:00", dtFinal: "2027-03-26 16:00:00",
       observacao: "Observação histórica fictícia.", convidados: [],
     });
+    const cliente = await criarCliente(db, escritorioId, { nome: "Cliente histórico fictício" });
+    const [estado] = await db.insert(estadoAgenda).values({
+      escritorioId, nome: "Agendado", codigo: "agendado", cor: "#112233",
+    }).returning();
+    await db.insert(agendamentoHistorico).values({
+      escritorioId, agendaId: calendario.id, clienteId: cliente.id, estadoAgendaId: estado.id,
+      dtInicial: "2027-05-26 13:00:00", dtFinal: "2027-05-26 12:00:00",
+      original: { observacao: "Reserva histórica fictícia." },
+      estados: [], procedimentos: [], convidados: [],
+    });
     await page.goto("/agendamentos/agenda");
     await page.getByLabel("Data inicial").fill("2027-05-26");
     await page.getByLabel("Data final").fill("2027-05-26");
@@ -48,6 +60,11 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
     await resumo.press("Enter");
     await expect(page.getByText("Início 26/05/2027 14:00 · Fim 26/03/2027 16:00")).toBeVisible();
     await expect(page.getByText("Observação histórica fictícia.")).toBeVisible();
+    const reservas = page.getByText("Reservas históricas do período", { exact: true });
+    await expect(reservas).toBeVisible();
+    await reservas.press("Enter");
+    await expect(page.getByText("Início 26/05/2027 13:00 · Fim 26/05/2027 12:00")).toBeVisible();
+    await expect(page.getByText("Reserva histórica fictícia.")).toBeVisible();
     if (process.env.CURCIOL_VISUAL_COMPROMISSOS === "1") {
       for (const [nome, width, height] of [
         ["desktop", 1440, 900], ["tablet", 820, 900], ["mobile", 390, 844],
@@ -59,6 +76,9 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
         );
         await resumo.locator("..").screenshot({
           path: info.outputPath(`compromissos-historicos-${nome}.png`), animations: "disabled",
+        });
+        await reservas.locator("..").screenshot({
+          path: info.outputPath(`reservas-historicas-${nome}.png`), animations: "disabled",
         });
       }
     }

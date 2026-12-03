@@ -358,6 +358,20 @@
       "when": 1796323527514,
       "tag": "0050_itens-de-lote-historicos",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796327679940,
+      "tag": "0051_reservas-historicas",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796328087718,
+      "tag": "0052_indices-reservas-historicas",
+      "breakpoints": true
     }
   ]
 }

@@ -22,7 +22,7 @@ import {
   identidade,
   referenciaLocal,
 } from "./_comum.ts";
-import { agendamento, procedimento } from "./agenda.ts";
+import { agendamento, agendamentoHistorico, procedimento } from "./agenda.ts";
 import { contrato } from "./contratos.ts";
 import { modeloDocumento } from "./documentos.ts";
 import { pessoa } from "./pessoas.ts";
@@ -104,6 +104,7 @@ export const atendimentoFichaHistorica = pgTable(
     escritorioId: escritorioLocal(),
     clienteId: id("cliente_id").notNull(),
     agendamentoId: id("agendamento_id"),
+    agendamentoHistoricoId: id("agendamento_historico_id"),
     atendimentoAtivoId: id("atendimento_ativo_id"),
     original: jsonb("original").notNull(),
     historicos: jsonb("historicos").notNull(),
@@ -113,11 +114,14 @@ export const atendimentoFichaHistorica = pgTable(
   (t) => [
     referenciaLocal("ficha_hist_cliente_fk", t, t.clienteId, pessoa),
     referenciaLocal("ficha_hist_agendamento_fk", t, t.agendamentoId, agendamento),
+    referenciaLocal("ficha_hist_reserva_fk", t, t.agendamentoHistoricoId, agendamentoHistorico),
     index("ficha_hist_agendamento_idx").on(t.escritorioId, t.agendamentoId),
+    index("ficha_hist_reserva_idx").on(t.escritorioId, t.agendamentoHistoricoId),
     index("ficha_hist_cliente_idx").on(t.escritorioId, t.clienteId),
     check(
       "ficha_hist_origem_ck",
-      sql`(${t.agendamentoId} is null) = (${t.atendimentoAtivoId} is null)`,
+      sql`(${t.agendamentoId} is null) = (${t.atendimentoAtivoId} is null)
+        and (${t.agendamentoHistoricoId} is null or ${t.agendamentoId} is null)`,
     ),
   ],
 );

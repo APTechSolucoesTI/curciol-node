@@ -79,6 +79,7 @@ export function FichasLegadas({ fichas }: { fichas: Ficha["fichasLegadas"] }) {
             Ficha #{ficha.id} · {dataHoraLegada(ficha.inicio) ?? "Início sem registro"}
           </summary>
           <div className="mt-3 grid gap-2 text-sm">
+            {ficha.reservaHistoricaId && <p>Reserva histórica #{ficha.reservaHistoricaId}</p>}
             {ficha.fim && <p>Fim registrado em {dataHoraLegada(ficha.fim)}</p>}
             {ficha.informacoes && <p className="whitespace-pre-wrap">{ficha.informacoes}</p>}
             {ficha.notas.length > 0 && (

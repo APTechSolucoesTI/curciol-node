@@ -62,6 +62,7 @@ export type Ficha = {
   historicos: EventoHistorico[];
   fichasLegadas: {
     id: string;
+    reservaHistoricaId: string | null;
     inicio: string | null;
     fim: string | null;
     informacoes: string | null;

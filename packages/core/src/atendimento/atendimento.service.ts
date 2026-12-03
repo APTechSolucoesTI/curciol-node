@@ -148,6 +148,7 @@ export function lerFichasLegadas(
   return ctx.db
     .select({
       id: ficha.id,
+      reservaHistoricaId: ficha.agendamentoHistoricoId,
       inicio: sql<string | null>`${ficha.original}->>'dt_inicio'`,
       fim: sql<string | null>`${ficha.original}->>'dt_final'`,
       informacoes: sql<string | null>`${ficha.original}->>'informacoes'`,

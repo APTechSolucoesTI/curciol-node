@@ -688,6 +688,25 @@ export function PaginaAgenda({
                           </ul>
                         </details>
                       )}
+                      {d.reservasHistoricas.length > 0 && (
+                        <details className="rounded-lg border border-border bg-card p-3">
+                          <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                            Reservas históricas do período
+                          </summary>
+                          <ul className="mt-2 divide-y divide-border text-sm">
+                            {d.reservasHistoricas.map((item) => (
+                              <li key={item.id} className="grid gap-1 py-2">
+                                <p className="font-medium">#{item.id} · {item.cliente}</p>
+                                <p>{item.agenda} · {item.estado}</p>
+                                <p className="text-muted-foreground">
+                                  Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
+                                </p>
+                                {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                     </>
                   )}
                 </EstadoAgenda>

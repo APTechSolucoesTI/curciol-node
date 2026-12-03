@@ -82,15 +82,50 @@ export const agendaAtendimento: Etapa = {
     ...copias.map(({ origem }) => origem),
     "atendimento_ficha_historica",
     "compromisso_historico",
+    "agendamento_historico",
   ],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await preservarReservasHistoricas(tx, escritorio);
     await preservarFichasHistoricas(tx, escritorio);
     await preservarCompromissosHistoricos(tx, escritorio);
     await recalcularTotaisAtendimento(tx, escritorio);
   },
 };
+
+async function preservarReservasHistoricas(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.agendamento_historico
+      (id, escritorio_id, agenda_id, cliente_id, estado_agenda_id, dt_inicial,
+        dt_final, original, estados, procedimentos, convidados)
+    select l.id, a.escritorio_id, a.id, p.id, e.id, l.dt_inicial, l.dt_final, to_jsonb(l),
+      coalesce((select jsonb_agg(to_jsonb(s) order by s.atribuido_em, s.id)
+        from legacy.estado_agendamento s where s.agendamento_id = l.id), '[]'::jsonb),
+      coalesce((select jsonb_agg(to_jsonb(pr) order by pr.id)
+        from legacy.agendamento_procedimento pr where pr.agendamento_id = l.id), '[]'::jsonb),
+      coalesce((select jsonb_agg(to_jsonb(g) order by g.id)
+        from legacy.convidado g where g.agendamento_id = l.id), '[]'::jsonb)
+    from legacy.agendamento l
+    join etl.quarentena q on q.tabela = 'agendamento' and q.legacy_id = l.id::text
+    join public.agenda a on a.escritorio_id = ${escritorio}::bigint and a.id = l.agenda_id
+    join public.pessoa p on p.escritorio_id = a.escritorio_id and p.id = l.cliente_id
+    join public.estado_agenda e on e.escritorio_id = a.escritorio_id and e.id = l.estado_agenda_id
+    where not q.aceita and q.motivo = 'Dados inválidos ou referência ausente no destino.'
+      and l.dt_final <= l.dt_inicial
+  `;
+  await tx`
+    delete from etl.quarentena q using public.agendamento_historico h
+    where h.escritorio_id = ${escritorio}::bigint
+      and ((q.tabela = 'agendamento' and q.legacy_id = h.id::text)
+        or (q.tabela = 'estado_agendamento' and exists (
+          select from jsonb_array_elements(h.estados) s where s->>'id' = q.legacy_id))
+        or (q.tabela = 'agendamento_procedimento' and exists (
+          select from jsonb_array_elements(h.procedimentos) p where p->>'id' = q.legacy_id))
+        or (q.tabela = 'convidado' and exists (
+          select from jsonb_array_elements(h.convidados) g where g->>'id' = q.legacy_id)))
+  `;
+}
 
 async function preservarCompromissosHistoricos(tx: TransactionSql, escritorio: string) {
   await tx`
@@ -119,8 +154,10 @@ async function preservarCompromissosHistoricos(tx: TransactionSql, escritorio: s
 async function preservarFichasHistoricas(tx: TransactionSql, escritorio: string) {
   await tx`
     insert into public.atendimento_ficha_historica
-      (id, escritorio_id, cliente_id, agendamento_id, atendimento_ativo_id, original, historicos, procedimentos)
-    select l.id, cliente.escritorio_id, cliente.id, ativo.agendamento_id, ativo.id, to_jsonb(l),
+      (id, escritorio_id, cliente_id, agendamento_id, atendimento_ativo_id,
+        agendamento_historico_id, original, historicos, procedimentos)
+    select l.id, cliente.escritorio_id, cliente.id, ativo.agendamento_id, ativo.id,
+      reserva.id, to_jsonb(l),
       coalesce((select jsonb_agg(to_jsonb(h) order by h.data_criacao, h.id)
         from legacy.atendimento_historico h where h.atendimento_id = l.id), '[]'::jsonb),
       coalesce((select jsonb_agg(to_jsonb(p) order by p.id)
@@ -133,10 +170,14 @@ async function preservarFichasHistoricas(tx: TransactionSql, escritorio: string)
     left join public.atendimento ativo on ativo.escritorio_id = cliente.escritorio_id
       and ativo.agendamento_id = l.agendamento_id and ativo.cliente_id = l.cliente_id
       and ativo.profissional_id = l.profissional_id
+    left join public.agendamento_historico reserva on reserva.escritorio_id = cliente.escritorio_id
+      and reserva.id = l.agendamento_id and reserva.cliente_id = cliente.id
     where not q.aceita and (
       (ativo.id is not null and q.motivo = 'Registro duplicado.')
-      or (l.agendamento_id is null and tipo.codigo = 'AVULSO' and l.dt_final < l.dt_inicio
-        and q.motivo = 'Dados inválidos ou referência ausente no destino.')
+      or (q.motivo = 'Dados inválidos ou referência ausente no destino.' and (
+        reserva.id is not null or
+        (l.agendamento_id is null and tipo.codigo = 'AVULSO' and l.dt_final < l.dt_inicio)
+      ))
     )
   `;
   await tx`

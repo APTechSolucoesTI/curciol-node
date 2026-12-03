@@ -247,6 +247,34 @@ export const compromissoHistorico = pgTable(
   ],
 );
 
+export const agendamentoHistorico = pgTable(
+  "agendamento_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendaId: id("agenda_id").notNull(),
+    clienteId: id("cliente_id").notNull(),
+    estadoAgendaId: id("estado_agenda_id").notNull(),
+    dtInicial: timestamp("dt_inicial", { mode: "string" }).notNull(),
+    dtFinal: timestamp("dt_final", { mode: "string" }).notNull(),
+    original: jsonb("original").notNull(),
+    estados: jsonb("estados").notNull(),
+    procedimentos: jsonb("procedimentos").notNull(),
+    convidados: jsonb("convidados").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    unique().on(t.escritorioId, t.id),
+    referenciaLocal("agendamento_hist_agenda_fk", t, t.agendaId, agenda),
+    referenciaLocal("agendamento_hist_cliente_fk", t, t.clienteId, pessoa),
+    referenciaLocal("agendamento_hist_estado_fk", t, t.estadoAgendaId, estadoAgenda),
+    index("agendamento_hist_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicial),
+    index("agendamento_hist_cliente_idx").on(t.escritorioId, t.clienteId),
+    index("agendamento_hist_estado_idx").on(t.escritorioId, t.estadoAgendaId),
+    check("agendamento_hist_periodo_ck", sql`${t.dtFinal} <= ${t.dtInicial}`),
+  ],
+);
+
 export const agendamento = pgTable(
   "agendamento",
   {

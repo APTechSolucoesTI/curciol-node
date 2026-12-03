@@ -109,6 +109,15 @@ export type Calendario = {
     dtFinal: string;
     observacao: string | null;
   }[];
+  reservasHistoricas: {
+    id: string;
+    agenda: string;
+    cliente: string;
+    estado: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
   convidados: { id: string; agendaId: string }[];
 };
 

@@ -331,6 +331,7 @@ describe("transação do ETL", () => {
             tabelas.delete("processo_publicacoes_historico");
             tabelas.delete("atendimento_ficha_historica");
             tabelas.delete("compromisso_historico");
+            tabelas.delete("agendamento_historico");
             tabelas.delete("lote_pagamento_item_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
@@ -464,7 +465,12 @@ describe("transação do ETL", () => {
             values (60, 21, 21, 2, 99)`;
             await tx`insert into legacy.estado_agenda (id, nome, cor) values (1, 'Agendado', '#112233')`;
             await tx`insert into legacy.agendamento (id, cliente_id, estado_agenda_id, agenda_id, dt_inicial, dt_final)
-              values (60, 21, 1, 35, '2026-01-12 10:00:00', '2026-01-12 10:30:00')`;
+              values (60, 21, 1, 35, '2026-01-12 10:00:00', '2026-01-12 10:30:00'),
+                (61, 21, 1, 35, '2026-01-12 14:00:00', '2026-01-12 12:00:00')`;
+            await tx`insert into legacy.estado_agendamento (id, agendamento_id, estado_agenda_id, atribuido_em, observacao)
+              values (91, 61, 1, '2026-01-11 09:00:00', 'Estado histórico fictício.')`;
+            await tx`insert into legacy.agendamento_procedimento (id, agendamento_id, procedimento_id, parceiro_id, quantidade, valor)
+              values (92, 61, 1, 21, 1, 37.25)`;
             await tx`insert into legacy.atendimento
               (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
               values (64, 60, 21, 21, 1, '2026-01-12 10:00:00', '2026-01-12 10:30:00', 'Ficha ativa'),
@@ -474,10 +480,15 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.atendimento
               (id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
               values (66, 21, 21, 2, '2026-01-12 13:00:00', '2026-01-12 11:00:00', 'Avulso anterior')`;
+            await tx`insert into legacy.atendimento
+              (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (67, 61, 21, 21, 1, '2026-01-12 14:00:00', '2026-01-12 14:45:00', 'Ficha de reserva histórica')`;
             await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
-              values (66, 66, 'Nota fictícia avulsa.', '2026-01-12 11:30:00')`;
+              values (66, 66, 'Nota fictícia avulsa.', '2026-01-12 11:30:00'),
+                (67, 67, 'Nota fictícia da reserva.', '2026-01-12 14:20:00')`;
             await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
-            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02), (65, 21, 65, 1, 1, 12.34)`;
+            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02),
+              (65, 21, 65, 1, 1, 12.34), (67, 21, 67, 1, 1, 12.34)`;
             await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.categoria_conta (id, tipo_conta_id, nome) values (1, 1, 'Receita de serviços')`;
             await tx`insert into legacy.tipo_doc_financeiro_padrao (id, nome) values (2, 'Manual')`;
@@ -580,6 +591,17 @@ describe("transação do ETL", () => {
             expect(await tx`select legacy_id from etl.quarentena where tabela = 'lote_pagamento_item'`).toEqual([
               { legacy_id: "85" },
             ]);
+            expect(await tx`select dt_inicial::text as inicio, dt_final::text as fim,
+              estados->0->>'observacao' as estado, procedimentos->0->>'valor' as valor
+              from public.agendamento_historico where escritorio_id = 4 and id = 61`).toEqual([
+              { inicio: "2026-01-12 14:00:00", fim: "2026-01-12 12:00:00", estado: "Estado histórico fictício.", valor: "37.25" },
+            ]);
+            expect(await tx`select historicos->0->>'historico' as nota, procedimentos->0->>'valor' as valor
+              from public.atendimento_ficha_historica where escritorio_id = 4 and id = 67
+              and agendamento_historico_id = 61 and agendamento_id is null and atendimento_ativo_id is null`).toEqual([
+              { nota: "Nota fictícia da reserva.", valor: "12.34" },
+            ]);
+            expect(await tx`select id from public.agendamento where escritorio_id = 4 and id = 61`).toEqual([]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
             from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id

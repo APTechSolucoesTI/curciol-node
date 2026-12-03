@@ -3,6 +3,7 @@ import {
   agendaExcecao,
   agendaProfissional,
   agendamento,
+  agendamentoHistorico,
   atendimento,
   agendamentoFinanceiro,
   agendamentoProcedimento,
@@ -560,7 +561,7 @@ export async function lerCalendario(
     );
   const db = ctx.db;
   const historico = compromissoHistorico;
-  const [itens, bloqueios, excecoes, compromissos, convidados, compromissosHistoricos] =
+  const [itens, bloqueios, excecoes, compromissos, convidados, compromissosHistoricos, reservasHistoricas] =
     await Promise.all([
       consultarAgendamentos(ctx)
         .where(filtroComum(ctx, ids, filtros, true))
@@ -671,6 +672,38 @@ export async function lerCalendario(
           ),
         ))
         .orderBy(historico.dtInicio, historico.id),
+      db
+        .select({
+          id: agendamentoHistorico.id,
+          agenda: agenda.nome,
+          cliente: pessoa.nome,
+          estado: estadoAgenda.nome,
+          dtInicio: agendamentoHistorico.dtInicial,
+          dtFinal: agendamentoHistorico.dtFinal,
+          observacao: sql<string | null>`${agendamentoHistorico.original}->>'observacao'`,
+        })
+        .from(agendamentoHistorico)
+        .innerJoin(agenda, and(eq(agenda.escritorioId, e), eq(agenda.id, agendamentoHistorico.agendaId)))
+        .innerJoin(pessoa, and(eq(pessoa.escritorioId, e), eq(pessoa.id, agendamentoHistorico.clienteId)))
+        .innerJoin(estadoAgenda, and(eq(estadoAgenda.escritorioId, e), eq(estadoAgenda.id, agendamentoHistorico.estadoAgendaId)))
+        .where(and(
+          eq(agendamentoHistorico.escritorioId, e),
+          inArray(agendamentoHistorico.agendaId, ids),
+          sql`${agendamentoHistorico.dtInicial} >= ${filtros.inicio}::date
+            and ${agendamentoHistorico.dtInicial} < (${filtros.fim}::date + 1)`,
+          filtros.clienteId ? eq(agendamentoHistorico.clienteId, BigInt(filtros.clienteId)) : undefined,
+          filtros.profissionalId ? eq(agenda.profissionalId, BigInt(filtros.profissionalId)) : undefined,
+          filtros.estadoId ? eq(agendamentoHistorico.estadoAgendaId, BigInt(filtros.estadoId)) : undefined,
+          filtros.q ? or(
+            ilike(pessoa.nomeBusca, busca(textoBusca(filtros.q))),
+            ilike(pessoa.nome, busca(filtros.q)),
+          ) : undefined,
+          filtros.especialidadeId ? sql`${agendamentoHistorico.original}->>'especialidade_id' = ${filtros.especialidadeId}` : undefined,
+          filtros.online === undefined ? undefined : sql`coalesce(upper(btrim(${agendamentoHistorico.original}->>'online')) in ('S', 'T'), false) = ${filtros.online === "true"}`,
+          filtros.horaInicio ? sql`${agendamentoHistorico.dtInicial}::time >= ${filtros.horaInicio}::time` : undefined,
+          filtros.horaFim ? sql`${agendamentoHistorico.dtFinal}::time <= ${filtros.horaFim}::time` : undefined,
+        ))
+        .orderBy(agendamentoHistorico.dtInicial, agendamentoHistorico.id),
     ]);
   const clientesAbertos = [
     ...new Set(
@@ -694,6 +727,7 @@ export async function lerCalendario(
     excecoes,
     compromissos,
     compromissosHistoricos,
+    reservasHistoricas,
     convidados,
     agendas: acessiveis,
     selecionadas,
