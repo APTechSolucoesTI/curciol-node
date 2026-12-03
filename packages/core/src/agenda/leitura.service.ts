@@ -7,7 +7,9 @@ import {
   atendimento,
   agendamentoFinanceiro,
   agendamentoProcedimento,
+  agendamentoProcedimentoHistorico,
   bloqueio,
+  bloqueioHistorico,
   compromisso,
   compromissoHistorico,
   convidado,
@@ -364,7 +366,7 @@ export async function lerDetalheAgendamento(ctx: Contexto, id: bigint) {
     ),
   );
   if (!item) agendaAusente();
-  const [historico, procedimentos, convidados, ficha, cadastro] =
+  const [historico, procedimentos, convidados, ficha, cadastro, procedimentosHistoricos] =
     await Promise.all([
       ctx.db
         .select({
@@ -439,11 +441,30 @@ export async function lerDetalheAgendamento(ctx: Contexto, id: bigint) {
         )
         .limit(1),
       pendenciasDosClientes(ctx.db, escritorioId, [item.registro.clienteId]),
+      ctx.db
+        .select({
+          id: agendamentoProcedimentoHistorico.id,
+          nome: procedimento.nome,
+          quantidade: sql<string | null>`${agendamentoProcedimentoHistorico.original}->>'quantidade'`,
+          valor: sql<string | null>`${agendamentoProcedimentoHistorico.original}->>'valor'`,
+          total: sql<string | null>`${agendamentoProcedimentoHistorico.original}->>'valor_total'`,
+        })
+        .from(agendamentoProcedimentoHistorico)
+        .innerJoin(procedimento, and(
+          eq(procedimento.escritorioId, escritorioId),
+          eq(procedimento.id, agendamentoProcedimentoHistorico.procedimentoId),
+        ))
+        .where(and(
+          eq(agendamentoProcedimentoHistorico.escritorioId, escritorioId),
+          eq(agendamentoProcedimentoHistorico.agendamentoId, id),
+        ))
+        .orderBy(agendamentoProcedimentoHistorico.id),
     ]);
   return {
     ...item,
     historico,
     procedimentos,
+    procedimentosHistoricos,
     convidados: convidados.map(({ id }) => id),
     podeEditarAgenda: ids.includes(item.registro.agendaId),
     podeManipularAtendimento: acessiveis.some(
@@ -561,7 +582,7 @@ export async function lerCalendario(
     );
   const db = ctx.db;
   const historico = compromissoHistorico;
-  const [itens, bloqueios, excecoes, compromissos, convidados, compromissosHistoricos, reservasHistoricas] =
+  const [itens, bloqueios, excecoes, compromissos, convidados, compromissosHistoricos, reservasHistoricas, bloqueiosHistoricos] =
     await Promise.all([
       consultarAgendamentos(ctx)
         .where(filtroComum(ctx, ids, filtros, true))
@@ -704,6 +725,23 @@ export async function lerCalendario(
           filtros.horaFim ? sql`${agendamentoHistorico.dtFinal}::time <= ${filtros.horaFim}::time` : undefined,
         ))
         .orderBy(agendamentoHistorico.dtInicial, agendamentoHistorico.id),
+      db
+        .select({
+          id: bloqueioHistorico.id,
+          agenda: agenda.nome,
+          dtInicio: bloqueioHistorico.dtInicio,
+          dtFinal: bloqueioHistorico.dtFinal,
+          observacao: sql<string | null>`${bloqueioHistorico.original}->>'observacao'`,
+        })
+        .from(bloqueioHistorico)
+        .innerJoin(agenda, and(eq(agenda.escritorioId, e), eq(agenda.id, bloqueioHistorico.agendaId)))
+        .where(and(
+          eq(bloqueioHistorico.escritorioId, e),
+          inArray(bloqueioHistorico.agendaId, ids),
+          sql`${bloqueioHistorico.dtInicio} >= ${filtros.inicio}::date
+            and ${bloqueioHistorico.dtInicio} < (${filtros.fim}::date + 1)`,
+        ))
+        .orderBy(bloqueioHistorico.dtInicio, bloqueioHistorico.id),
     ]);
   const clientesAbertos = [
     ...new Set(
@@ -724,6 +762,7 @@ export async function lerCalendario(
         !["cancelado", "atendido", "nao_compareceu"].includes(item.estado),
     })),
     bloqueios,
+    bloqueiosHistoricos,
     excecoes,
     compromissos,
     compromissosHistoricos,

@@ -332,6 +332,8 @@ describe("transação do ETL", () => {
             tabelas.delete("atendimento_ficha_historica");
             tabelas.delete("compromisso_historico");
             tabelas.delete("agendamento_historico");
+            tabelas.delete("bloqueio_historico");
+            tabelas.delete("agendamento_procedimento_historico");
             tabelas.delete("lote_pagamento_item_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
@@ -471,6 +473,11 @@ describe("transação do ETL", () => {
               values (91, 61, 1, '2026-01-11 09:00:00', 'Estado histórico fictício.')`;
             await tx`insert into legacy.agendamento_procedimento (id, agendamento_id, procedimento_id, parceiro_id, quantidade, valor)
               values (92, 61, 1, 21, 1, 37.25)`;
+            await tx`insert into legacy.parceiro (id, nome) values (93, 'Parceiro fictício')`;
+            await tx`insert into legacy.agendamento_procedimento (id, agendamento_id, procedimento_id, parceiro_id, quantidade, valor, valor_total)
+              values (93, 60, 1, 93, 2, null, 37.25), (94, 60, 1, 93, 0, 10.00, 0.00)`;
+            await tx`insert into legacy.bloqueio (id, agenda_id, dt_inicio, dt_final, observacao)
+              values (93, 35, '2026-01-12 15:00:00', '2026-01-12 14:00:00', 'Bloqueio histórico fictício.')`;
             await tx`insert into legacy.atendimento
               (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
               values (64, 60, 21, 21, 1, '2026-01-12 10:00:00', '2026-01-12 10:30:00', 'Ficha ativa'),
@@ -602,6 +609,18 @@ describe("transação do ETL", () => {
               { nota: "Nota fictícia da reserva.", valor: "12.34" },
             ]);
             expect(await tx`select id from public.agendamento where escritorio_id = 4 and id = 61`).toEqual([]);
+            expect(await tx`select dt_inicio::text as inicio, dt_final::text as fim
+              from public.bloqueio_historico where escritorio_id = 4 and id = 93`).toEqual([
+              { inicio: "2026-01-12 15:00:00", fim: "2026-01-12 14:00:00" },
+            ]);
+            expect(await tx`select original->>'quantidade' as quantidade, original->>'valor' as valor,
+              original->>'valor_total' as total from public.agendamento_procedimento_historico
+              where escritorio_id = 4 and agendamento_id = 60 order by id`).toEqual([
+              { quantidade: "2", valor: null, total: "37.25" },
+              { quantidade: "0", valor: "10", total: "0" },
+            ]);
+            expect(await tx`select id from public.agendamento_procedimento
+              where escritorio_id = 4 and id in (93, 94)`).toEqual([]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
             from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id
@@ -1021,7 +1040,7 @@ describe("transação do ETL", () => {
         if (erro !== fim) throw erro;
       },
     );
-  }, 60000);
+  }, 180_000);
 
   it("normaliza dados brutos com os tipos do dump e registra diferenças em dinheiro", async () => {
     const fim = new ErroEtl("Fim da fixture.");

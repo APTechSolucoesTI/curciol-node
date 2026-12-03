@@ -59,6 +59,8 @@ const destinosHistoricos = new Map([
   ["compromisso", "compromisso_historico"],
   ["lote_pagamento_item", "lote_pagamento_item_historico"],
   ["agendamento", "agendamento_historico"],
+  ["bloqueio", "bloqueio_historico"],
+  ["agendamento_procedimento", "agendamento_procedimento_historico"],
 ]);
 const listasEmHistorico = new Map([
   ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],
@@ -204,14 +206,14 @@ export async function conferirContagens(
         : tx`0`;
     const tabelaHistorica = destinosHistoricos.get(tabela);
     const listaHistorica = listasEmHistorico.get(tabela);
-    const historico =
-      tabelaHistorica
-        ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
-          where h.escritorio_id = ${escritorio}::bigint)`
-        : listaHistorica
-          ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaHistorica[1])})), 0)
-            from public.${tx(listaHistorica[0])} h where h.escritorio_id = ${escritorio}::bigint)`
-          : tx`0`;
+    const historico = tabelaHistorica
+      ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
+        where h.escritorio_id = ${escritorio}::bigint)`
+      : tx`0`;
+    const itensHistoricos = listaHistorica
+      ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaHistorica[1])})), 0)
+        from public.${tx(listaHistorica[0])} h where h.escritorio_id = ${escritorio}::bigint)`
+      : tx`0`;
     const [linha] = await tx<
       {
         bruto: string;
@@ -223,7 +225,8 @@ export async function conferirContagens(
       select count(*)::text as bruto,
         (count(*) filter (where (${elegivel}) and not (${aceito})) + (${acrescimo}))::text as esperado,
         count(*) filter (where (${elegivel}) and (${aceito}))::text as em_quarentena,
-        ((select count(*) from public.${tx(destino)} d where true ${escopo}) + ${historico})::text as atual
+        ((select count(*) from public.${tx(destino)} d where true ${escopo})
+          + ${historico} + ${itensHistoricos})::text as atual
       from legacy.${tx(tabela)} l
     `;
     linhas.push(

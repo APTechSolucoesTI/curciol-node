@@ -91,6 +91,39 @@ function horarioOriginal(valor: string) {
   return `${formatarBR(valor.slice(0, 10))} ${valor.slice(11, 16)}`;
 }
 
+function PeriodosHistoricos({ titulo, registros }: {
+  titulo: string;
+  registros: {
+    id: string;
+    descricao: string;
+    contexto?: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
+}) {
+  if (registros.length === 0) return null;
+  return (
+    <details className="rounded-lg border border-border bg-card p-3">
+      <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+        {titulo}
+      </summary>
+      <ul className="mt-2 divide-y divide-border text-sm">
+        {registros.map((item) => (
+          <li key={item.id} className="grid gap-1 py-2">
+            <p className="font-medium">{item.descricao}</p>
+            {item.contexto && <p>{item.contexto}</p>}
+            <p className="text-muted-foreground">
+              Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
+            </p>
+            {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function PaginaAgenda({
   listagem,
   acoes,
@@ -670,43 +703,26 @@ export function PaginaAgenda({
                           )
                         }
                       />
-                      {d.compromissosHistoricos.length > 0 && (
-                        <details className="rounded-lg border border-border bg-card p-3">
-                          <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-ring">
-                            Compromissos históricos do período
-                          </summary>
-                          <ul className="mt-2 divide-y divide-border text-sm">
-                            {d.compromissosHistoricos.map((item) => (
-                              <li key={item.id} className="grid gap-1 py-2">
-                                <p className="font-medium">{item.tipo} #{item.id} · {item.agenda}</p>
-                                <p className="text-muted-foreground">
-                                  Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
-                                </p>
-                                {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                      {d.reservasHistoricas.length > 0 && (
-                        <details className="rounded-lg border border-border bg-card p-3">
-                          <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
-                            Reservas históricas do período
-                          </summary>
-                          <ul className="mt-2 divide-y divide-border text-sm">
-                            {d.reservasHistoricas.map((item) => (
-                              <li key={item.id} className="grid gap-1 py-2">
-                                <p className="font-medium">#{item.id} · {item.cliente}</p>
-                                <p>{item.agenda} · {item.estado}</p>
-                                <p className="text-muted-foreground">
-                                  Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
-                                </p>
-                                {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
+                      <PeriodosHistoricos
+                        titulo="Compromissos históricos do período"
+                        registros={d.compromissosHistoricos.map((item) => ({
+                          ...item, descricao: `${item.tipo} #${item.id} · ${item.agenda}`,
+                        }))}
+                      />
+                      <PeriodosHistoricos
+                        titulo="Reservas históricas do período"
+                        registros={d.reservasHistoricas.map((item) => ({
+                          ...item,
+                          descricao: `#${item.id} · ${item.cliente}`,
+                          contexto: `${item.agenda} · ${item.estado}`,
+                        }))}
+                      />
+                      <PeriodosHistoricos
+                        titulo="Bloqueios históricos do período"
+                        registros={d.bloqueiosHistoricos.map((item) => ({
+                          ...item, descricao: `Bloqueio #${item.id} · ${item.agenda}`,
+                        }))}
+                      />
                     </>
                   )}
                 </EstadoAgenda>

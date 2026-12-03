@@ -83,6 +83,8 @@ export const agendaAtendimento: Etapa = {
     "atendimento_ficha_historica",
     "compromisso_historico",
     "agendamento_historico",
+    "bloqueio_historico",
+    "agendamento_procedimento_historico",
   ],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
@@ -90,9 +92,46 @@ export const agendaAtendimento: Etapa = {
     await preservarReservasHistoricas(tx, escritorio);
     await preservarFichasHistoricas(tx, escritorio);
     await preservarCompromissosHistoricos(tx, escritorio);
+    await preservarBloqueiosHistoricos(tx, escritorio);
+    await preservarProcedimentosHistoricos(tx, escritorio);
     await recalcularTotaisAtendimento(tx, escritorio);
   },
 };
+
+async function preservarBloqueiosHistoricos(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.bloqueio_historico (id, escritorio_id, agenda_id, dt_inicio, dt_final, original)
+    select l.id, a.escritorio_id, a.id, l.dt_inicio, l.dt_final, to_jsonb(l)
+    from legacy.bloqueio l
+    join public.agenda a on a.escritorio_id = ${escritorio}::bigint and a.id = l.agenda_id
+    where l.dt_final <= l.dt_inicio
+  `;
+  await tx`
+    delete from etl.quarentena q using public.bloqueio_historico h
+    where h.escritorio_id = ${escritorio}::bigint
+      and q.tabela = 'bloqueio' and q.legacy_id = h.id::text
+  `;
+}
+
+async function preservarProcedimentosHistoricos(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.agendamento_procedimento_historico
+      (id, escritorio_id, agendamento_id, procedimento_id, original)
+    select l.id, a.escritorio_id, a.id, p.id, to_jsonb(l)
+    from legacy.agendamento_procedimento l
+    join public.agendamento a on a.escritorio_id = ${escritorio}::bigint and a.id = l.agendamento_id
+    join public.procedimento p on p.escritorio_id = a.escritorio_id and p.id = l.procedimento_id
+    join public.parceiro parceiro on parceiro.escritorio_id = a.escritorio_id and parceiro.id = l.parceiro_id
+    join etl.quarentena q on q.tabela = 'agendamento_procedimento' and q.legacy_id = l.id::text
+    where not q.aceita and q.motivo = 'Dados inválidos ou referência ausente no destino.'
+      and (l.quantidade <= 0 or l.valor is null)
+  `;
+  await tx`
+    delete from etl.quarentena q using public.agendamento_procedimento_historico h
+    where h.escritorio_id = ${escritorio}::bigint
+      and q.tabela = 'agendamento_procedimento' and q.legacy_id = h.id::text
+  `;
+}
 
 async function preservarReservasHistoricas(tx: TransactionSql, escritorio: string) {
   await tx`

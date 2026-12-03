@@ -5,8 +5,11 @@ import {
   agenda,
   agendamento,
   agendamentoHistorico,
+  agendamentoProcedimentoHistorico,
+  bloqueioHistorico,
   compromissoHistorico,
   estadoAgenda,
+  procedimento,
   tipoCompromisso,
   usuario,
 } from "../packages/db/src/schema/index.ts";
@@ -51,6 +54,11 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
       original: { observacao: "Reserva histórica fictícia." },
       estados: [], procedimentos: [], convidados: [],
     });
+    await db.insert(bloqueioHistorico).values({
+      escritorioId, agendaId: calendario.id,
+      dtInicio: "2027-05-26 15:00:00", dtFinal: "2027-05-26 11:00:00",
+      original: { observacao: "Bloqueio histórico fictício." },
+    });
     await page.goto("/agendamentos/agenda");
     await page.getByLabel("Data inicial").fill("2027-05-26");
     await page.getByLabel("Data final").fill("2027-05-26");
@@ -65,6 +73,10 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
     await reservas.press("Enter");
     await expect(page.getByText("Início 26/05/2027 13:00 · Fim 26/05/2027 12:00")).toBeVisible();
     await expect(page.getByText("Reserva histórica fictícia.")).toBeVisible();
+    const bloqueios = page.getByText("Bloqueios históricos do período", { exact: true });
+    await expect(bloqueios).toBeVisible();
+    await bloqueios.press("Enter");
+    await expect(page.getByText("Início 26/05/2027 15:00 · Fim 26/05/2027 11:00")).toBeVisible();
     if (process.env.CURCIOL_VISUAL_COMPROMISSOS === "1") {
       for (const [nome, width, height] of [
         ["desktop", 1440, 900], ["tablet", 820, 900], ["mobile", 390, 844],
@@ -79,6 +91,9 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
         });
         await reservas.locator("..").screenshot({
           path: info.outputPath(`reservas-historicas-${nome}.png`), animations: "disabled",
+        });
+        await bloqueios.locator("..").screenshot({
+          path: info.outputPath(`bloqueios-historicos-${nome}.png`), animations: "disabled",
         });
       }
     }
@@ -221,6 +236,13 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
       "confirmar",
       new Date(),
     );
+    const [consultaHistorica] = await db.select({ id: procedimento.id }).from(procedimento).where(and(
+      eq(procedimento.escritorioId, escritorioId), eq(procedimento.codigo, "CONSULTA"),
+    ));
+    await db.insert(agendamentoProcedimentoHistorico).values({
+      escritorioId, agendamentoId: registro.id, procedimentoId: consultaHistorica.id,
+      original: { quantidade: 2, valor: null, valor_total: "37.25" },
+    });
     const visitante = await browser.newPage();
     try {
       await visitante.goto("/agendamento/confirmar/legado");
@@ -272,6 +294,32 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     expect(busca).not.toBeNull();
     expect(dataInicial).not.toBeNull();
     expect(busca!.x + busca!.width).toBeLessThan(dataInicial!.x);
+    const visualizar = page.getByRole("button", { name: "Visualizar agendamento de Cliente de Agenda E2E" });
+    await visualizar.press("Enter");
+    const painelAgendamento = page.getByRole("dialog", { name: "Detalhes do agendamento" });
+    await painelAgendamento.getByRole("tab", { name: "Procedimentos" }).press("Enter");
+    await painelAgendamento.getByText("Procedimentos históricos", { exact: true }).press("Enter");
+    const historicos = painelAgendamento.getByRole("table", { name: "Procedimentos históricos da reserva" });
+    await expect(historicos.getByRole("cell", { name: "Ausente" })).toBeVisible();
+    await expect(historicos.getByRole("cell", { name: "R$ 37,25" })).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_COMPROMISSOS === "1") {
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900], ["tablet", 820, 900], ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme: nome === "tablet" ? "dark" : "light" });
+        await expect.poll(() => historicos.evaluate((tabela) => {
+          const area = tabela.parentElement;
+          return Boolean(area && area.scrollWidth <= area.clientWidth);
+        })).toBe(true);
+        await painelAgendamento.screenshot({
+          path: info.outputPath(`procedimentos-historicos-${nome}.png`), animations: "disabled",
+        });
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(visualizar).toBeFocused();
     if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
       await page.screenshot({ path: info.outputPath("agenda-desktop.png") });
       await page.setViewportSize({ width: 768, height: 1024 });

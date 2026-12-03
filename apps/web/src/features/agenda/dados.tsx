@@ -83,6 +83,13 @@ export type Detalhe = Item & {
     valor: string;
     total: string;
   }[];
+  procedimentosHistoricos: {
+    id: string;
+    nome: string;
+    quantidade: string | null;
+    valor: string | null;
+    total: string | null;
+  }[];
   convidados: string[];
 };
 export type Restricao = {
@@ -99,6 +106,13 @@ export type Calendario = {
   agendas: AgendaVisivel[];
   selecionadas: string[];
   bloqueios: Restricao[];
+  bloqueiosHistoricos: {
+    id: string;
+    agenda: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
   excecoes: Restricao[];
   compromissos: { registro: Restricao; tipo: string }[];
   compromissosHistoricos: {
