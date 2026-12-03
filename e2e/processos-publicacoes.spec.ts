@@ -7,6 +7,8 @@ import {
   configBuscaPrazoTexto,
   escritorioIntegracao,
   processo,
+  processoVinculo,
+  processoVinculoHistorico,
   publicacaoEtapa,
   tarefaStatus,
   tipoPrazo,
@@ -21,6 +23,74 @@ import {
 } from "../packages/integrations/publicacoes/fake";
 import { urlBancoE2e } from "./ambiente";
 import { prepararConta } from "./fixtures-acesso";
+
+test("04/RN-VIN-008: mostra o principal histórico sem oferecer desvinculação", async ({
+  page,
+}, info) => {
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  const escritorioId = unidade.id;
+  try {
+    const [tipo] = await db
+      .insert(tipoProcesso)
+      .values({ escritorioId, codigo: "JUDICIAL", nome: "Judicial" })
+      .returning();
+    const numeros = [
+      "1000001-01.2020.8.26.0019",
+      "1000002-02.2020.8.26.0019",
+      "1000003-03.2020.8.26.0019",
+    ];
+    const [incidente, ativo, historico] = await db
+      .insert(processo)
+      .values(numeros.map((numeroCnjNumero) => ({
+        escritorioId,
+        tipoProcessoId: tipo.id,
+        numeroCnjNumero,
+      })))
+      .returning();
+    await db.insert(processoVinculo).values({
+      escritorioId,
+      processoIncidenteId: incidente.id,
+      processoPrincipalId: ativo.id,
+    });
+    await db.insert(processoVinculoHistorico).values({
+      escritorioId,
+      processoIncidenteId: incidente.id,
+      processoPrincipalId: historico.id,
+    });
+    await page.goto("/processos?processo=" + incidente.id);
+    await page.getByRole("tab", { name: "Vínculos" }).click();
+    const painel = page.getByRole("tabpanel", { name: "Vínculos" });
+    const anterior = painel.getByRole("listitem").filter({ hasText: numeros[2] });
+    await expect(anterior.getByText("Histórico", { exact: true })).toBeVisible();
+    await expect(
+      anterior.getByRole("button", { name: "Desvincular processo" }),
+    ).toHaveCount(0);
+    const vigente = painel.getByRole("listitem").filter({ hasText: numeros[1] });
+    await expect(
+      vigente.getByRole("button", { name: "Desvincular processo" }),
+    ).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_VINCULOS === "1") {
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900],
+        ["tablet", 820, 900],
+        ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await painel.screenshot({
+          path: info.outputPath(`vinculos-historicos-${nome}.png`),
+          animations: "disabled",
+        });
+      }
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
 
 test("sincroniza publicação fictícia e confirma prazo antes de preparar tarefa", async ({
   page,

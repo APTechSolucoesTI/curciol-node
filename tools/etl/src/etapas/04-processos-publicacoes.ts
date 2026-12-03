@@ -123,10 +123,28 @@ const copias: readonly CopiaTabela[] = [
 export const processosPublicacoes: Etapa = {
   numero: "04",
   nome: "processos-publicacoes",
-  tabelas: copias.map(({ origem }) => origem),
+  tabelas: [...copias.map(({ origem }) => origem), "processo_vinculo_historico"],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await copiarTabela(tx, {
+      origem: "processo_vinculo",
+      destino: "processo_vinculo_historico",
+      filtrar: (tx) => tx`exists (
+        select 1 from etl.quarentena q
+        join public.processo_vinculo ativo on ativo.escritorio_id = ${escritorio}::bigint
+          and ativo.processo_incidente_id = l.processo_incidente_id
+          and ativo.processo_principal_id <> l.processo_principal_id
+        where q.tabela = 'processo_vinculo' and q.legacy_id = l.id::text
+          and q.motivo = 'Registro duplicado.' and not q.aceita
+      )`,
+    }, escritorio);
+    await tx`
+      delete from etl.quarentena q using public.processo_vinculo_historico h
+      where h.escritorio_id = ${escritorio}::bigint
+        and q.tabela = 'processo_vinculo' and q.legacy_id = h.id::text
+        and q.motivo = 'Registro duplicado.'
+    `;
     await tx`
       insert into etl.quarentena (tabela, legacy_id, motivo)
       select 'processo', l.id::text, 'Valor da causa excede o limite; processo e vínculos preservados.'

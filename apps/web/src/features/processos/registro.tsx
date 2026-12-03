@@ -805,7 +805,8 @@ function Detalhe({
                   rotulo="Papel do outro processo"
                   opcoes={
                     vinculos.some(
-                      ({ incidenteId }) => incidenteId === registro.id,
+                      ({ incidenteId, historico }) =>
+                        !historico && incidenteId === registro.id,
                     )
                       ? papeis.slice(1)
                       : papeis
@@ -828,15 +829,16 @@ function Detalhe({
                   const id = principal ? item.principalId : item.incidenteId;
                   return (
                     <li
-                      key={item.id}
+                      key={`${item.historico}-${item.id}`}
                       className="flex flex-wrap items-center gap-2 py-2"
                     >
                       <Badge>{principal ? "Principal" : "Incidente"}</Badge>
+                      {item.historico && <Badge>Histórico</Badge>}
                       <Button variant="link" onClick={() => abrir(id)}>
                         {(principal ? item.principal : item.incidente) ??
                           "#" + id}
                       </Button>
-                      {acoes.editar && (
+                      {acoes.editar && !item.historico && (
                         <ConfirmDialog
                           destructive
                           title="Desvincular processo"

@@ -84,7 +84,7 @@
 - A publicação é classificada por etapa **automaticamente** depois de cada sincronização [04-12.2].
 - Ao salvar um processo, só as publicações órfãs são adotadas [04-12.4].
 - Tipo, envolvimento, área e assunto do processo vão para o contrato sem o bug atual [04-12.5].
-- Um processo não pode ter dois principais [04-12.6].
+- Um processo só pode ter um principal ativo [04-12.6]. Vínculos adicionais de principal da base legada ficam disponíveis para consulta na ficha, sinalizados como históricos.
 - A publicação importada é imutável [04-12.9].
 - O contador "Não tratado" exclui o que tem data de entrega [04-12.10].
 - Na MLE, a data base do cálculo continua sendo a data do depósito [04-12.7].

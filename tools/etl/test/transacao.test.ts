@@ -327,6 +327,7 @@ describe("transação do ETL", () => {
             tabelas.delete("auditoria");
             tabelas.delete("log_acesso");
             tabelas.delete("job_execucao");
+            tabelas.delete("processo_vinculo_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -616,10 +617,15 @@ describe("transação do ETL", () => {
               where p.escritorio_id=4 and p.id=199 and v.processo_principal_id=101`,
             ).toEqual([{ valor_causa: null }]);
             expect(
+              await tx`select id::text, processo_principal_id::text, processo_incidente_id::text
+                from public.processo_vinculo_historico where escritorio_id = 4`,
+            ).toEqual([
+              { id: "203", processo_principal_id: "102", processo_incidente_id: "199" },
+            ]);
+            expect(
               await tx`select legacy_id, aceita from etl.quarentena where tabela='processo_vinculo' order by legacy_id`,
             ).toEqual([
               { legacy_id: "202", aceita: true },
-              { legacy_id: "203", aceita: false },
             ]);
             const [portal] =
               await tx`select login, senha_hash, senha_algoritmo from public.portal_acesso
@@ -803,7 +809,6 @@ describe("transação do ETL", () => {
               { tabela: "portal_acesso", legacy_id: "24" },
               { tabela: "processo", legacy_id: "199" },
               { tabela: "processo_vinculo", legacy_id: "202" },
-              { tabela: "processo_vinculo", legacy_id: "203" },
               { tabela: "system_group_program", legacy_id: "52" },
             ]);
             expect(
@@ -811,7 +816,7 @@ describe("transação do ETL", () => {
             where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
             ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
             const primeiroRelatorio = await coletarConferencia(tx);
-            expect(primeiroRelatorio.pendentes).toBe("4");
+            expect(primeiroRelatorio.pendentes).toBe("3");
             expect(
               resultadoDaConferencia(
                 primeiroRelatorio.linhas,
@@ -821,7 +826,6 @@ describe("transação do ETL", () => {
             await tx`update etl.quarentena set aceita = true where tabela = 'system_group_program' and legacy_id = '52'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'portal_acesso' and legacy_id = '24'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'processo' and legacy_id = '199'`;
-            await tx`update etl.quarentena set aceita = true where tabela = 'processo_vinculo' and legacy_id = '203'`;
             const conciliado = await coletarConferencia(tx);
             expect(
               conciliado.linhas.filter(({ conforme }) => !conforme),

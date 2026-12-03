@@ -186,6 +186,11 @@ export async function conferirContagens(
       case when exists (select 1 from legacy.system_group where lower(btrim(name)) = 'sócio') then 0 else 1 end
     `
         : tx`0`;
+    const historico =
+      tabela === "processo_vinculo"
+        ? tx`(select count(*) from public.processo_vinculo_historico h
+          where h.escritorio_id = ${escritorio}::bigint)`
+        : tx`0`;
     const [linha] = await tx<
       {
         bruto: string;
@@ -197,7 +202,7 @@ export async function conferirContagens(
       select count(*)::text as bruto,
         (count(*) filter (where (${elegivel}) and not (${aceito})) + (${acrescimo}))::text as esperado,
         count(*) filter (where (${elegivel}) and (${aceito}))::text as em_quarentena,
-        (select count(*)::text from public.${tx(destino)} d where true ${escopo}) as atual
+        ((select count(*) from public.${tx(destino)} d where true ${escopo}) + ${historico})::text as atual
       from legacy.${tx(tabela)} l
     `;
     linhas.push(

@@ -12,6 +12,7 @@ import {
   processo,
   processoPublicacoes,
   processoVinculo,
+  processoVinculoHistorico,
   publicacao,
   publicacaoEtapa,
   publicacaoMovimentacao,
@@ -296,37 +297,42 @@ export async function detalharProcesso(
     .where(and(eq(processo.escritorioId, esc), eq(processo.id, idProcesso)));
   const pais = alias(processo, "pais");
   const filhos = alias(processo, "filhos");
+  const vinculosDaFicha = (
+    tabela: typeof processoVinculo | typeof processoVinculoHistorico,
+    historico: boolean,
+  ) =>
+    ctx.db
+      .select({
+        id: tabela.id,
+        principalId: pais.id,
+        principal: pais.numeroCnjNumero,
+        incidenteId: filhos.id,
+        incidente: filhos.numeroCnjNumero,
+        historico: sql<boolean>`${historico}::boolean`.as("historico"),
+      })
+      .from(tabela)
+      .innerJoin(
+        pais,
+        and(eq(pais.escritorioId, esc), eq(pais.id, tabela.processoPrincipalId)),
+      )
+      .innerJoin(
+        filhos,
+        and(
+          eq(filhos.escritorioId, esc),
+          eq(filhos.id, tabela.processoIncidenteId),
+        ),
+      )
+      .where(
+        and(
+          eq(tabela.escritorioId, esc),
+          or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
+        ),
+      );
   const [vinculos, contrapartes, linha, visibilidade, publicacoes] =
     await Promise.all([
-      ctx.db
-        .select({
-          id: processoVinculo.id,
-          principalId: pais.id,
-          principal: pais.numeroCnjNumero,
-          incidenteId: filhos.id,
-          incidente: filhos.numeroCnjNumero,
-        })
-        .from(processoVinculo)
-        .innerJoin(
-          pais,
-          and(
-            eq(pais.escritorioId, esc),
-            eq(pais.id, processoVinculo.processoPrincipalId),
-          ),
-        )
-        .innerJoin(
-          filhos,
-          and(
-            eq(filhos.escritorioId, esc),
-            eq(filhos.id, processoVinculo.processoIncidenteId),
-          ),
-        )
-        .where(
-          and(
-            eq(processoVinculo.escritorioId, esc),
-            or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
-          ),
-        ),
+      vinculosDaFicha(processoVinculo, false).unionAll(
+        vinculosDaFicha(processoVinculoHistorico, true),
+      ),
       ctx.db
         .select({ id: pessoa.id, nome: pessoa.nome })
         .from(contraparte)

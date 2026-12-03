@@ -244,3 +244,24 @@ export const processoVinculo = pgTable(
     ),
   ],
 );
+
+export const processoVinculoHistorico = pgTable(
+  "processo_vinculo_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    processoPrincipalId: id("processo_principal_id").notNull(),
+    processoIncidenteId: id("processo_incidente_id").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("vinculo_historico_principal_fk", t, t.processoPrincipalId, processo),
+    referenciaLocal("vinculo_historico_incidente_fk", t, t.processoIncidenteId, processo),
+    index("vinculo_historico_principal_idx").on(t.escritorioId, t.processoPrincipalId),
+    index("vinculo_historico_incidente_idx").on(t.escritorioId, t.processoIncidenteId),
+    check(
+      "vinculo_historico_autorreferencia_ck",
+      sql`${t.processoPrincipalId} <> ${t.processoIncidenteId}`,
+    ),
+  ],
+);
