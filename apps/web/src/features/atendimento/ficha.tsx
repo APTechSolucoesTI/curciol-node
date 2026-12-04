@@ -26,6 +26,7 @@ import {
 import { Download, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
+import { ProcedimentosHistoricos } from "../../components/procedimentos-historicos";
 import { requisitar } from "../../lib/api-cliente";
 import {
   apiAtendimento,
@@ -489,9 +490,13 @@ export function PainelFicha({
                 Total {Money.of(registro.valorTotal).toFormatoBR()}
               </p>
             </div>
-          ) : (
+          ) : !ficha.procedimentosHistoricos.length && (
             <EmptyState title="Nenhum procedimento" />
           )}
+          <ProcedimentosHistoricos
+            itens={ficha.procedimentosHistoricos}
+            rotulo="Procedimentos históricos da ficha"
+          />
         </TabsContent>
       </Tabs>
       <p className="text-xs text-muted-foreground">

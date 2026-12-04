@@ -334,6 +334,7 @@ describe("transação do ETL", () => {
             tabelas.delete("agendamento_historico");
             tabelas.delete("bloqueio_historico");
             tabelas.delete("agendamento_procedimento_historico");
+            tabelas.delete("atendimento_procedimento_historico");
             tabelas.delete("lote_pagamento_item_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
@@ -496,6 +497,9 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
             values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02),
               (65, 21, 65, 1, 1, 12.34), (67, 21, 67, 1, 1, 12.34)`;
+            await tx`insert into legacy.atendimento_procedimento
+              (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor, valor_total)
+              values (95, 93, 60, 1, 2, null, 37.25), (96, 93, 60, 1, 0, 10.00, 0.00)`;
             await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.categoria_conta (id, tipo_conta_id, nome) values (1, 1, 'Receita de serviços')`;
             await tx`insert into legacy.tipo_doc_financeiro_padrao (id, nome) values (2, 'Manual')`;
@@ -621,6 +625,14 @@ describe("transação do ETL", () => {
             ]);
             expect(await tx`select id from public.agendamento_procedimento
               where escritorio_id = 4 and id in (93, 94)`).toEqual([]);
+            expect(await tx`select original->>'quantidade' as quantidade, original->>'valor' as valor,
+              original->>'valor_total' as total from public.atendimento_procedimento_historico
+              where escritorio_id = 4 and atendimento_id = 60 order by id`).toEqual([
+              { quantidade: "2", valor: null, total: "37.25" },
+              { quantidade: "0", valor: "10", total: "0" },
+            ]);
+            expect(await tx`select valor_total::text from public.atendimento
+              where escritorio_id = 4 and id = 60`).toEqual([{ valor_total: "30.55" }]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
             from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id

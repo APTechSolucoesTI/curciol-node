@@ -29,6 +29,7 @@ import { resolverAgenda } from "./resolver";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
+import { ProcedimentosHistoricos } from "../../components/procedimentos-historicos";
 import {
   classeSelect,
   dataHoraBR,
@@ -420,13 +421,6 @@ function PainelFinanceiro({
   );
 }
 
-function moedaHistorica(valor: string | null) {
-  if (valor === null) return "Ausente";
-  return /^-?\d+(\.\d{1,2})?$/.test(valor)
-    ? Money.of(valor).toFormatoBR()
-    : valor;
-}
-
 export function DetalheAgendamento({
   dado,
   acoes,
@@ -619,38 +613,10 @@ export function DetalheAgendamento({
               Nenhum procedimento cadastrado.
             </p>
           )}
-          {dado.procedimentosHistoricos.length > 0 && (
-            <details className="mt-3 rounded-lg border border-border bg-card p-2 sm:p-3">
-              <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
-                Procedimentos históricos
-              </summary>
-              <div className="overflow-x-auto">
-                <Table
-                  aria-label="Procedimentos históricos da reserva"
-                  className="[&_td]:px-1 [&_th]:px-1 sm:[&_td]:px-2 sm:[&_th]:px-2"
-                >
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Procedimento</TableHead>
-                      <TableHead className="text-right">Quantidade</TableHead>
-                      <TableHead className="text-right" aria-label="Valor unitário original">Valor</TableHead>
-                      <TableHead className="text-right" aria-label="Total original">Total</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {dado.procedimentosHistoricos.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell>{p.nome}</TableCell>
-                        <TableCell className="text-right tabular-nums">{p.quantidade ?? "Ausente"}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">{moedaHistorica(p.valor)}</TableCell>
-                        <TableCell className="whitespace-nowrap text-right tabular-nums">{moedaHistorica(p.total)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </details>
-          )}
+          <ProcedimentosHistoricos
+            itens={dado.procedimentosHistoricos}
+            rotulo="Procedimentos históricos da reserva"
+          />
         </TabsContent>
         {acoes.verFinanceiro && (
           <TabsContent value="financeiro">

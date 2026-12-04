@@ -12,6 +12,7 @@ import {
   horaEmSP,
 } from "@curciol/shared/datas";
 import { useEffect, useState, type ReactNode } from "react";
+import type { ProcedimentoHistorico } from "../../components/procedimentos-historicos";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 
 export const apiAgenda = "/api/agenda/";
@@ -83,13 +84,7 @@ export type Detalhe = Item & {
     valor: string;
     total: string;
   }[];
-  procedimentosHistoricos: {
-    id: string;
-    nome: string;
-    quantidade: string | null;
-    valor: string | null;
-    total: string | null;
-  }[];
+  procedimentosHistoricos: ProcedimentoHistorico[];
   convidados: string[];
 };
 export type Restricao = {

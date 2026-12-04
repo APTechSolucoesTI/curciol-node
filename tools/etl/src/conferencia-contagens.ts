@@ -61,6 +61,7 @@ const destinosHistoricos = new Map([
   ["agendamento", "agendamento_historico"],
   ["bloqueio", "bloqueio_historico"],
   ["agendamento_procedimento", "agendamento_procedimento_historico"],
+  ["atendimento_procedimento", "atendimento_procedimento_historico"],
 ]);
 const listasEmHistorico = new Map([
   ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],

@@ -8,6 +8,7 @@ import {
   atendimentoFichaHistorica,
   atendimentoHistorico,
   atendimentoProcedimento,
+  atendimentoProcedimentoHistorico,
   pessoa,
   padraoAtendimentoDocumento,
   procedimento,
@@ -181,7 +182,8 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
   const registro = await lerFichaAutorizada(ctx, id);
   const { escritorioId } = registro;
   const profissional = alias(pessoa, "profissional_atendimento");
-  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos, fichasLegadas] =
+  const procedimentoAntigo = atendimentoProcedimentoHistorico;
+  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos, fichasLegadas, procedimentosHistoricos] =
     await Promise.all([
       ctx.db
         .select({
@@ -298,6 +300,24 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
       registro.agendamentoId === null
         ? []
         : lerFichasLegadas(ctx, registro.clienteId, registro.agendamentoId),
+      ctx.db
+        .select({
+          id: procedimentoAntigo.id,
+          nome: procedimento.nome,
+          quantidade: sql<string | null>`${procedimentoAntigo.original}->>'quantidade'`,
+          valor: sql<string | null>`${procedimentoAntigo.original}->>'valor'`,
+          total: sql<string | null>`${procedimentoAntigo.original}->>'valor_total'`,
+        })
+        .from(procedimentoAntigo)
+        .innerJoin(procedimento, and(
+          eq(procedimento.escritorioId, escritorioId),
+          eq(procedimento.id, procedimentoAntigo.procedimentoId),
+        ))
+        .where(and(
+          eq(procedimentoAntigo.escritorioId, escritorioId),
+          eq(procedimentoAntigo.atendimentoId, id),
+        ))
+        .orderBy(procedimentoAntigo.id),
     ]);
   return {
     registro,
@@ -305,6 +325,7 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
     situacao: situacaoAtendimento(registro),
     historicos,
     procedimentos,
+    procedimentosHistoricos,
     anexos,
     padroes,
     contratos,

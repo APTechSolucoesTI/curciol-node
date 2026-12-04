@@ -6,11 +6,13 @@ import {
   agendamento,
   atendimento,
   atendimentoFichaHistorica,
+  atendimentoProcedimentoHistorico,
   estadoAgenda,
   estadoCivil,
   nacionalidade,
   pessoa,
   pessoaEndereco,
+  procedimento,
   sexo,
   usuario,
 } from "../packages/db/src/schema/index.ts";
@@ -144,6 +146,19 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
       .select()
       .from(atendimento)
       .where(eq(atendimento.escritorioId, escritorioId));
+    const [consulta] = await db
+      .select({ id: procedimento.id })
+      .from(procedimento)
+      .where(and(
+        eq(procedimento.escritorioId, escritorioId),
+        eq(procedimento.codigo, "CONSULTA"),
+      ));
+    await db.insert(atendimentoProcedimentoHistorico).values({
+      escritorioId,
+      atendimentoId: fichaAtiva.id,
+      procedimentoId: consulta.id,
+      original: { quantidade: 2, valor: null, valor_total: "37.25" },
+    });
     const outroCliente = await criarCliente(db, escritorioId, {
       nome: "Cliente anterior fictício",
     });
@@ -209,6 +224,30 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
     await fichaLegada.press("Enter");
     await expect(ficha.getByText("Registro fictício da ficha legada.")).toBeVisible();
     await expect(ficha.getByText("Nota fictícia de outro cliente.")).toHaveCount(0);
+    const abaHistorico = ficha.getByRole("tab", { name: "Histórico" });
+    await ficha.getByRole("tab", { name: "Procedimentos" }).press("Enter");
+    await ficha.getByText("Procedimentos históricos", { exact: true }).press("Enter");
+    const procedimentosAntigos = ficha.getByRole("table", { name: "Procedimentos históricos da ficha" });
+    await expect(procedimentosAntigos.getByRole("cell", { name: "Ausente" })).toBeVisible();
+    await expect(procedimentosAntigos.getByRole("cell", { name: "R$ 37,25" })).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_FICHAS_LEGADAS === "1") {
+      const viewportInicial = page.viewportSize();
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900], ["tablet", 820, 900], ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme: nome === "tablet" ? "dark" : "light" });
+        await expect.poll(() => procedimentosAntigos.evaluate((tabela) => {
+          const area = tabela.parentElement;
+          return Boolean(area && area.scrollWidth <= area.clientWidth);
+        })).toBe(true);
+        await procedimentosAntigos.locator("..").screenshot({
+          path: info.outputPath(`procedimentos-ficha-historicos-${nome}.png`), animations: "disabled",
+        });
+      }
+      if (viewportInicial) await page.setViewportSize(viewportInicial);
+    }
+    await abaHistorico.press("Enter");
     if (process.env.CURCIOL_VISUAL_FICHAS_LEGADAS === "1") {
       const secao = ficha.getByRole("heading", { name: "Fichas históricas do legado" }).locator("..");
       const viewportInicial = page.viewportSize();

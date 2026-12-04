@@ -85,6 +85,7 @@ export const agendaAtendimento: Etapa = {
     "agendamento_historico",
     "bloqueio_historico",
     "agendamento_procedimento_historico",
+    "atendimento_procedimento_historico",
   ],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
@@ -94,6 +95,7 @@ export const agendaAtendimento: Etapa = {
     await preservarCompromissosHistoricos(tx, escritorio);
     await preservarBloqueiosHistoricos(tx, escritorio);
     await preservarProcedimentosHistoricos(tx, escritorio);
+    await preservarProcedimentosDasFichas(tx, escritorio);
     await recalcularTotaisAtendimento(tx, escritorio);
   },
 };
@@ -130,6 +132,25 @@ async function preservarProcedimentosHistoricos(tx: TransactionSql, escritorio: 
     delete from etl.quarentena q using public.agendamento_procedimento_historico h
     where h.escritorio_id = ${escritorio}::bigint
       and q.tabela = 'agendamento_procedimento' and q.legacy_id = h.id::text
+  `;
+}
+
+async function preservarProcedimentosDasFichas(tx: TransactionSql, escritorio: string) {
+  await tx`
+    insert into public.atendimento_procedimento_historico
+      (id, escritorio_id, atendimento_id, procedimento_id, original)
+    select l.id, a.escritorio_id, a.id, p.id, to_jsonb(l)
+    from legacy.atendimento_procedimento l
+    join public.atendimento a on a.escritorio_id = ${escritorio}::bigint and a.id = l.atendimento_id
+    join public.procedimento p on p.escritorio_id = a.escritorio_id and p.id = l.procedimento_id
+    join etl.quarentena q on q.tabela = 'atendimento_procedimento' and q.legacy_id = l.id::text
+    where not q.aceita and q.motivo = 'Dados inválidos ou referência ausente no destino.'
+      and (l.quantidade <= 0 or l.valor is null)
+  `;
+  await tx`
+    delete from etl.quarentena q using public.atendimento_procedimento_historico h
+    where h.escritorio_id = ${escritorio}::bigint
+      and q.tabela = 'atendimento_procedimento' and q.legacy_id = h.id::text
   `;
 }
 

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  foreignKey,
   index,
   jsonb,
   numeric,
@@ -190,6 +191,29 @@ export const atendimentoProcedimento = pgTable(
       "atendimento_procedimento_valores_ck",
       sql`${t.valor} >= 0 and ${t.valorTotal} >= 0`,
     ),
+  ],
+);
+
+export const atendimentoProcedimentoHistorico = pgTable(
+  "atendimento_procedimento_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioId(),
+    atendimentoId: id("atendimento_id").notNull(),
+    procedimentoId: id("procedimento_id").notNull(),
+    original: jsonb("original").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    foreignKey({
+      name: "atd_proc_hist_escritorio_fk",
+      columns: [t.escritorioId],
+      foreignColumns: [escritorio.id],
+    }),
+    referenciaLocal("atd_proc_hist_ficha_fk", t, t.atendimentoId, atendimento),
+    referenciaLocal("atd_proc_hist_catalogo_fk", t, t.procedimentoId, procedimento),
+    index("atd_proc_hist_ficha_idx").on(t.escritorioId, t.atendimentoId),
+    index("atd_proc_hist_catalogo_idx").on(t.escritorioId, t.procedimentoId),
   ],
 );
 
