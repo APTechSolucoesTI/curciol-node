@@ -81,6 +81,8 @@ O operador confirmou que o comportamento em produção é a referência de compa
 
 O reensaio com 42 migrações carregou as 11 etapas em 17 min 19 s. Foram confirmados no destino os 268 CEPs curtos originais, os 107 vínculos de atendimento e os 493 vínculos de origem financeira. Após aplicar novamente o aceite de acesso de PEND-103, a conferência manteve os totais e saldos conciliados, com 38 divergências de contagem, duas tabelas sem mapeamento e 1.518 ocorrências pendentes, incluindo 962 do acervo.
 
+O reensaio mais recente restaurou as 198 tabelas em PostgreSQL isolado e carregou as 11 etapas com a revisão `c3d6556`. Os tempos registrados somaram 16 minutos. A restauração levou 64 s, as 55 migrações levaram 25 s, a carga levou 830 s e a conferência levou 41 s. O relatório registrou 3.256 ocorrências aceitas, 969 pendentes e 11 diferenças de contagem. Contas, lançamentos, saldos, levantamentos, repasses e portal conferiram. As diferenças e o acervo adiado estão em PEND-104, PEND-108, PEND-110 e PEND-112.
+
 ## Verificações antes de liberar o tráfego
 
 - [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.
