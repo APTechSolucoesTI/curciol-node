@@ -60,7 +60,7 @@ Convenções do legado: booleanos como `char(1)` — atenção, há **dois padr�
 Relacionamentos: 1:N agendamento, bloqueio, compromisso, agenda_excecao (ON DELETE CASCADE), agenda_profissional, convidado, convidado_compromisso.
 
 ### 2.2 `agenda_profissional` — `AgendaProfissional` (`schema:73-78`)
-N:N agenda × pessoa (profissionais "relacionados", além do dono). Campos: `profissional_id` FK pessoa, `agenda_id` FK agenda, `fl_manipula_atendimento` char(1) S/N default 'N' (sem regra encontrada que o leia no escopo). Define **quem enxerga a agenda** (ver seção 7).
+N:N agenda × pessoa (profissionais "relacionados", além do dono). Campos: `profissional_id` FK pessoa, `agenda_id` FK agenda, `fl_manipula_atendimento` char(1) S/N default 'N'. O vínculo define **quem enxerga a agenda** (seção 7). O indicador é consultado por `AtendimentoService.php:5-19` para permitir a manipulação da ficha, conforme a [regra de acesso à ficha no relatório 03](03-atendimento-formularios.md#4-regras-de-negócio).
 
 ### 2.3 `agendamento` — `Agendamento` (`app/model/Agendamento.php`, `schema:90-111`)
 | Campo | Tipo | Obrig. | Default | Significado |
@@ -479,7 +479,7 @@ Não há integração de vídeo (Jitsi removido, commit f8dde3e). Nenhum arquivo
 - **D-06 Convidados nas repetições.** As repetições não levam as agendas convidadas. É intencional?
 - **D-07 "Todos os dias úteis" e feriados.** Hoje ignora feriados (só seg–sex). Deve considerar o calendário de feriados (há feriados no módulo de prazos, 04)?
 - **D-08 Atendimento valor_total.** Deve ser a soma dos totais (valor × quantidade) ou dos valores unitários, como hoje?
-- **D-09 Campos sem uso aparente.** `agenda.publica`, `agenda.visualizacao_inicial`, `agenda_profissional.fl_manipula_atendimento`, `bloqueio.horario_bloqueio_original`, `agendamento.ativo`: podem ser descartados ou têm uso planejado (agenda pública/online)?
+- **D-09 Campos sem uso aparente.** `agenda.publica`, `agenda.visualizacao_inicial`, `bloqueio.horario_bloqueio_original`, `agendamento.ativo`: podem ser descartados ou têm uso planejado (agenda pública/online)?
 - **D-10 Novo agendamento em qualquer agenda da unidade.** A criação lista todas as agendas da unidade (e convidadas de qualquer unidade), enquanto edição e calendário só as do usuário. Qual é a regra desejada?
 
 ## 13. Inventário de arquivos analisados

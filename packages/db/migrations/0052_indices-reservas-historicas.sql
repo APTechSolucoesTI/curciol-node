@@ -1,0 +1,2 @@
+CREATE INDEX "agendamento_hist_cliente_idx" ON "agendamento_historico" USING btree ("escritorio_id","cliente_id");--> statement-breakpoint
+CREATE INDEX "agendamento_hist_estado_idx" ON "agendamento_historico" USING btree ("escritorio_id","estado_agenda_id");

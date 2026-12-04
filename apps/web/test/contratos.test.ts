@@ -74,7 +74,7 @@ it("13/RN-SEG-001 05/RN-CTR-040: exige sessão e programa e oculta contratos de 
   expect((await chamar(api, "registro", [id])).status).toBe(404);
 });
 
-it("13/RN-SEG-001: protege as operações de contratos, documentos e financeiro por ação e escritório", async () => {
+it("13/RN-SEG-001 13/RN-SEG-002: protege as operações de contratos, documentos e financeiro por ação e escritório", async () => {
   const { sessao, cliente, outroContrato } = await preparar();
   const profissional = await criarProfissional(
     dbTeste,

@@ -591,7 +591,7 @@ export function criarApiProcessos(
     ) => Promise<unknown>,
   ) =>
     rota<typeof objeto, Params>(
-      { entrada: objeto, resolverSessao },
+      { permissao: null, entrada: objeto, resolverSessao },
       async (ctx, dados, _request, params) => {
         if (!params) return desconhecido();
         try {

@@ -24,7 +24,7 @@ async function chaveDaLista(params?: Promise<{ listKey: string }>) {
 
 export function criarLeituraDePreferencia(resolverSessao?: ResolverSessao) {
   return rota<undefined, { listKey: string }>(
-    { resolverSessao },
+    { permissao: null, resolverSessao },
     async (ctx, _, __, recursos) =>
       lerPreferenciaLista(ctx, await chaveDaLista(recursos?.params)),
   );
@@ -32,7 +32,7 @@ export function criarLeituraDePreferencia(resolverSessao?: ResolverSessao) {
 
 export function criarGravacaoDePreferencia(resolverSessao?: ResolverSessao) {
   return rota<typeof preferenciaListaSchema, { listKey: string }>(
-    { entrada: preferenciaListaSchema, resolverSessao },
+    { permissao: null, entrada: preferenciaListaSchema, resolverSessao },
     async (ctx, config, _, recursos) =>
       salvarPreferenciaLista(ctx, await chaveDaLista(recursos?.params), config),
   );

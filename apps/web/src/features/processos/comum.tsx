@@ -132,6 +132,7 @@ export function usarConsulta(
 
 export function TabelaProcessual<T extends { id: string }>({
   nome,
+  listKey = nome,
   colunas,
   fonte,
   consulta,
@@ -141,6 +142,7 @@ export function TabelaProcessual<T extends { id: string }>({
   cursor = false,
 }: {
   nome: string;
+  listKey?: string;
   colunas: ColunaDef<T>[];
   fonte: ReturnType<typeof usarConsulta>;
   consulta: ReturnType<
@@ -164,7 +166,7 @@ export function TabelaProcessual<T extends { id: string }>({
     return <NoPermissionState />;
   return (
     <ConfigurableTable
-      listKey={nome}
+      listKey={listKey}
       ariaLabel={nome}
       columns={colunas}
       getRowId={(item) => item.id}

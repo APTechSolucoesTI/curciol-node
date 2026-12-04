@@ -239,13 +239,19 @@ export function salvarRequisicao(
           eq(requisicaoPagamento.escritorioId, escritorioId),
           eq(requisicaoPagamento.processoId, principal.id),
           eq(requisicaoPagamento.tiposRequisicaoPagamentoId, tipo.id),
+          eq(requisicaoPagamento.historica, false),
         ),
       );
-    if (outro && outro.id !== antigo?.id)
+    const mesmaOrigemHistorica =
+      antigo?.historica === true &&
+      antigo.processoId === principal.id &&
+      antigo.tiposRequisicaoPagamentoId === tipo.id;
+    if (outro && outro.id !== antigo?.id && !mesmaOrigemHistorica)
       throw conflito("Já existe uma requisição desse tipo para o processo.");
     const campos = {
       processoId: principal.id,
       tiposRequisicaoPagamentoId: tipo.id,
+      historica: mesmaOrigemHistorica,
     };
     const [requisicao] = antigo
       ? await tx

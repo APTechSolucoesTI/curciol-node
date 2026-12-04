@@ -3,6 +3,7 @@ import {
   extrato,
   lancamento,
   lotePagamento,
+  lotePagamentoItemHistorico,
 } from "@curciol/db/schema";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -77,21 +78,44 @@ it("06/RN-FIN-060 06/RN-FIN-071 06/RN-FIN-075: ignora cancelada, baixa o saldo 6
     quantidade: 2,
     pessoaId: null,
   });
+  const [itemHistorico] = await dbTeste
+    .insert(lotePagamentoItemHistorico)
+    .values({
+      escritorioId,
+      lotePagamentoId: lote.id,
+      lancamentoId: 920n,
+      extratoId: 921n,
+      valor: "24.30",
+    })
+    .returning();
   const vista = await obterLoteExtrato(ctx, lote.id);
+  expect(vista.itensHistoricos).toEqual([
+    {
+      id: itemHistorico.id,
+      lancamentoId: 920n,
+      extratoId: 921n,
+      valor: "24.30",
+    },
+  ]);
+  expect(vista.resumo).toMatchObject({ quantidade: 2, entradaValor: "700.00" });
   expect(vista.linhas.map((linha) => linha.movimento.entradaValor)).toEqual([
     "600.00",
     "100.00",
   ]);
   expect(vista.linhas[0].movimento.historico).toContain(" - Conferência");
-  expect(
-    (await obterLoteExtrato(ctx, lote.id, cliente.id)).linhas,
-  ).toMatchObject([{ pessoaId: cliente.id }]);
+  expect(await obterLoteExtrato(ctx, lote.id, cliente.id)).toMatchObject({
+    linhas: [{ pessoaId: cliente.id }],
+    itensHistoricos: [],
+  });
   expect(await parcelas(escritorioId, a.id)).toMatchObject([
     { id: cancelada.id, dtPagamento: null },
     { id: aberta.id, dtPagamento: dadosBaixa.dataBaixa, valorTotal: "1000.00" },
   ]);
   expect(await saldo(escritorioId, principal.id)).toEqual(["0.00", "1100.00"]);
   await desfazerLote(ctx, "receber", lote.id, "Revisão");
+  expect((await obterLoteExtrato(ctx, lote.id)).itensHistoricos).toEqual(
+    vista.itensHistoricos,
+  );
   expect((await parcelas(escritorioId, a.id))[1]).toMatchObject({
     dtPagamento: null,
     saldo: "600.00",

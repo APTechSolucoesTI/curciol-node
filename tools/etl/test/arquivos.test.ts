@@ -10,7 +10,11 @@ import {
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { copiarArquivoLegado, abrirAcervo } from "../src/acervo-legado.ts";
+import {
+  abrirAcervo,
+  caminhosDocumentoLegado,
+  copiarArquivoLegado,
+} from "../src/acervo-legado.ts";
 
 async function comAcervo(
   testar: (legado: string, destino: string, base: string) => Promise<void>,
@@ -31,6 +35,34 @@ async function comAcervo(
 }
 
 describe("acervo legado", () => {
+  it("usa o mesmo nome-base para os arquivos DOCX e PDF gerados pelo PHP", () => {
+    expect(caminhosDocumentoLegado("files/termo.v2")).toEqual({
+      docx: "files/termo.v2.docx",
+      pdf: "files/termo.v2.pdf",
+    });
+    expect(caminhosDocumentoLegado("files/termo.DOCX")).toEqual({
+      docx: "files/termo.DOCX",
+      pdf: "files/termo.pdf",
+    });
+  });
+
+  it("encontra componentes de caminho com a mesma normalização Unicode", async () => {
+    await comAcervo(async (legado, destino) => {
+      const pasta = join(legado, "files", "Aco\u0301rdãos");
+      const pdf = Buffer.from("%PDF-1.4\n% documento fictício\n");
+      await mkdir(pasta);
+      await writeFile(join(pasta, "pec\u0327a.pdf"), pdf);
+      const acervo = await abrirAcervo(legado, destino);
+      const registro = await copiarArquivoLegado(acervo, {
+        escritorio: "4",
+        caminho: "files/Acórdãos/peça.pdf",
+        destino: "pdf",
+      }, () => undefined);
+      expect(registro).toMatchObject({ mime: "application/pdf", tamanho: pdf.length });
+      expect(await readFile(join(destino, registro!.caminho))).toEqual(pdf);
+    });
+  });
+
   it("copia conteúdo com SHA-256 e usa o mesmo caminho ao reprocessar", async () => {
     await comAcervo(async (legado, destino) => {
       const pdf = Buffer.from("%PDF-1.4\n% documento fictício\n");

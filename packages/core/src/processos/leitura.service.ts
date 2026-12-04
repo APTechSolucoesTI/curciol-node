@@ -11,7 +11,9 @@ import {
   pessoa,
   processo,
   processoPublicacoes,
+  processoPublicacoesHistorico,
   processoVinculo,
+  processoVinculoHistorico,
   publicacao,
   publicacaoEtapa,
   publicacaoMovimentacao,
@@ -296,37 +298,43 @@ export async function detalharProcesso(
     .where(and(eq(processo.escritorioId, esc), eq(processo.id, idProcesso)));
   const pais = alias(processo, "pais");
   const filhos = alias(processo, "filhos");
-  const [vinculos, contrapartes, linha, visibilidade, publicacoes] =
-    await Promise.all([
-      ctx.db
-        .select({
-          id: processoVinculo.id,
-          principalId: pais.id,
-          principal: pais.numeroCnjNumero,
-          incidenteId: filhos.id,
-          incidente: filhos.numeroCnjNumero,
-        })
-        .from(processoVinculo)
-        .innerJoin(
-          pais,
-          and(
-            eq(pais.escritorioId, esc),
-            eq(pais.id, processoVinculo.processoPrincipalId),
-          ),
-        )
-        .innerJoin(
-          filhos,
-          and(
-            eq(filhos.escritorioId, esc),
-            eq(filhos.id, processoVinculo.processoIncidenteId),
-          ),
-        )
-        .where(
-          and(
-            eq(processoVinculo.escritorioId, esc),
-            or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
-          ),
+  const vinculosDaFicha = (
+    tabela: typeof processoVinculo | typeof processoVinculoHistorico,
+    historico: boolean,
+  ) =>
+    ctx.db
+      .select({
+        id: tabela.id,
+        principalId: pais.id,
+        principal: pais.numeroCnjNumero,
+        incidenteId: filhos.id,
+        incidente: filhos.numeroCnjNumero,
+        historico: sql<boolean>`${historico}::boolean`.as("historico"),
+      })
+      .from(tabela)
+      .innerJoin(
+        pais,
+        and(eq(pais.escritorioId, esc), eq(pais.id, tabela.processoPrincipalId)),
+      )
+      .innerJoin(
+        filhos,
+        and(
+          eq(filhos.escritorioId, esc),
+          eq(filhos.id, tabela.processoIncidenteId),
         ),
+      )
+      .where(
+        and(
+          eq(tabela.escritorioId, esc),
+          or(eq(pais.id, idProcesso), eq(filhos.id, idProcesso)),
+        ),
+      );
+  const historico = processoPublicacoesHistorico;
+  const [vinculos, contrapartes, linha, visibilidade, publicacoes, eventosHistoricos] =
+    await Promise.all([
+      vinculosDaFicha(processoVinculo, false).unionAll(
+        vinculosDaFicha(processoVinculoHistorico, true),
+      ),
       ctx.db
         .select({ id: pessoa.id, nome: pessoa.nome })
         .from(contraparte)
@@ -401,6 +409,35 @@ export async function detalharProcesso(
             )
             .limit(100)
         : [],
+      ctx.db
+        .select({
+          id: historico.id,
+          publicacaoId: historico.publicacaoId,
+          andamentoId: historico.andamentoId,
+          titulo: sql<string | null>`coalesce(${publicacao.titulo}, ${andamento.titulo})`,
+          etapa: publicacaoEtapa.etapaNome,
+          data: historico.dateLog,
+          complemento: historico.complemento,
+        })
+        .from(historico)
+        .innerJoin(publicacaoEtapa, and(
+          eq(publicacaoEtapa.escritorioId, esc),
+          eq(publicacaoEtapa.id, historico.publicacaoEtapaId),
+        ))
+        .leftJoin(andamento, and(
+          eq(andamento.escritorioId, esc),
+          eq(andamento.id, historico.andamentoId),
+        ))
+        .leftJoin(publicacao, and(
+          eq(publicacao.escritorioId, esc),
+          eq(publicacao.id, historico.publicacaoId),
+        ))
+        .where(and(
+          eq(historico.escritorioId, esc),
+          eq(historico.processoId, idProcesso),
+          incluirPublicacoes ? undefined : isNotNull(historico.andamentoId),
+        ))
+        .orderBy(sql`${historico.dateLog} desc nulls last`, desc(historico.id)),
     ]);
   return {
     registro,
@@ -410,6 +447,7 @@ export async function detalharProcesso(
     andamentos: linha,
     visibilidade,
     publicacoes,
+    eventosHistoricos,
   };
 }
 
@@ -687,6 +725,7 @@ export async function listarRequisicoes(
       devedor: sql<string>`${devedor.nome}`.as("devedor"),
       tipo: sql<string>`${tiposRequisicaoPagamento.nome}`.as("tipo"),
       status: sql<string>`${statusRequisicaoPagamento.nome}`.as("status"),
+      historica: requisicaoPagamento.historica,
       dataBase: requisicaoPagamentoCliente.dataBase,
       valor: requisicaoPagamentoCliente.valor,
     })

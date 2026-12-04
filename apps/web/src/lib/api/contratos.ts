@@ -897,7 +897,7 @@ export function criarApiContratos(
     ) => Promise<unknown>,
   ) =>
     rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, request, chamada) => {
         if (!chamada) return naoEncontrado();
         try {

@@ -393,6 +393,12 @@ function LoteQuitacao({
 }
 
 type LoteDetalhe = {
+  itensHistoricos: {
+    id: string;
+    lancamentoId: string;
+    extratoId: string;
+    valor: string;
+  }[];
   lote: Registro;
   resumo: Registro;
   linhas: {
@@ -504,6 +510,45 @@ function DetalheLote({
           </div>
           {!dados.linhas.length && (
             <EmptyState title="Nenhum movimento no lote" />
+          )}
+          {!filtro && dados.itensHistoricos.length > 0 && (
+            <details className="rounded-lg border p-3">
+              <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                Referências históricas ({dados.itensHistoricos.length})
+              </summary>
+              <p className="my-2 text-sm text-muted-foreground">
+                Lançamentos e extratos ausentes na cópia do legado. Os valores
+                originais ficam disponíveis para consulta.
+              </p>
+              <div className="overflow-x-auto">
+                <Table aria-label="Referências históricas do lote">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Lançamento</TableHead>
+                      <TableHead>Extrato</TableHead>
+                      <TableHead className="text-right">
+                        Valor original
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dados.itensHistoricos.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-mono">
+                          {item.lancamentoId}
+                        </TableCell>
+                        <TableCell className="font-mono">
+                          {item.extratoId}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {moeda(item.valor)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </details>
           )}
           <div className="flex flex-wrap gap-2">
             {acoes.compensar && (

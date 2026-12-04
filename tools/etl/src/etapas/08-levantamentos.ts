@@ -32,7 +32,16 @@ export const levantamentos: Etapa = {
       await copiarTabela(
         tx,
         origem === "parceria_levantamento_participante"
-          ? { origem, renomear: { recebe_residuo: "recebe_diferenca" } }
+          ? {
+              origem,
+              renomear: { recebe_residuo: "recebe_diferenca" },
+              substituir: {
+                percentual: (tx) => tx`l.percentual / 100`,
+                percentual_antes: (tx) => tx`l.percentual_antes / 100`,
+                percentual_entre: (tx) => tx`l.percentual_entre / 100`,
+                percentual_depois: (tx) => tx`l.percentual_depois / 100`,
+              },
+            }
           : { origem },
         escritorio,
       );

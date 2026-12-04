@@ -2,7 +2,9 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  foreignKey,
   index,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -21,7 +23,7 @@ import {
   identidade,
   referenciaLocal,
 } from "./_comum.ts";
-import { agendamento, procedimento } from "./agenda.ts";
+import { agendamento, agendamentoHistorico, procedimento } from "./agenda.ts";
 import { contrato } from "./contratos.ts";
 import { modeloDocumento } from "./documentos.ts";
 import { pessoa } from "./pessoas.ts";
@@ -96,6 +98,35 @@ export const atendimento = pgTable(
   ],
 );
 
+export const atendimentoFichaHistorica = pgTable(
+  "atendimento_ficha_historica",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    clienteId: id("cliente_id").notNull(),
+    agendamentoId: id("agendamento_id"),
+    agendamentoHistoricoId: id("agendamento_historico_id"),
+    atendimentoAtivoId: id("atendimento_ativo_id"),
+    original: jsonb("original").notNull(),
+    historicos: jsonb("historicos").notNull(),
+    procedimentos: jsonb("procedimentos").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("ficha_hist_cliente_fk", t, t.clienteId, pessoa),
+    referenciaLocal("ficha_hist_agendamento_fk", t, t.agendamentoId, agendamento),
+    referenciaLocal("ficha_hist_reserva_fk", t, t.agendamentoHistoricoId, agendamentoHistorico),
+    index("ficha_hist_agendamento_idx").on(t.escritorioId, t.agendamentoId),
+    index("ficha_hist_reserva_idx").on(t.escritorioId, t.agendamentoHistoricoId),
+    index("ficha_hist_cliente_idx").on(t.escritorioId, t.clienteId),
+    check(
+      "ficha_hist_origem_ck",
+      sql`(${t.agendamentoId} is null) = (${t.atendimentoAtivoId} is null)
+        and (${t.agendamentoHistoricoId} is null or ${t.agendamentoId} is null)`,
+    ),
+  ],
+);
+
 export const atendimentoHistorico = pgTable(
   "atendimento_historico",
   {
@@ -160,6 +191,29 @@ export const atendimentoProcedimento = pgTable(
       "atendimento_procedimento_valores_ck",
       sql`${t.valor} >= 0 and ${t.valorTotal} >= 0`,
     ),
+  ],
+);
+
+export const atendimentoProcedimentoHistorico = pgTable(
+  "atendimento_procedimento_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioId(),
+    atendimentoId: id("atendimento_id").notNull(),
+    procedimentoId: id("procedimento_id").notNull(),
+    original: jsonb("original").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    foreignKey({
+      name: "atd_proc_hist_escritorio_fk",
+      columns: [t.escritorioId],
+      foreignColumns: [escritorio.id],
+    }),
+    referenciaLocal("atd_proc_hist_ficha_fk", t, t.atendimentoId, atendimento),
+    referenciaLocal("atd_proc_hist_catalogo_fk", t, t.procedimentoId, procedimento),
+    index("atd_proc_hist_ficha_idx").on(t.escritorioId, t.atendimentoId),
+    index("atd_proc_hist_catalogo_idx").on(t.escritorioId, t.procedimentoId),
   ],
 );
 

@@ -164,12 +164,13 @@ export async function atualizarPorConta(
   deps: Pick<DependenciasRequisicao, "conferirFinanceiro">,
 ) {
   if (conta.tipo !== "receber" || conta.requisicaoPagamentoId === null) return;
+  const escritorioId = BigInt(ctx.escritorioId);
   const [credor] = await tx
     .select()
     .from(requisicaoPagamentoCliente)
     .where(
       and(
-        eq(requisicaoPagamentoCliente.escritorioId, BigInt(ctx.escritorioId)),
+        eq(requisicaoPagamentoCliente.escritorioId, escritorioId),
         eq(
           requisicaoPagamentoCliente.requisicaoPagamentoId,
           conta.requisicaoPagamentoId,

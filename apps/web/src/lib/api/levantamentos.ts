@@ -458,7 +458,7 @@ function rotaDePagamento(
         return { desfeito: true };
       })(request);
   }
-  return rota({ resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
 }
 
 function rotaDeParceria(
@@ -556,7 +556,7 @@ function rotaDeParceria(
         return { excluida: true };
       },
     )(request);
-  return rota({ resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
 }
 
 function rotaDeRepasse(
@@ -606,7 +606,7 @@ function rotaDeRepasse(
       },
       (ctx, dados) => gerarRelatorioRepasses(ctx, formato, dados),
     )(request);
-  return rota({ resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
 }
 
 export function criarApiLevantamentos(resolverSessao?: ResolverSessao) {
@@ -619,7 +619,7 @@ export function criarApiLevantamentos(resolverSessao?: ResolverSessao) {
         return rotaDeParceria(metodo, caminho, request, resolverSessao);
       if (recurso === "repasses")
         return rotaDeRepasse(metodo, caminho, request, resolverSessao);
-      return rota({ resolverSessao }, async () => desconhecido())(request);
+      return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
     };
   return { GET: atender("GET"), POST: atender("POST") };
 }

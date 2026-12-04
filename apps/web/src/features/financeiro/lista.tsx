@@ -467,22 +467,27 @@ export function ListaFinanceira({
         header: "Situação",
         enableSorting: false,
         cell: ({ row }) => (
-          <StatusBadge
-            status={
-              row.original.cancelada
-                ? "default"
-                : row.original.quitada
-                  ? "success"
-                  : "info"
-            }
-            label={
-              row.original.cancelada
-                ? "Cancelada"
-                : row.original.quitada
-                  ? "Quitada"
-                  : "Em aberto"
-            }
-          />
+          <div className="flex flex-col items-start gap-1">
+            <StatusBadge
+              status={
+                row.original.cancelada
+                  ? "default"
+                  : row.original.quitada
+                    ? "success"
+                    : "info"
+              }
+              label={
+                row.original.cancelada
+                  ? "Cancelada"
+                  : row.original.quitada
+                    ? "Quitada"
+                    : "Em aberto"
+              }
+            />
+            {row.original.historica === true && (
+              <StatusBadge status="info" label="Histórica" />
+            )}
+          </div>
         ),
       },
     );

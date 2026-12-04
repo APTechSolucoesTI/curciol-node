@@ -55,6 +55,30 @@ it("01/RN-PES-050: cria estado, cidade e cache uma vez para consultas concorrent
   expect(consulta).not.toHaveBeenCalled();
 });
 
+it("01/RN-PES-050: o CEP brasileiro usa o Maranhão quando a sigla também identifica Massachusetts", async () => {
+  await dbTeste
+    .insert(estado)
+    .values({ sigla: "MA", nome: "Massachusetts", exterior: true });
+  const local = {
+    ...endereco,
+    codigoIbge: "2111300",
+    cidade: "São Luís",
+    uf: "MA",
+  };
+  const resultado = await consultarCepCadastro(
+    dbTeste,
+    criarBrasilApiFake({ ceps: { [cep]: local } }),
+    cep,
+  );
+  expect(resultado).toMatchObject({ cidadeId: expect.any(BigInt) });
+  const ufs = await dbTeste
+    .select({ id: cidade.id, nome: estado.nome })
+    .from(cidade)
+    .innerJoin(estado, eq(estado.id, cidade.estadoId))
+    .where(eq(cidade.codigoIbge, local.codigoIbge));
+  expect(ufs).toEqual([{ id: resultado?.cidadeId, nome: "Maranhão" }]);
+});
+
 it("01/RN-PES-050: resposta fora do ar, inválida ou excessiva retorna null sem alterar o cache", async () => {
   for (const transporte of [
     vi.fn(async () => {

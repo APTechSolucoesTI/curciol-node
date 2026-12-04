@@ -2,6 +2,7 @@ import {
   despacharMensagens,
   type AdaptadoresSaida,
 } from "@curciol/core/outbox";
+import { expurgarLogs } from "@curciol/core/auditoria";
 import { processarFilaELimparApchat } from "@curciol/core/mensageria/fila-contatos";
 import { processarLembretesAgendados } from "@curciol/core/mensageria/lembretes";
 import { vigiarRespostasApchat } from "@curciol/core/mensageria/respostas";
@@ -22,6 +23,14 @@ export function registrarJobs(
   agendador.registrarJob(jobConferirSaldos);
   agendador.registrarJob(jobConverterDocumentos);
   agendador.registrarJob(jobExpurgarConversoes);
+  agendador.registrarJob({
+    nome: "auditoria.expurgar-logs",
+    cron: "0 3 * * *",
+    async executar({ db, agora }) {
+      const { acessos, alteracoes } = await expurgarLogs(db, agora);
+      return `Registros de acesso removidos: ${acessos}. Alterações removidas: ${alteracoes}.`;
+    },
+  });
   agendador.registrarJob({
     nome: "apmail.consultas",
     cron: "*/2 * * * * *",

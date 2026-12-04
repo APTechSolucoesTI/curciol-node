@@ -69,7 +69,7 @@ function conferirSecao(recebida: string, caminho: string) {
 export function criarApiCadastrosGerais(resolverSessao?: ResolverSessao) {
   return {
     listar: rota<typeof filtros, Params>(
-      { resolverSessao, entrada: filtros },
+      { permissao: null, resolverSessao, entrada: filtros },
       async (ctx, q, _, recursos) => {
         const { secao, programa } = await autorizar(ctx, recursos, "ver");
         return {
@@ -83,7 +83,7 @@ export function criarApiCadastrosGerais(resolverSessao?: ResolverSessao) {
       },
     ),
     criar: rota<typeof schemaCadastroGeral, Params>(
-      { resolverSessao, entrada: schemaCadastroGeral },
+      { permissao: null, resolverSessao, entrada: schemaCadastroGeral },
       async (ctx, entrada, _, recursos) => {
         const { secao } = await autorizar(ctx, recursos, "criar");
         conferirSecao(entrada.secao, secao);
@@ -95,14 +95,14 @@ export function criarApiCadastrosGerais(resolverSessao?: ResolverSessao) {
       },
     ),
     ler: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, __, recursos) => {
         const { secao, id } = await autorizar(ctx, recursos, "ver");
         return lerCadastroGeral(ctx, secao, codigo(id));
       },
     ),
     editar: rota<typeof schemaCadastroGeral, Params>(
-      { resolverSessao, entrada: schemaCadastroGeral },
+      { permissao: null, resolverSessao, entrada: schemaCadastroGeral },
       async (ctx, entrada, _, recursos) => {
         const { secao, id } = await autorizar(ctx, recursos, "editar");
         conferirSecao(entrada.secao, secao);
@@ -110,14 +110,14 @@ export function criarApiCadastrosGerais(resolverSessao?: ResolverSessao) {
       },
     ),
     inativar: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, __, recursos) => {
         const { secao, id } = await autorizar(ctx, recursos, "excluir");
         return inativarCadastroGeral(ctx, secao, codigo(id));
       },
     ),
     opcoes: rota<typeof opcoes, Params>(
-      { resolverSessao, entrada: opcoes },
+      { permissao: null, resolverSessao, entrada: opcoes },
       async (ctx, entrada, _, recursos) => {
         const { secao } = await autorizar(ctx, recursos, "ver");
         return opcoesCadastrosGerais(ctx, secao, entrada.q);

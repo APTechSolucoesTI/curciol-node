@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import { criarDb } from "../packages/db/src/client.ts";
-import { contaCaixa, tipoContaCaixa } from "../packages/db/src/schema/index.ts";
+import {
+  conta,
+  contaCaixa,
+  extrato as tabelaExtrato,
+  lotePagamento,
+  lotePagamentoItem,
+  lotePagamentoItemHistorico,
+  tipoContaCaixa,
+} from "../packages/db/src/schema/index.ts";
 import { semearFinanceiro } from "../packages/db/src/seed/financeiro.ts";
 import {
   criarCliente,
@@ -56,7 +64,9 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   const listaInicial = aguardarConsulta(caminhoLista);
   await page.goto("/financeiro/contas-a-receber");
   await listaInicial;
-  const opcoes = aguardarConsulta(/^\/api\/financeiro\/contas-a-receber\/opcoes$/);
+  const opcoes = aguardarConsulta(
+    /^\/api\/financeiro\/contas-a-receber\/opcoes$/,
+  );
   await page.getByRole("button", { name: "Nova conta" }).click();
   await opcoes;
   const painel = page.getByRole("dialog", { name: "Nova conta", exact: true });
@@ -137,10 +147,132 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
       (await arquivo.body()).subarray(0, assinatura.length).toString("ascii"),
     ).toBe(assinatura);
   }
-  const dashboard = aguardarConsulta(/^\/api\/financeiro\/dashboard-contas-caixa$/);
+  const dashboard = aguardarConsulta(
+    /^\/api\/financeiro\/dashboard-contas-caixa$/,
+  );
   await page.goto("/dashboard/contas-caixa");
   await dashboard;
   await expect(
     page.getByText("R$ 30,00", { exact: true }).first(),
   ).toBeVisible();
+
+  const dbHistorico = criarDb(urlBancoE2e());
+  let idHistorico: bigint;
+  let idLote: bigint;
+  try {
+    const [historica] = await dbHistorico
+      .update(conta)
+      .set({ historica: true })
+      .where(
+        and(
+          eq(conta.escritorioId, escritorioId),
+          eq(conta.descricao, "Serviço em três parcelas"),
+        ),
+      )
+      .returning({ id: conta.id });
+    idHistorico = historica.id;
+    idLote = await dbHistorico.transaction(async (tx) => {
+      const [movimento] = await tx
+        .select()
+        .from(tabelaExtrato)
+        .where(eq(tabelaExtrato.escritorioId, escritorioId));
+      if (!movimento?.lancamentoId)
+        throw new Error("Movimento de teste sem lançamento");
+      const [lote] = await tx
+        .insert(lotePagamento)
+        .values({
+          escritorioId,
+          dataPagamento: movimento.dataLancamento,
+          quantidade: 1,
+          total: "30.00",
+        })
+        .returning();
+      await tx
+        .update(tabelaExtrato)
+        .set({ lotePagamentoId: lote.id })
+        .where(
+          and(
+            eq(tabelaExtrato.escritorioId, escritorioId),
+            eq(tabelaExtrato.id, movimento.id),
+          ),
+        );
+      await tx.insert(lotePagamentoItem).values({
+        escritorioId,
+        lotePagamentoId: lote.id,
+        lancamentoId: movimento.lancamentoId,
+        extratoId: movimento.id,
+        valor: "30.00",
+      });
+      await tx.insert(lotePagamentoItemHistorico).values({
+        escritorioId,
+        lotePagamentoId: lote.id,
+        lancamentoId: 920n,
+        extratoId: 921n,
+        valor: "24.30",
+      });
+      return lote.id;
+    });
+  } finally {
+    await dbHistorico.$client.end({ timeout: 2 });
+  }
+  for (const largura of [1440, 820, 390]) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.emulateMedia({
+      colorScheme: largura === 1440 ? "light" : "dark",
+    });
+    const carregar = aguardarConsulta(caminhoLista);
+    await page.goto("/financeiro/contas-a-receber");
+    await carregar;
+    await expect(page.getByText("Histórica", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("checkbox", {
+        name: `Selecionar registro ${idHistorico}`,
+      }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", { name: "Serviço em três parcelas" })
+      .press("Enter");
+    await expect(detalhe.getByText("Conta importada do legado.")).toBeVisible();
+    await expect(
+      detalhe.getByRole("heading", { name: "Parcela 1", exact: true }),
+    ).toBeVisible();
+    await expect(
+      detalhe.getByRole("button", { name: "Editar conta" }),
+    ).toBeVisible();
+    await expect(
+      detalhe.getByRole("button", { name: /^Quitar parcialmente parcela/ }),
+    ).toHaveCount(3);
+    if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
+      await page.screenshot({
+        path: test.info().outputPath(`conta-historica-${largura}.png`),
+        animations: "disabled",
+      });
+    const carregarExtrato = aguardarConsulta(/^\/api\/financeiro\/extrato$/);
+    await page.goto("/financeiro/extrato");
+    await carregarExtrato;
+    await page
+      .getByRole("button", { name: `Ver lote ${idLote}` })
+      .press("Enter");
+    const lote = page.getByRole("dialog", { name: "Ver lote" });
+    const referencias = lote.getByText("Referências históricas (1)", {
+      exact: true,
+    });
+    const historico = lote.getByRole("table", {
+      name: "Referências históricas do lote",
+    });
+    await expect(lote.getByText("1 movimentação(ões)")).toBeVisible();
+    await expect(historico).toBeHidden();
+    await referencias.press("Enter");
+    await expect(historico.getByRole("cell", { name: "920" })).toBeVisible();
+    await expect(historico.getByRole("cell", { name: "921" })).toBeVisible();
+    await expect(historico.getByRole("cell", { name: "R$ 24,30" })).toBeVisible();
+    await expect(
+      lote.getByRole("checkbox", { name: /^Selecionar movimento/ }),
+    ).toHaveCount(1);
+    if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
+      await page.screenshot({
+        path: test.info().outputPath(`lote-historico-${largura}.png`),
+        animations: "disabled",
+      });
+  }
 });

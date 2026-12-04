@@ -233,6 +233,48 @@ it("01/RN-PES-031, 01/RN-PES-032, 01/RN-PES-033 e 01/RN-PES-034: profissional ex
   ).toEqual([]);
 });
 
+it("01/RN-PES-052: edita o cadastro preservando o CEP que já existia no legado", async () => {
+  const ctx = await contexto();
+  const { pessoaId } = await salvarPessoa(ctx, ana);
+  const endereco = {
+    cidadeId: 1n,
+    cep: "1234567",
+    rua: "Rua A",
+    bairro: "Centro",
+    numero: "10",
+    principal: true,
+  };
+  const [anterior] = await dbTeste
+    .insert(pessoaEndereco)
+    .values({
+      ...endereco,
+      pessoaId,
+      escritorioId: BigInt(ctx.escritorioId),
+    })
+    .returning();
+  await expect(
+    salvarPessoa(ctx, { ...ana, id: pessoaId, enderecos: [endereco] }),
+  ).rejects.toMatchObject({ codigo: "endereco_invalido" });
+  await expect(
+    salvarPessoa(ctx, {
+      ...ana,
+      id: pessoaId,
+      enderecos: [{ ...endereco, id: anterior.id, cep: "1" }],
+    }),
+  ).rejects.toMatchObject({ codigo: "endereco_invalido" });
+  await salvarPessoa(ctx, {
+    ...ana,
+    id: pessoaId,
+    enderecos: [{ ...endereco, id: anterior.id, numero: "11" }],
+  });
+  expect(
+    await dbTeste
+      .select()
+      .from(pessoaEndereco)
+      .where(eq(pessoaEndereco.pessoaId, pessoaId)),
+  ).toMatchObject([{ cep: "1234567", numero: "11" }]);
+});
+
 it("01/RN-PES-052: grade com endereço exige exatamente um principal", async () => {
   const ctx = await contexto();
   const endereco = {

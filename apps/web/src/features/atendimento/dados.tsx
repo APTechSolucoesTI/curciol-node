@@ -9,6 +9,7 @@ import {
   StatusBadge,
 } from "@curciol/ui";
 import { useEffect, useState, type ReactNode } from "react";
+import type { ProcedimentoHistorico } from "../../components/procedimentos-historicos";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 
 export const apiAtendimento = "/api/atendimento/";
@@ -60,6 +61,15 @@ export type Ficha = {
   observacao: string | null;
   situacao: Situacao;
   historicos: EventoHistorico[];
+  fichasLegadas: {
+    id: string;
+    reservaHistoricaId: string | null;
+    inicio: string | null;
+    fim: string | null;
+    informacoes: string | null;
+    notas: { id: string; data: string | null; texto: string }[];
+    procedimentos: { id: string; nome: string; quantidade: string; valor: string | null }[];
+  }[];
   procedimentos: {
     item: {
       id: string;
@@ -70,6 +80,7 @@ export type Ficha = {
     };
     nome: string;
   }[];
+  procedimentosHistoricos: ProcedimentoHistorico[];
   anexos: { item: { id: string; observacao: string | null }; nome: string }[];
   padroes: Opcao[];
   contratos: { id: string; contratoId: string }[];
@@ -78,6 +89,7 @@ export type ItemLista = {
   registro: { id: string; dtInicial: string; dtFinal: string };
   atendimentoId: string | null;
   atendimentoIniciado: boolean;
+  podeManipularAtendimento: boolean;
   cliente: string;
   especialidade: string | null;
   agenda: string;

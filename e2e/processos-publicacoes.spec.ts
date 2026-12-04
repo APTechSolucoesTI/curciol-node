@@ -2,13 +2,18 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { criarDb } from "../packages/db/src/client";
 import {
+  andamento,
   configBuscaAPartir,
   configBuscaPrazo,
   configBuscaPrazoTexto,
   escritorioIntegracao,
   processo,
+  processoPublicacoesHistorico,
+  processoVinculo,
+  processoVinculoHistorico,
   publicacaoEtapa,
   tarefaStatus,
+  tipoAndamento,
   tipoPrazo,
   tipoProcesso,
 } from "../packages/db/src/schema/index";
@@ -21,6 +26,74 @@ import {
 } from "../packages/integrations/publicacoes/fake";
 import { urlBancoE2e } from "./ambiente";
 import { prepararConta } from "./fixtures-acesso";
+
+test("04/RN-VIN-008: mostra o principal histórico sem oferecer desvinculação", async ({
+  page,
+}, info) => {
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  const escritorioId = unidade.id;
+  try {
+    const [tipo] = await db
+      .insert(tipoProcesso)
+      .values({ escritorioId, codigo: "JUDICIAL", nome: "Judicial" })
+      .returning();
+    const numeros = [
+      "1000001-01.2020.8.26.0019",
+      "1000002-02.2020.8.26.0019",
+      "1000003-03.2020.8.26.0019",
+    ];
+    const [incidente, ativo, historico] = await db
+      .insert(processo)
+      .values(numeros.map((numeroCnjNumero) => ({
+        escritorioId,
+        tipoProcessoId: tipo.id,
+        numeroCnjNumero,
+      })))
+      .returning();
+    await db.insert(processoVinculo).values({
+      escritorioId,
+      processoIncidenteId: incidente.id,
+      processoPrincipalId: ativo.id,
+    });
+    await db.insert(processoVinculoHistorico).values({
+      escritorioId,
+      processoIncidenteId: incidente.id,
+      processoPrincipalId: historico.id,
+    });
+    await page.goto("/processos?processo=" + incidente.id);
+    await page.getByRole("tab", { name: "Vínculos" }).click();
+    const painel = page.getByRole("tabpanel", { name: "Vínculos" });
+    const anterior = painel.getByRole("listitem").filter({ hasText: numeros[2] });
+    await expect(anterior.getByText("Histórico", { exact: true })).toBeVisible();
+    await expect(
+      anterior.getByRole("button", { name: "Desvincular processo" }),
+    ).toHaveCount(0);
+    const vigente = painel.getByRole("listitem").filter({ hasText: numeros[1] });
+    await expect(
+      vigente.getByRole("button", { name: "Desvincular processo" }),
+    ).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_VINCULOS === "1") {
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900],
+        ["tablet", 820, 900],
+        ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await painel.screenshot({
+          path: info.outputPath(`vinculos-historicos-${nome}.png`),
+          animations: "disabled",
+        });
+      }
+    }
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
 
 test("sincroniza publicação fictícia e confirma prazo antes de preparar tarefa", async ({
   page,
@@ -192,6 +265,65 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
   } finally {
     if (ativa === undefined) delete process.env.APP_ENCRYPTION_KEY;
     else process.env.APP_ENCRYPTION_KEY = ativa;
+    await db.$client.end({ timeout: 2 });
+  }
+});
+
+test("mostra a etapa e a data originais de um andamento histórico na ficha", async ({ page }, info) => {
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  const escritorioId = unidade.id;
+  try {
+    const [tipo] = await db.insert(tipoProcesso)
+      .values({ escritorioId, codigo: "JUDICIAL", nome: "Judicial" }).returning();
+    const [registro] = await db.insert(processo).values({
+      escritorioId,
+      tipoProcessoId: tipo.id,
+      numeroCnjNumero: "1000004-04.2020.8.26.0019",
+    }).returning();
+    const [etapa] = await db.insert(publicacaoEtapa)
+      .values({ escritorioId, etapaNome: "Fase recursal" }).returning();
+    const [tipoDoAndamento] = await db.insert(tipoAndamento)
+      .values({ escritorioId, nome: "Andamento" }).returning();
+    const [item] = await db.insert(andamento).values({
+      escritorioId,
+      processoId: registro.id,
+      tipoAndamentoId: tipoDoAndamento.id,
+      titulo: "Andamento fictício",
+    }).returning();
+    await db.insert(processoPublicacoesHistorico).values({
+      escritorioId,
+      processoId: registro.id,
+      andamentoId: item.id,
+      publicacaoEtapaId: etapa.id,
+      dateLog: new Date("2026-01-11T13:00:00Z"),
+      complemento: "Observação histórica fictícia.",
+    });
+    await page.goto("/processos?processo=" + registro.id);
+    await page.getByRole("tab", { name: "Andamentos" }).click();
+    const painel = page.getByRole("tabpanel", { name: "Andamentos" });
+    await expect(painel.getByRole("heading", { name: "Histórico do legado" })).toBeVisible();
+    await expect(painel.getByText("11/01/2026, 10:00 · Fase recursal")).toBeVisible();
+    await expect(painel.getByText("Observação histórica fictícia.")).toBeVisible();
+    if (process.env.CURCIOL_VISUAL_EVENTOS === "1") {
+      const historico = painel.getByRole("region", { name: "Histórico do legado" });
+      for (const [nome, width, height] of [
+        ["desktop", 1440, 900],
+        ["tablet", 820, 900],
+        ["mobile", 390, 844],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(
+          (escuro) => document.documentElement.classList.toggle("dark", escuro),
+          nome === "tablet",
+        );
+        await historico.screenshot({
+          path: info.outputPath(`eventos-historicos-${nome}.png`),
+          animations: "disabled",
+        });
+      }
+    }
+  } finally {
     await db.$client.end({ timeout: 2 });
   }
 });

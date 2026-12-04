@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -139,6 +140,7 @@ export const agendaProfissional = pgTable(
     escritorioId: escritorioLocal(),
     agendaId: id("agenda_id").notNull(),
     profissionalId: id("profissional_id").notNull(),
+    manipulaAtendimento: boolean("manipula_atendimento").default(false).notNull(),
   },
   (t) => [
     referenciaLocal("agenda_relacionada_agenda_fk", t, t.agendaId, agenda),
@@ -186,6 +188,24 @@ export const bloqueio = pgTable(
   ],
 );
 
+export const bloqueioHistorico = pgTable(
+  "bloqueio_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendaId: id("agenda_id").notNull(),
+    dtInicio: timestamp("dt_inicio", { mode: "string" }).notNull(),
+    dtFinal: timestamp("dt_final", { mode: "string" }).notNull(),
+    original: jsonb("original").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("bloqueio_hist_agenda_fk", t, t.agendaId, agenda),
+    index("bloqueio_hist_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicio),
+    check("bloqueio_hist_periodo_ck", sql`${t.dtFinal} <= ${t.dtInicio}`),
+  ],
+);
+
 export const tipoCompromisso = pgTable(
   "tipo_compromisso",
   {
@@ -220,6 +240,56 @@ export const compromisso = pgTable(
     index("compromisso_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicio, t.dtFinal),
     index("compromisso_tipo_idx").on(t.escritorioId, t.tipoCompromissoId),
     check("compromisso_periodo_ck", sql`${t.dtFinal} > ${t.dtInicio}`),
+  ],
+);
+
+export const compromissoHistorico = pgTable(
+  "compromisso_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendaId: id("agenda_id").notNull(),
+    tipoCompromissoId: id("tipo_compromisso_id").notNull(),
+    dtInicio: timestamp("dt_inicio", { mode: "string" }).notNull(),
+    dtFinal: timestamp("dt_final", { mode: "string" }).notNull(),
+    observacao: text("observacao"),
+    convidados: jsonb("convidados").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("compromisso_hist_agenda_fk", t, t.agendaId, agenda),
+    referenciaLocal("compromisso_hist_tipo_fk", t, t.tipoCompromissoId, tipoCompromisso),
+    index("compromisso_hist_agenda_idx").on(t.escritorioId, t.agendaId, t.dtInicio),
+    index("compromisso_hist_tipo_idx").on(t.escritorioId, t.tipoCompromissoId),
+    check("compromisso_hist_periodo_ck", sql`${t.dtFinal} <= ${t.dtInicio}`),
+  ],
+);
+
+export const agendamentoHistorico = pgTable(
+  "agendamento_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendaId: id("agenda_id").notNull(),
+    clienteId: id("cliente_id").notNull(),
+    estadoAgendaId: id("estado_agenda_id").notNull(),
+    dtInicial: timestamp("dt_inicial", { mode: "string" }).notNull(),
+    dtFinal: timestamp("dt_final", { mode: "string" }).notNull(),
+    original: jsonb("original").notNull(),
+    estados: jsonb("estados").notNull(),
+    procedimentos: jsonb("procedimentos").notNull(),
+    convidados: jsonb("convidados").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    unique().on(t.escritorioId, t.id),
+    referenciaLocal("agendamento_hist_agenda_fk", t, t.agendaId, agenda),
+    referenciaLocal("agendamento_hist_cliente_fk", t, t.clienteId, pessoa),
+    referenciaLocal("agendamento_hist_estado_fk", t, t.estadoAgendaId, estadoAgenda),
+    index("agendamento_hist_periodo_idx").on(t.escritorioId, t.agendaId, t.dtInicial),
+    index("agendamento_hist_cliente_idx").on(t.escritorioId, t.clienteId),
+    index("agendamento_hist_estado_idx").on(t.escritorioId, t.estadoAgendaId),
+    check("agendamento_hist_periodo_ck", sql`${t.dtFinal} <= ${t.dtInicial}`),
   ],
 );
 
@@ -334,6 +404,24 @@ export const agendamentoProcedimento = pgTable(
     index("agendamento_procedimento_catalogo_idx").on(t.escritorioId, t.procedimentoId),
     index("agendamento_procedimento_parceiro_idx").on(t.escritorioId, t.parceiroId),
     check("agendamento_procedimento_valor_ck", sql`${t.quantidade} > 0 and ${t.valor} >= 0 and ${t.valorTotal} >= 0`),
+  ],
+);
+
+export const agendamentoProcedimentoHistorico = pgTable(
+  "agendamento_procedimento_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    agendamentoId: id("agendamento_id").notNull(),
+    procedimentoId: id("procedimento_id").notNull(),
+    original: jsonb("original").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("agendamento_proc_hist_reserva_fk", t, t.agendamentoId, agendamento),
+    referenciaLocal("agendamento_proc_hist_catalogo_fk", t, t.procedimentoId, procedimento),
+    index("agendamento_proc_hist_reserva_idx").on(t.escritorioId, t.agendamentoId),
+    index("agendamento_proc_hist_catalogo_idx").on(t.escritorioId, t.procedimentoId),
   ],
 );
 

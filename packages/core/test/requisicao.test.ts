@@ -6,6 +6,7 @@ import {
   pessoaGrupo,
   pessoaPapelTipo,
   processo,
+  requisicaoPagamento,
   requisicaoPagamentoCliente,
   requisicaoPagamentoEtapa3,
   statusRequisicaoPagamento,
@@ -15,7 +16,7 @@ import {
   tipoPagamento,
   tiposRequisicaoPagamento,
 } from "@curciol/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import {
   criarCliente,
@@ -26,6 +27,10 @@ import {
 import { dbTeste } from "../../db/test/setup.ts";
 import { semearFinanceiro } from "../../db/src/seed/financeiro.ts";
 import { recalcularConta } from "../src/financeiro/conta.persistencia.ts";
+import {
+  detalharRequisicao,
+  listarRequisicoes,
+} from "../src/processos/leitura.service.ts";
 import {
   atualizarPorConta,
   calcularMle,
@@ -392,6 +397,64 @@ it("04/RN-REQ-005 04/RN-REQ-006 04/RN-REQ-007: atualiza campos informados e exig
   ]);
 });
 
+it("13/RN-ARQ-001: preserva a requisição importada e aplica as regras comuns de edição", async () => {
+  const { ctx, escritorioId, entrada, mle, deps } =
+    await preparar("req-historica");
+  const cadastro = { ...entrada, tipoId: mle.id };
+  const {
+    requisicao,
+    clientes: [credor],
+  } = await salvarRequisicao(ctx, cadastro, deps);
+  await dbTeste.execute(sql`
+    update ${requisicaoPagamento} set historica = true
+    where escritorio_id = ${escritorioId} and id = ${requisicao.id}
+  `);
+  const ficha = await detalharRequisicao(ctx, requisicao.id, deps, credor.id);
+  const pagamento = ficha.pagamentos![0];
+  expect(ficha.requisicao).toMatchObject({
+    id: requisicao.id,
+    historica: true,
+  });
+  expect(
+    (await listarRequisicoes(ctx, { page: 1, pageSize: 10 })).itens[0],
+  ).toMatchObject({
+    requisicaoId: requisicao.id,
+    historica: true,
+  });
+  const bloqueio = { status: 409, codigo: "requisicao_em_conflito" };
+  const ativa = await salvarRequisicao(ctx, cadastro, deps);
+  expect(ativa.requisicao).toMatchObject({ historica: false });
+  await expect(
+    salvarRequisicao(ctx, { ...cadastro, id: requisicao.id }, deps),
+  ).resolves.toMatchObject({
+    requisicao: { id: requisicao.id, historica: true },
+  });
+  await expect(
+    editarClienteRequisicao(
+      ctx,
+      requisicao.id,
+      credor.id,
+      { obs: "Observação após a migração" },
+      deps,
+    ),
+  ).resolves.toMatchObject({
+    cliente: { id: credor.id, obs: "Observação após a migração" },
+  });
+  await excluirPagamentoRequisicao(
+    ctx,
+    requisicao.id,
+    credor.id,
+    pagamento.id,
+    deps,
+  );
+  expect(
+    (await detalharRequisicao(ctx, requisicao.id, deps, credor.id)).pagamentos,
+  ).toEqual([]);
+  await expect(salvarRequisicao(ctx, cadastro, deps)).rejects.toMatchObject(
+    bloqueio,
+  );
+});
+
 it("04/RN-REQ-008: calcula centavos, preserva desconto legado e valida os limites", () => {
   expect(
     calcularMle({
@@ -422,7 +485,7 @@ it("04/RN-REQ-008: calcula centavos, preserva desconto legado e valida os limite
   ).toThrow(/negativo/u);
 });
 
-it("04/RN-REQ-009 06/RN-FIN-090 06/RN-FIN-091: quita, restaura status e impede excluir depósito com financeiro", async () => {
+it("04/RN-REQ-009 06/RN-FIN-090 06/RN-FIN-091 13/RN-ARQ-003: quita, restaura status e impede excluir depósito com financeiro", async () => {
   const {
     ctx,
     escritorioId,

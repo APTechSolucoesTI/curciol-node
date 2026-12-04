@@ -115,7 +115,11 @@ function dadosPessoa(
     ...dados,
     papel,
     id,
-    enderecos: enderecos?.map((e) => ({ ...e, cidadeId: BigInt(e.cidadeId) })),
+    enderecos: enderecos?.map((e) => ({
+      ...e,
+      id: numero(e.id) ?? undefined,
+      cidadeId: BigInt(e.cidadeId),
+    })),
     representantes: representantes?.map((r) => ({
       ...r,
       representanteId: BigInt(r.representanteId),
@@ -195,7 +199,7 @@ export function criarApiPessoas(
       : criarBrasilApiFake());
   return {
     listar: rota<typeof filtros, Params>(
-      { resolverSessao, entrada: filtros },
+      { permissao: null, resolverSessao, entrada: filtros },
       async (ctx, q, _, recursos) => {
         const { papel, programa } = await autorizar(ctx, recursos, "ver");
         return {
@@ -209,21 +213,21 @@ export function criarApiPessoas(
       },
     ),
     criar: rota<typeof schemaPessoa, Params>(
-      { resolverSessao, entrada: schemaPessoa },
+      { permissao: null, resolverSessao, entrada: schemaPessoa },
       async (ctx, entrada, _, recursos) => {
         const { papel } = await autorizar(ctx, recursos, "criar");
         return gravar(ctx, dadosPessoa(entrada, papel), papel);
       },
     ),
     ler: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, __, recursos) => {
         const { papel, id } = await autorizar(ctx, recursos, "ver");
         return detalharPessoa(ctx, identificador(id), papel);
       },
     ),
     editar: rota<typeof schemaPessoa, Params>(
-      { resolverSessao, entrada: schemaPessoa },
+      { permissao: null, resolverSessao, entrada: schemaPessoa },
       async (ctx, entrada, _, recursos) => {
         const { papel, id } = await autorizar(ctx, recursos, "editar");
         return gravar(
@@ -237,14 +241,14 @@ export function criarApiPessoas(
       },
     ),
     inativar: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, __, recursos) => {
         const { papel, id } = await autorizar(ctx, recursos, "excluir");
         return inativarPessoa(ctx, identificador(id), papel);
       },
     ),
     adicionar: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, request, recursos) => {
         const { papel, id } = await autorizar(ctx, recursos, "criar");
         const codigo = identificador(id);
@@ -265,7 +269,7 @@ export function criarApiPessoas(
       },
     ),
     opcoes: rota<typeof opcoes, Params>(
-      { resolverSessao, entrada: opcoes },
+      { permissao: null, resolverSessao, entrada: opcoes },
       async (ctx, q, _, recursos) => {
         const { papel } = await autorizar(ctx, recursos, "ver");
         if (q.modo !== "cadastro" && q.q.length < 3) return [];
@@ -273,7 +277,7 @@ export function criarApiPessoas(
       },
     ),
     consultar: rota<typeof consultaPessoa, Params>(
-      { resolverSessao, entrada: consultaPessoa },
+      { permissao: null, resolverSessao, entrada: consultaPessoa },
       async (ctx, entrada, _, recursos) => {
         const { papel } = await autorizar(ctx, recursos, "gravar");
         const id = entrada.id ? identificador(entrada.id) : undefined;
@@ -308,7 +312,7 @@ export function criarApiPessoas(
       },
     ),
     enviarArquivo: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, request, recursos) => {
         const { id, papel } = await autorizar(ctx, recursos, "editar");
         const codigo = identificador(id);
@@ -323,7 +327,7 @@ export function criarApiPessoas(
       },
     ),
     baixarArquivo: rota<undefined, Params>(
-      { resolverSessao },
+      { permissao: null, resolverSessao },
       async (ctx, _, request, recursos) => {
         const { id, papel } = await autorizar(ctx, recursos, "ver");
         return baixarArquivoPessoa(

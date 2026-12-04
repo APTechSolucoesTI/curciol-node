@@ -5,8 +5,10 @@ import {
   arquivo,
   atendimento,
   atendimentoContrato,
+  atendimentoFichaHistorica,
   atendimentoHistorico,
   atendimentoProcedimento,
+  atendimentoProcedimentoHistorico,
   pessoa,
   padraoAtendimentoDocumento,
   procedimento,
@@ -15,7 +17,7 @@ import {
   usuarioEscritorio,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { alterarEstadoAgendamento } from "../agenda/agendamento.service.ts";
 import { agendasAcessiveis } from "../agenda/leitura.service.ts";
@@ -102,11 +104,13 @@ async function exigirVinculo(
     );
   if (
     !reserva ||
-    (await agendasAcessiveis(ctx, db, reserva.agendaId)).length === 0
+    !(await agendasAcessiveis(ctx, db, reserva.agendaId)).some(
+      (item) => item.podeManipularAtendimento,
+    )
   )
     throw new ErroNegocio(
       "atendimento_sem_vinculo",
-      "Você não tem acesso à agenda deste atendimento.",
+      "Você não pode manipular atendimentos nesta agenda.",
       403,
     );
 }
@@ -135,11 +139,51 @@ export async function lerFichaAutorizada(ctx: Contexto, id: bigint) {
   return registro;
 }
 
+export function lerFichasLegadas(
+  ctx: Contexto,
+  clienteId: bigint,
+  agendamentoId: bigint | null,
+) {
+  const escritorioId = BigInt(ctx.escritorioId);
+  const ficha = atendimentoFichaHistorica;
+  return ctx.db
+    .select({
+      id: ficha.id,
+      reservaHistoricaId: ficha.agendamentoHistoricoId,
+      inicio: sql<string | null>`${ficha.original}->>'dt_inicio'`,
+      fim: sql<string | null>`${ficha.original}->>'dt_final'`,
+      informacoes: sql<string | null>`${ficha.original}->>'informacoes'`,
+      notas: sql<{ id: string; data: string | null; texto: string }[]>`coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', item->>'id', 'data', item->>'data_criacao', 'texto', item->>'historico'
+        ) order by posicao)
+        from jsonb_array_elements(${ficha.historicos}) with ordinality as h(item, posicao)
+      ), '[]'::jsonb)`,
+      procedimentos: sql<{ id: string; nome: string; quantidade: string; valor: string | null }[]>`coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', item->>'id', 'nome', coalesce(${procedimento.nome}, '#' || (item->>'procedimento_id')),
+          'quantidade', item->>'quantidade', 'valor', item->>'valor'
+        ) order by posicao)
+        from jsonb_array_elements(${ficha.procedimentos}) with ordinality as i(item, posicao)
+        left join ${procedimento} on ${procedimento.escritorioId} = ${escritorioId}
+          and ${procedimento.id}::text = item->>'procedimento_id'
+      ), '[]'::jsonb)`,
+    })
+    .from(ficha)
+    .where(and(
+      eq(ficha.escritorioId, escritorioId),
+      eq(ficha.clienteId, clienteId),
+      agendamentoId === null ? isNull(ficha.agendamentoId) : eq(ficha.agendamentoId, agendamentoId),
+    ))
+    .orderBy(sql`${ficha.original}->>'dt_inicio' desc nulls last`, ficha.id);
+}
+
 export async function lerAtendimento(ctx: Contexto, id: bigint) {
   const registro = await lerFichaAutorizada(ctx, id);
   const { escritorioId } = registro;
   const profissional = alias(pessoa, "profissional_atendimento");
-  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos] =
+  const procedimentoAntigo = atendimentoProcedimentoHistorico;
+  const [cabecalho, historicos, procedimentos, anexos, padroes, contratos, fichasLegadas, procedimentosHistoricos] =
     await Promise.all([
       ctx.db
         .select({
@@ -253,6 +297,27 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
           ),
         )
         .orderBy(atendimentoContrato.id),
+      registro.agendamentoId === null
+        ? []
+        : lerFichasLegadas(ctx, registro.clienteId, registro.agendamentoId),
+      ctx.db
+        .select({
+          id: procedimentoAntigo.id,
+          nome: procedimento.nome,
+          quantidade: sql<string | null>`${procedimentoAntigo.original}->>'quantidade'`,
+          valor: sql<string | null>`${procedimentoAntigo.original}->>'valor'`,
+          total: sql<string | null>`${procedimentoAntigo.original}->>'valor_total'`,
+        })
+        .from(procedimentoAntigo)
+        .innerJoin(procedimento, and(
+          eq(procedimento.escritorioId, escritorioId),
+          eq(procedimento.id, procedimentoAntigo.procedimentoId),
+        ))
+        .where(and(
+          eq(procedimentoAntigo.escritorioId, escritorioId),
+          eq(procedimentoAntigo.atendimentoId, id),
+        ))
+        .orderBy(procedimentoAntigo.id),
     ]);
   return {
     registro,
@@ -260,9 +325,11 @@ export async function lerAtendimento(ctx: Contexto, id: bigint) {
     situacao: situacaoAtendimento(registro),
     historicos,
     procedimentos,
+    procedimentosHistoricos,
     anexos,
     padroes,
     contratos,
+    fichasLegadas,
   };
 }
 

@@ -13,6 +13,7 @@ const dePara: Readonly<Record<string, string>> = {
   system_user_unit: "usuario_escritorio",
   system_access_log: "log_acesso",
   system_change_log: "auditoria",
+  log_crontab: "job_execucao",
   email_assinatura: "email_assinatura_versao",
 };
 const descartadas = new Set([
@@ -50,6 +51,25 @@ const vinculosSemId = new Set([
   "usuario_escritorio",
   "apmail_conversa_email",
   "apmail_sincronizacao",
+]);
+const destinosHistoricos = new Map([
+  ["processo_vinculo", "processo_vinculo_historico"],
+  ["processo_publicacoes", "processo_publicacoes_historico"],
+  ["atendimento", "atendimento_ficha_historica"],
+  ["compromisso", "compromisso_historico"],
+  ["lote_pagamento_item", "lote_pagamento_item_historico"],
+  ["agendamento", "agendamento_historico"],
+  ["bloqueio", "bloqueio_historico"],
+  ["agendamento_procedimento", "agendamento_procedimento_historico"],
+  ["atendimento_procedimento", "atendimento_procedimento_historico"],
+]);
+const listasEmHistorico = new Map([
+  ["atendimento_historico", ["atendimento_ficha_historica", "historicos"]],
+  ["atendimento_procedimento", ["atendimento_ficha_historica", "procedimentos"]],
+  ["convidado_compromisso", ["compromisso_historico", "convidados"]],
+  ["convidado", ["agendamento_historico", "convidados"]],
+  ["estado_agendamento", ["agendamento_historico", "estados"]],
+  ["agendamento_procedimento", ["agendamento_historico", "procedimentos"]],
 ]);
 
 function dentroDoPrazo(tx: TransactionSql, tabela: string) {
@@ -171,6 +191,11 @@ export async function conferirContagens(
       : tx``;
     const temIdDest = !vinculosSemId.has(destino);
     const elegivel = dentroDoPrazo(tx, tabela);
+    const retidoNoDestino = tabela === "system_access_log"
+      ? tx`and (d.login_em at time zone 'America/Sao_Paulo') between
+        ((now() at time zone 'America/Sao_Paulo') - interval '12 months')
+        and (now() at time zone 'America/Sao_Paulo')`
+      : tx``;
     const aceito =
       tabela === "apmail_conversa_email"
         ? tx`false`
@@ -185,6 +210,16 @@ export async function conferirContagens(
       case when exists (select 1 from legacy.system_group where lower(btrim(name)) = 'sócio') then 0 else 1 end
     `
         : tx`0`;
+    const tabelaHistorica = destinosHistoricos.get(tabela);
+    const listaHistorica = listasEmHistorico.get(tabela);
+    const historico = tabelaHistorica
+      ? tx`(select count(*) from public.${tx(tabelaHistorica)} h
+        where h.escritorio_id = ${escritorio}::bigint)`
+      : tx`0`;
+    const itensHistoricos = listaHistorica
+      ? tx`(select coalesce(sum(jsonb_array_length(${tx("h." + listaHistorica[1])})), 0)
+        from public.${tx(listaHistorica[0])} h where h.escritorio_id = ${escritorio}::bigint)`
+      : tx`0`;
     const [linha] = await tx<
       {
         bruto: string;
@@ -196,7 +231,8 @@ export async function conferirContagens(
       select count(*)::text as bruto,
         (count(*) filter (where (${elegivel}) and not (${aceito})) + (${acrescimo}))::text as esperado,
         count(*) filter (where (${elegivel}) and (${aceito}))::text as em_quarentena,
-        (select count(*)::text from public.${tx(destino)} d where true ${escopo}) as atual
+        ((select count(*) from public.${tx(destino)} d where true ${escopo} ${retidoNoDestino})
+          + ${historico} + ${itensHistoricos})::text as atual
       from legacy.${tx(tabela)} l
     `;
     linhas.push(
@@ -213,7 +249,8 @@ export async function conferirContagens(
       (select count(*)::text from public.portal_acesso
         where escritorio_id = ${escritorio}::bigint) as encontrado
     from legacy.pessoa l join public.pessoa p on p.id = l.id and p.escritorio_id = ${escritorio}::bigint
-    where nullif(l.senha, '') is not null and p.cpf_cnpj ~ '^[0-9]{11}([0-9]{3})?$'
+    where nullif(l.senha, '') is not null and l.usuario = p.cpf_cnpj
+      and p.cpf_cnpj ~ '^[0-9]{11}([0-9]{3})?$'
       and exists (select 1 from legacy.pessoa_grupo pg join etl.map_grupo g on g.legacy_id = pg.grupo_id
         where pg.pessoa_id = l.id and g.novo_codigo = 'cliente')
   `;

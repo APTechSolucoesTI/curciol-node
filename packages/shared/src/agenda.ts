@@ -122,6 +122,7 @@ export const cadastroAgenda = z.strictObject({
   cor: cor.nullable().optional(),
   profissionalId: idAgenda,
   relacionados: convidados,
+  relacionadosComAtendimento: convidados.optional(),
   horarioInicial: horaCivil,
   horarioFinal: z.union([horaCivil, z.literal("24:00")]),
   horarioInicioIntervalo: horaCivil.nullable(),

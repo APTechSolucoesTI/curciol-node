@@ -3,7 +3,7 @@ import { criarApiAcessoPortal } from "../../../../../lib/api/portal-acesso";
 import { rota } from "../../../../../lib/api/rota";
 
 const api = criarApiAcessoPortal();
-const indisponivel = rota({ publica: true }, async () => {
+const indisponivel = rota({ permissao: null, publica: true }, async () => {
   throw new ErroNegocio(
     "portal_recurso_indisponivel",
     "Recurso do portal não encontrado.",

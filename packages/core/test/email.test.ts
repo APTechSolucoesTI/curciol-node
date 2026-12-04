@@ -135,7 +135,7 @@ it("09/RN-EML-012 09/RN-EML-013: agrupa os botões no ponto marcado e usa o cont
   ).not.toContain("<table");
 });
 
-it("09/RN-EML-005 09/RN-EML-007 09/RN-EML-011 09/RN-EML-014 09/RN-EML-018: escapa variáveis e sanitiza mensagem e assinatura", () => {
+it("09/RN-EML-005 09/RN-EML-007 09/RN-EML-011 09/RN-EML-014 09/RN-EML-018 13/RN-SEG-005: escapa variáveis e sanitiza mensagem e assinatura", () => {
   const resultado = montarEmail({
     assunto: "Aviso a {{cliente}}",
     corpo: "<p>Olá {$cliente}</p><script>alert(1)</script>",

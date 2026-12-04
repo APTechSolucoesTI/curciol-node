@@ -86,6 +86,44 @@ const visoes: Record<Visao, string> = {
 const hoje = () => dataISOEmSP(new Date());
 const tabelaInicial: TableQuery = { page: 1, pageSize: 10 };
 
+function horarioOriginal(valor: string) {
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(valor)) return valor;
+  return `${formatarBR(valor.slice(0, 10))} ${valor.slice(11, 16)}`;
+}
+
+function PeriodosHistoricos({ titulo, registros }: {
+  titulo: string;
+  registros: {
+    id: string;
+    descricao: string;
+    contexto?: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
+}) {
+  if (registros.length === 0) return null;
+  return (
+    <details className="rounded-lg border border-border bg-card p-3">
+      <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+        {titulo}
+      </summary>
+      <ul className="mt-2 divide-y divide-border text-sm">
+        {registros.map((item) => (
+          <li key={item.id} className="grid gap-1 py-2">
+            <p className="font-medium">{item.descricao}</p>
+            {item.contexto && <p>{item.contexto}</p>}
+            <p className="text-muted-foreground">
+              Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
+            </p>
+            {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function PaginaAgenda({
   listagem,
   acoes,
@@ -652,18 +690,40 @@ export function PaginaAgenda({
                 )}
                 <EstadoAgenda consulta={calendario}>
                   {(d) => (
-                    <GradeAgenda
-                      dados={d}
-                      dias={dias}
-                      visao={dias.length === 1 ? "dia" : visao}
-                      abrir={(id, tipo) =>
-                        abrir(
-                          tipo === "agendamento"
-                            ? { tipo: "detalhe", id }
-                            : { tipo, id },
-                        )
-                      }
-                    />
+                    <>
+                      <GradeAgenda
+                        dados={d}
+                        dias={dias}
+                        visao={dias.length === 1 ? "dia" : visao}
+                        abrir={(id, tipo) =>
+                          abrir(
+                            tipo === "agendamento"
+                              ? { tipo: "detalhe", id }
+                              : { tipo, id },
+                          )
+                        }
+                      />
+                      <PeriodosHistoricos
+                        titulo="Compromissos históricos do período"
+                        registros={d.compromissosHistoricos.map((item) => ({
+                          ...item, descricao: `${item.tipo} #${item.id} · ${item.agenda}`,
+                        }))}
+                      />
+                      <PeriodosHistoricos
+                        titulo="Reservas históricas do período"
+                        registros={d.reservasHistoricas.map((item) => ({
+                          ...item,
+                          descricao: `#${item.id} · ${item.cliente}`,
+                          contexto: `${item.agenda} · ${item.estado}`,
+                        }))}
+                      />
+                      <PeriodosHistoricos
+                        titulo="Bloqueios históricos do período"
+                        registros={d.bloqueiosHistoricos.map((item) => ({
+                          ...item, descricao: `Bloqueio #${item.id} · ${item.agenda}`,
+                        }))}
+                      />
+                    </>
                   )}
                 </EstadoAgenda>
               </>

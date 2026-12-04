@@ -1,5 +1,31 @@
 import type { TransactionSql } from "postgres";
 
+export async function importarHistoricoCron(
+  tx: TransactionSql,
+  escritorio: string,
+) {
+  await tx`
+    insert into public.job_execucao (id, escritorio_id, job, inicio, fim, status)
+    select l.id, e.id,
+      case l.metodo when 'APIPublicacaoController::buscarPublicacoes' then 'legado.publicacoes'
+        else 'legado.crontab' end,
+      l.data_hora at time zone 'America/Sao_Paulo',
+      l.data_hora at time zone 'America/Sao_Paulo',
+      case l.status when 0 then 'ok' when 1 then 'erro' end
+    from legacy.log_crontab l join public.escritorio e
+      on e.system_unit_id = l.system_unit_id and e.id = ${escritorio}::bigint
+    where l.data_hora is not null and l.status in (0, 1)
+  `;
+  await tx`
+    insert into etl.quarentena (tabela, legacy_id, motivo)
+    select 'log_crontab', l.id::text, 'Unidade, data ou estado de execução ausente ou inválido.'
+    from legacy.log_crontab l
+    where not exists (select 1 from public.job_execucao j
+      where j.id = l.id and j.escritorio_id = ${escritorio}::bigint)
+    on conflict do nothing
+  `;
+}
+
 export async function importarLogs(tx: TransactionSql, escritorio: string) {
   await tx`
     insert into public.auditoria (id, escritorio_id, entidade, entidade_id, acao, depois, usuario_id, request_id, criado_em)

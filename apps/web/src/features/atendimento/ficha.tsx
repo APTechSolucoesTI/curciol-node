@@ -26,6 +26,7 @@ import {
 import { Download, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
+import { ProcedimentosHistoricos } from "../../components/procedimentos-historicos";
 import { requisitar } from "../../lib/api-cliente";
 import {
   apiAtendimento,
@@ -62,6 +63,56 @@ const estados = {
   em_andamento: "Em andamento",
   finalizado: "Finalizado",
 };
+
+function dataHoraLegada(valor: string | null) {
+  if (!valor || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor)) return valor;
+  return `${formatarBR(valor.slice(0, 10))} ${valor.slice(11, 16)}`;
+}
+
+export function FichasLegadas({ fichas }: { fichas: Ficha["fichasLegadas"] }) {
+  if (!fichas.length) return null;
+  return (
+    <section className="mt-4 grid gap-2">
+      <h3 className="font-semibold">Fichas históricas do legado</h3>
+      {fichas.map((ficha) => (
+        <details key={ficha.id} className="rounded-md border border-border bg-card p-3">
+          <summary className="cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+            Ficha #{ficha.id} · {dataHoraLegada(ficha.inicio) ?? "Início sem registro"}
+          </summary>
+          <div className="mt-3 grid gap-2 text-sm">
+            {ficha.reservaHistoricaId && <p>Reserva histórica #{ficha.reservaHistoricaId}</p>}
+            {ficha.fim && <p>Fim registrado em {dataHoraLegada(ficha.fim)}</p>}
+            {ficha.informacoes && <p className="whitespace-pre-wrap">{ficha.informacoes}</p>}
+            {ficha.notas.length > 0 && (
+              <ul className="grid gap-2">
+                {ficha.notas.map((nota) => (
+                  <li key={nota.id}>
+                    {nota.data && <p className="text-muted-foreground">{dataHoraLegada(nota.data)}</p>}
+                    <p className="whitespace-pre-wrap">{nota.texto}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {ficha.procedimentos.length > 0 && (
+              <ul className="grid gap-1">
+                {ficha.procedimentos.map((item) => (
+                  <li key={item.id}>
+                    {item.nome} · quantidade {item.quantidade}
+                    {item.valor !== null && (
+                      <> · {/^-?\d+(\.\d+)?$/.test(item.valor)
+                        ? Money.of(item.valor).toFormatoBR()
+                        : item.valor}</>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
 
 function Anexos({
   ficha,
@@ -377,8 +428,9 @@ export function PainelFicha({
               ))}
             </ol>
           ) : (
-            !edicao && <EmptyState title="Nenhuma entrada de histórico" />
+            !edicao && ficha.fichasLegadas.length === 0 && <EmptyState title="Nenhuma entrada de histórico" />
           )}
+          <FichasLegadas fichas={ficha.fichasLegadas} />
         </TabsContent>
         <TabsContent value="anexos">
           <Anexos
@@ -438,9 +490,13 @@ export function PainelFicha({
                 Total {Money.of(registro.valorTotal).toFormatoBR()}
               </p>
             </div>
-          ) : (
+          ) : !ficha.procedimentosHistoricos.length && (
             <EmptyState title="Nenhum procedimento" />
           )}
+          <ProcedimentosHistoricos
+            itens={ficha.procedimentosHistoricos}
+            rotulo="Procedimentos históricos da ficha"
+          />
         </TabsContent>
       </Tabs>
       <p className="text-xs text-muted-foreground">

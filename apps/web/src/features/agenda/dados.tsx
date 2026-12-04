@@ -12,6 +12,7 @@ import {
   horaEmSP,
 } from "@curciol/shared/datas";
 import { useEffect, useState, type ReactNode } from "react";
+import type { ProcedimentoHistorico } from "../../components/procedimentos-historicos";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 
 export const apiAgenda = "/api/agenda/";
@@ -65,6 +66,7 @@ export type Item = {
 };
 export type Detalhe = Item & {
   podeEditarAgenda: boolean;
+  podeManipularAtendimento: boolean;
   financeiroGerado: boolean;
   pendenciasCadastro: string[];
   historico: {
@@ -82,6 +84,7 @@ export type Detalhe = Item & {
     valor: string;
     total: string;
   }[];
+  procedimentosHistoricos: ProcedimentoHistorico[];
   convidados: string[];
 };
 export type Restricao = {
@@ -98,8 +101,32 @@ export type Calendario = {
   agendas: AgendaVisivel[];
   selecionadas: string[];
   bloqueios: Restricao[];
+  bloqueiosHistoricos: {
+    id: string;
+    agenda: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
   excecoes: Restricao[];
   compromissos: { registro: Restricao; tipo: string }[];
+  compromissosHistoricos: {
+    id: string;
+    agenda: string;
+    tipo: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
+  reservasHistoricas: {
+    id: string;
+    agenda: string;
+    cliente: string;
+    estado: string;
+    dtInicio: string;
+    dtFinal: string;
+    observacao: string | null;
+  }[];
   convidados: { id: string; agendaId: string }[];
 };
 

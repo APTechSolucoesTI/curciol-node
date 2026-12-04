@@ -54,7 +54,7 @@ export function criarApiPortalConteudo({
   agora?: () => Date;
 } = {}) {
   const GET = rota<undefined, { caminho?: string[] }, true>(
-    { publica: true },
+    { permissao: null, publica: true },
     async (ctx, _, request, recursos) => {
       const sessao = await resolverPortal(
         request,

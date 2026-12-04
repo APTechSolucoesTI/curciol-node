@@ -7,6 +7,7 @@ import {
   processo,
   processoPublicacoes,
   processoVinculo,
+  processoVinculoHistorico,
   publicacao,
   publicacaoEtapa,
   publicacaoMovimentacao,
@@ -20,6 +21,7 @@ import { expect, it, vi } from "vitest";
 import { criarEscritorio } from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
 import type { Contexto } from "../src/contexto.ts";
+import { detalharProcesso } from "../src/processos/leitura.service.ts";
 import { contratosParaAtendimento } from "../src/atendimento/contrato.service.ts";
 import {
   excluirCadastroProcessual,
@@ -275,6 +277,17 @@ it("04/RN-VIN-001 04/RN-VIN-005 04/RN-VIN-006 04/RN-VIN-007 04/RN-VIN-008 04/RN-
       incidenteId: visivel.processo.id,
     }),
   ).rejects.toMatchObject({ status: 409 });
+  await dbTeste.insert(processoVinculoHistorico).values({
+    escritorioId,
+    processoPrincipalId: outroPai.processo.id,
+    processoIncidenteId: visivel.processo.id,
+  });
+  expect((await detalharProcesso(ctx, visivel.processo.id)).vinculos).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ principalId: pai.processo.id, historico: false }),
+      expect.objectContaining({ principalId: outroPai.processo.id, historico: true }),
+    ]),
+  );
   await expect(
     vincularProcessos(ctx, {
       principalId: visivel.processo.id,

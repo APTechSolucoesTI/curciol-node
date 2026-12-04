@@ -36,6 +36,13 @@ const copias: readonly CopiaTabela[] = [
     origem: "conta",
     substituir: {
       conta_origem_id: (tx) => tx`null::bigint`,
+      historica: (tx) => tx`exists (
+        select 1 from legacy.conta anterior
+        where anterior.escritorio_id = l.escritorio_id
+          and anterior.tipo_documento_financeiro_id = l.tipo_documento_financeiro_id
+          and anterior.numero_documento = l.numero_documento
+          and anterior.id < l.id
+      )`,
       tipo_lancamento: (tx) => tx`case upper(btrim(l.tipo_lancamento))
         when 'S' then 'simples' when 'P' then 'parcelada' when 'R' then 'recorrente' end`,
     },
@@ -67,23 +74,48 @@ const copias: readonly CopiaTabela[] = [
     "lote_pagamento_item",
     "conta_profissional",
     "lancamento_profissional",
-    "lancamento_profissional_ajuste",
   ].map((origem) => ({ origem })),
+  {
+    origem: "lancamento_profissional_ajuste",
+    substituir: {
+      tipo: (tx) => tx`case upper(btrim(l.tipo))
+        when 'A' then 'acrescimo' when 'D' then 'desconto' end`,
+    },
+  },
 ];
 
 export const financeiro: Etapa = {
   numero: "07",
   nome: "financeiro",
-  tabelas: copias.map(({ origem }) => origem),
+  tabelas: [...copias.map(({ origem }) => origem), "lote_pagamento_item_historico"],
   async importar(tx) {
     const escritorio = await identificarEscritorioLegado(tx);
     for (const copia of copias) await copiarTabela(tx, copia, escritorio);
+    await tx`
+      insert into public.lote_pagamento_item_historico
+        (id, escritorio_id, lote_pagamento_id, lancamento_id, extrato_id, valor)
+      select l.id, lote.escritorio_id, lote.id, l.lancamento_id, l.extrato_id, l.valor
+      from legacy.lote_pagamento_item l
+      join public.lote_pagamento lote
+        on lote.escritorio_id = ${escritorio}::bigint and lote.id = l.lote_pagamento_id
+      join etl.quarentena q on q.tabela = 'lote_pagamento_item' and q.legacy_id = l.id::text
+      where not q.aceita and q.motivo = 'Dados inválidos ou referência ausente no destino.'
+        and not exists (select from legacy.lancamento p where p.id = l.lancamento_id)
+        and not exists (select from legacy.extrato e where e.id = l.extrato_id)
+    `;
+    await tx`
+      delete from etl.quarentena q using public.lote_pagamento_item_historico h
+      where h.escritorio_id = ${escritorio}::bigint
+        and q.tabela = 'lote_pagamento_item' and q.legacy_id = h.id::text
+    `;
     await restaurarReferencia(
       tx,
       escritorio,
       "conta",
       "conta_origem_id",
       "conta",
+      // O PHP também grava aqui o ID do atendimento, já preservado em atendimento_id.
+      tx`nullif(l.conta_origem_id, l.atendimento_id)`,
     );
     await restaurarReferencia(
       tx,

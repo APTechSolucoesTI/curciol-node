@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import {
   agenda,
+  agendaProfissional,
   agendamento,
   agendamentoProcedimento,
   anexo,
@@ -44,6 +45,7 @@ import {
   emitirLinkAgendamento,
   responderLinkAgendamento,
 } from "../src/agenda/link-agendamento.service.ts";
+import { salvarConfiguracaoAgenda } from "../src/agenda/configuracao.service.ts";
 import {
   adicionarAnexo,
   finalizarAtendimento,
@@ -422,6 +424,78 @@ it("03/RN-ATD-006 03/RN-ATD-007 03/RN-ATD-011 03/RN-ATD-012 03/RN-ATD-013 03/RN-
   });
   await expect(finalizarAtendimento(f.ctx, vazio.id)).rejects.toMatchObject({
     status: 409,
+  });
+});
+
+it("03/RN-ATD-008: profissional relacionado pode consultar a agenda e precisa de autorização para abrir a ficha", async () => {
+  const f = await preparar("atd-permissao-profissional");
+  const reserva = await f.agendar();
+  const profissional = await criarProfissional(dbTeste, f.escritorioId);
+  const [operador] = await dbTeste
+    .insert(usuario)
+    .values({
+      nome: "Profissional relacionado",
+      login: "atd-prof-relacionado",
+      senhaHash: "fixture",
+      pessoaId: profissional.id,
+    })
+    .returning();
+  await dbTeste
+    .insert(usuarioEscritorio)
+    .values({ escritorioId: f.escritorioId, usuarioId: operador.id });
+  await dbTeste.insert(agendaProfissional).values({
+    escritorioId: f.escritorioId,
+    agendaId: reserva.agendaId,
+    profissionalId: profissional.id,
+  });
+  const ctx = {
+    ...f.ctx,
+    usuario: { ...f.ctx.usuario, id: Number(operador.id) },
+  };
+  await alterarEstadoAgendamento(f.ctx, reserva.id, "confirmar");
+  const [ficha] = await f.atendimentos();
+  const pagina = { page: 1, pageSize: 10, sort: "inicio", dir: "asc" } as const;
+  const lista = await listarAtendimentos(ctx, pagina, "todos");
+  expect(lista.itens).toMatchObject([
+    { registro: { id: reserva.id }, podeManipularAtendimento: false },
+  ]);
+  expect((await listarHistoricoCliente(ctx, f.cliente.id)).itens).toMatchObject(
+    [{ id: ficha.id, podeAbrir: false }],
+  );
+  await expect(lerAtendimento(ctx, ficha.id)).rejects.toMatchObject({
+    status: 403,
+  });
+  await expect(
+    alterarEstadoAgendamento(ctx, reserva.id, "iniciar"),
+  ).rejects.toMatchObject({ status: 403 });
+  const configuracao = {
+    nome: "Agenda de teste",
+    profissionalId: String(f.profissional.id),
+    relacionados: [String(profissional.id)],
+    horarioInicial: "08:00",
+    horarioFinal: "18:00",
+    horarioInicioIntervalo: null,
+    horarioFimIntervalo: null,
+    duracao: 30,
+    dias: [1, 2, 3, 4, 5],
+    procedimentoId: null,
+    aceitaAgendamentoOnline: false,
+    permiteChoqueHorario: false,
+  };
+  await salvarConfiguracaoAgenda(
+    f.ctx,
+    "agendas",
+    { ...configuracao, relacionadosComAtendimento: [String(profissional.id)] },
+    reserva.agendaId,
+  );
+  await salvarConfiguracaoAgenda(
+    f.ctx,
+    "agendas",
+    configuracao,
+    reserva.agendaId,
+  );
+  await expect(lerAtendimento(ctx, ficha.id)).resolves.toMatchObject({
+    registro: { id: ficha.id },
   });
 });
 

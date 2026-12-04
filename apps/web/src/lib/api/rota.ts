@@ -33,7 +33,8 @@ export function rota<
   Publica extends boolean = false,
 >(
   opcoes: {
-    permissao?: Publica extends true ? null : string | null;
+    // Use null quando a rota é pública ou a autorização é definida pelo serviço.
+    permissao: Publica extends true ? null : string | null;
     entrada?: S;
     publica?: Publica;
     resolverSessao?: ResolverSessao;
@@ -45,6 +46,8 @@ export function rota<
     recursos?: RotaParams<P>,
   ) => Promise<unknown>,
 ) {
+  if (opcoes.permissao === undefined || opcoes.permissao === "")
+    throw new Error("Declare a permissão da rota.");
   return async (
     request: Request,
     recursos?: RotaParams<P>,

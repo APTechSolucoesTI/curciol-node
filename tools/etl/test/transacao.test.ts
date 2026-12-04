@@ -135,7 +135,7 @@ describe("transação do ETL", () => {
               await tx`insert into public.atendimento (id, escritorio_id, cliente_id, profissional_id, tipo_atendimento_id)
               values (11, 4, 21, 21, 1)`;
               await tx`insert into legacy.documento (id, atendimento_id, dt_preenchimento, filename)
-              values (34, 11, '2024-01-10 10:00:00', 'files/documento.docx')`;
+              values (34, 11, '2024-01-10 10:00:00', 'files/documento')`;
               await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, foto) values (21, 1, 'Cliente fictício', 'files/foto.png')`;
               await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep, logo_documento)
               values (4, 10, 1, 'Equipe fictícia', '00000000000001', '(19) 90000-0000', 'equipe@example.invalid',
@@ -276,7 +276,7 @@ describe("transação do ETL", () => {
     ).rejects.toBe(fim);
   });
 
-  it("13/RN-SEG-007: reimporta os domínios a partir do esquema legado, preserva bcrypt e sinaliza MD5", async () => {
+  it("13/RN-SEG-007 08/RN-CT-011 11/RN-POR-004: reimporta os domínios sem criar acessos indevidos ao portal", async () => {
     const dump = await readFile(
       new URL("../../../docs/banco/curciol-schema.sql", import.meta.url),
       "utf8",
@@ -307,6 +307,8 @@ describe("transação do ETL", () => {
               "email_config",
               "pessoa",
               "pessoa_contato",
+              "apchat_fila",
+              "log_crontab",
               "grupo",
               "pessoa_grupo",
               "tipo_pessoa",
@@ -324,6 +326,16 @@ describe("transação do ETL", () => {
             tabelas.delete("portal_acesso");
             tabelas.delete("auditoria");
             tabelas.delete("log_acesso");
+            tabelas.delete("job_execucao");
+            tabelas.delete("processo_vinculo_historico");
+            tabelas.delete("processo_publicacoes_historico");
+            tabelas.delete("atendimento_ficha_historica");
+            tabelas.delete("compromisso_historico");
+            tabelas.delete("agendamento_historico");
+            tabelas.delete("bloqueio_historico");
+            tabelas.delete("agendamento_procedimento_historico");
+            tabelas.delete("atendimento_procedimento_historico");
+            tabelas.delete("lote_pagamento_item_historico");
             for (const tabela of tabelas) {
               const definicao = new RegExp(
                 `CREATE TABLE public\\.${tabela} \\(\\s*[\\s\\S]*?\\n\\);`,
@@ -356,9 +368,18 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.system_change_log (id, logdate, login, tablename, pkvalue, operation, columnname, newvalue) values
             (92, now() at time zone 'America/Sao_Paulo' - interval '59 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'senha', 'não exportar'),
             (93, now() at time zone 'America/Sao_Paulo' - interval '61 months', 'equipe.ficticia', 'pessoa', '21', 'UPDATE', 'nome', 'nunca importar')`;
+            await tx`insert into legacy.log_crontab (id,system_unit_id,classe,metodo,data_hora,status,observacao) values
+              (101, 10, 'Buscar Publicações', 'APIPublicacaoController::buscarPublicacoes', '2026-01-12 08:02', 0, 'dado interno'),
+              (102, 10, 'Buscar Publicações', 'APIPublicacaoController::buscarPublicacoes', '2026-01-13 08:02', 1, 'dado interno')`;
+            await tx`insert into legacy.apchat_fila (id,motivo,numero,pessoa_id,contato_antigo_id,numero_antigo,tentativas,proxima_tentativa,ultimo_erro) values
+              (101, 'ENVIO', '5519900000000', 21, null, null, 2, '2026-01-12 08:05', 'dado interno'),
+              (102, 'TRANSFERENCIA', '5519900000001', null, 9, '5519900000002', 19, '2026-01-12 08:10', 'dado interno')`;
             await tx`insert into legacy.estado (id, nome, sigla) values (1, 'São Paulo', 'SP')`;
+            await tx`insert into legacy.estado (id, nome, sigla, codigo_ibge)
+              values (2, 'Maranhão', 'MA', '21'), (3, 'Massachusetts', 'MA', '0')`;
             await tx`insert into legacy.cidade (id, estado_id, nome, codigo_ibge)
-            values (1, 1, 'Cidade Fictícia', '9999999')`;
+            values (1, 1, 'Cidade Fictícia', '9999999'),
+              (2, 2, 'São Luís', '2111300'), (3, 3, 'Boston', '0')`;
             await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep)
             values (4, 10, 1, 'Equipe Fictícia', '00.000.000/0001-01', '(19) 90000-0001', 'equipe@example.invalid', 'Rua Teste', 'Bairro', '00000-000')`;
             await tx`update legacy.escritorio set url_apmail = 'https://example.invalid',
@@ -378,28 +399,68 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_pessoa (id, nome) values (1, 'Física')`;
             await tx`insert into legacy.grupo (id, nome, cor) values (2, 'Cliente', '#ffffff')`;
             await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, cpf_cnpj, telefone, usuario, senha, idapchat)
-            values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', 'portal-ficticio', 'senha fictícia', 81)`;
-            await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2)`;
+            values (21, 1, ${"Jose\u0301"}, '012.345.678-90', '(19) 90000-0002', '01234567890', 'senha fictícia', 81),
+              (23, 1, 'Cliente sem usuário', '01234567891', null, 'sem-usuario-numerico', 'senha sem acesso', null),
+              (24, 1, 'Cliente com documento divergente', '01234567892', null, '01234567893', 'senha para conferir', null)`;
+            await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome) values (25, 1, 'Profissional sem concessão')`;
+            await tx`insert into legacy.nacionalidade (id,nome) values
+              (7,'Armênia'), (8,${"Arme\u0302nia"}), (9,'Brasileira')`;
+            await tx`update legacy.pessoa set nacionalidade_id = 8 where id = 21`;
+            await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2), (32, 23, 2), (33, 24, 2)`;
+            await tx`insert into legacy.pessoa_endereco
+              (id, pessoa_id, cidade_id, cep, rua, bairro, numero, principal)
+              values (33, 21, 1, '1234567', 'Rua de teste', 'Centro', '1', 'S'),
+                     (34, 21, 1, '12345-678', 'Rua de teste', 'Centro', '2', 'N'),
+                     (35, 21, 1, '12345 678', 'Rua de teste', 'Centro', '3', 'N')`;
             await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, principal, idapchat)
             values (32, 21, '(19) 90000-0003', 'S', 82)`;
+            await tx`insert into legacy.pessoa_contato (id, pessoa_id, telefone, email, principal)
+              values (36, 21, '123', 'contato@example.invalid', 'N')`;
+            await tx`insert into legacy.agenda (id, escritorio_id, profissional_id, nome, dias)
+              values (35, 4, 21, 'Agenda fictícia', '1,2,3,4,5')`;
+            await tx`insert into legacy.agenda_profissional (id, agenda_id, profissional_id, fl_manipula_atendimento)
+              values (36, 35, 23, 'S'), (37, 35, 24, 'N'), (38, 35, 25, 'T')`;
+            await tx`insert into legacy.tipo_compromisso (id, nome) values (1, 'Reunião')`;
+            await tx`insert into legacy.compromisso
+              (id, agenda_id, tipo_compromisso_id, dt_inicio, dt_final, observacao)
+              values (624, 35, 1, '2027-05-26 14:00:00', '2027-03-26 16:00:00', 'Compromisso fictício anterior.'),
+                     (625, 35, 1, '2027-05-26 14:00:00', '2027-05-26 14:30:00', 'Compromisso fictício válido.')`;
             await tx`insert into legacy.tipo_processo (id, nome) values (1, 'Judicial')`;
             await tx`insert into legacy.processo (id, tipo_processo_id, numero_cnj_numero, valor_causa, exibir_cliente)
-            values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N')`;
+            values (101, 1, '0000000-00.2020.0.00.0000', 100.055, 'S'), (102, 1, '0000000-01.2020.0.00.0000', 1, 'N'),
+              (199, 1, '0000000-02.2020.0.00.0000', 1e19, 'N')`;
+            await tx`insert into legacy.processo_vinculo (id,processo_principal_id,processo_incidente_id) values
+              (201, 101, 199), (202, 101, 199), (203, 102, 199)`;
             await tx`insert into legacy.tipos_requisicao_pagamento (id, nome) values (2, 'RPV')`;
             await tx`insert into legacy.status_requisicao_pagamento (id, nome) values (5, 'Depositado')`;
-            await tx`insert into legacy.requisicao_pagamento (id, processo_id, tipos_requisicao_pagamento_id) values (103, 101, 2)`;
+            await tx`insert into legacy.requisicao_pagamento (id, processo_id, tipos_requisicao_pagamento_id)
+              values (103, 101, 2), (107, 101, 2)`;
             await tx`insert into legacy.requisicao_pagamento_cliente (id, pessoa_id, entidade_devedora_id,
-            requisicao_pagamento_id, status_requisicao_pagamento_id) values (104, 21, 21, 103, 5)`;
+            requisicao_pagamento_id, status_requisicao_pagamento_id)
+              values (104, 21, 21, 103, 5), (108, 21, 21, 107, 5)`;
             await tx`insert into legacy.requisicao_pagamento_etapa2 (id, requisicao_pagamento_cliente_id, processo_filho_id,
             protocolo_depre_entidade_devedora, numero_depre_entidade_devedora)
             values (105, 104, 102, '2020-02-29', ' 000042/2020 ')`;
             await tx`insert into legacy.requisicao_pagamento_etapa3 (id, requisicao_pagamento_cliente_id, processo_filho_id)
-              values (106, 104, 102)`;
+              values (106, 104, 102), (109, 108, 102)`;
             await tx`insert into legacy.beneficiario_credito (id, nome, regra) values (1, 'Cliente', 'SOMENTE_CLIENTE')`;
             await tx`insert into legacy.contrato (id, escritorio_id, numero, objeto)
             values (110, 4, '2020-01', 'Contrato fictício')`;
             await tx`insert into legacy.contrato_pessoa (id, contrato_id, cliente_id) values (112, 110, 21)`;
             await tx`insert into legacy.contrato_processo (id, contrato_id, processo_id) values (113, 110, 101), (114, 110, 102)`;
+            await tx`insert into legacy.contrato_processo (id, contrato_id, processo_id, data_criacao)
+              values (115, 110, 101, '2026-01-10 10:00:00')`;
+            await tx`insert into legacy.jornal (id, nome, data_criacao)
+              values (50, 'Diário fictício', '2026-01-10 10:00:00'),
+                (51, 'Diário fictício', '2026-01-11 10:00:00')`;
+            await tx`insert into legacy.publicacao_etapa (id, etapa_nome)
+              values (4, 'Decisão em Primeira Instância'), (5, 'Fase Recursal')`;
+            await tx`insert into legacy.publicacao (id, jornal_id, etapa_verificada, processo_id)
+              values (50, 51, 'N', 101)`;
+            await tx`insert into legacy.processo_publicacoes
+              (id, processo_id, publicacao_id, publicacao_etapa_id, date_log, complemento)
+              values (50, 101, 50, 4, '2026-01-10 10:00:00', 'Registro ativo'),
+                (51, 101, 50, 5, '2026-01-11 10:00:00', 'Registro histórico')`;
             await tx`insert into legacy.contrato_pagamento_opcao (id, nome, recebe_indexador, descricao1, descricaon)
             values (3, 'Percentual', 'S', 'Uma parcela', 'Parcelas')`;
             await tx`insert into legacy.contrato_pagamento_parcela (id, contrato_id, contrato_opcao_pagamento_id, complemento_indexador)
@@ -408,31 +469,78 @@ describe("transação do ETL", () => {
             await tx`insert into legacy.tipo_atendimento (id, nome) values (1, 'Agendado'), (2, 'Avulso')`;
             await tx`insert into legacy.atendimento (id, cliente_id, profissional_id, tipo_atendimento_id, valor_total)
             values (60, 21, 21, 2, 99)`;
+            await tx`insert into legacy.estado_agenda (id, nome, cor) values (1, 'Agendado', '#112233')`;
+            await tx`insert into legacy.agendamento (id, cliente_id, estado_agenda_id, agenda_id, dt_inicial, dt_final)
+              values (60, 21, 1, 35, '2026-01-12 10:00:00', '2026-01-12 10:30:00'),
+                (61, 21, 1, 35, '2026-01-12 14:00:00', '2026-01-12 12:00:00')`;
+            await tx`insert into legacy.estado_agendamento (id, agendamento_id, estado_agenda_id, atribuido_em, observacao)
+              values (91, 61, 1, '2026-01-11 09:00:00', 'Estado histórico fictício.')`;
+            await tx`insert into legacy.agendamento_procedimento (id, agendamento_id, procedimento_id, parceiro_id, quantidade, valor)
+              values (92, 61, 1, 21, 1, 37.25)`;
+            await tx`insert into legacy.parceiro (id, nome) values (93, 'Parceiro fictício')`;
+            await tx`insert into legacy.agendamento_procedimento (id, agendamento_id, procedimento_id, parceiro_id, quantidade, valor, valor_total)
+              values (93, 60, 1, 93, 2, null, 37.25), (94, 60, 1, 93, 0, 10.00, 0.00)`;
+            await tx`insert into legacy.bloqueio (id, agenda_id, dt_inicio, dt_final, observacao)
+              values (93, 35, '2026-01-12 15:00:00', '2026-01-12 14:00:00', 'Bloqueio histórico fictício.')`;
+            await tx`insert into legacy.atendimento
+              (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (64, 60, 21, 21, 1, '2026-01-12 10:00:00', '2026-01-12 10:30:00', 'Ficha ativa'),
+                (65, 60, 21, 21, 1, '2026-01-12 09:25:00', '2026-01-12 09:55:00', 'Ficha anterior')`;
+            await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
+              values (65, 65, 'Nota fictícia original.', '2026-01-12 09:30:00')`;
+            await tx`insert into legacy.atendimento
+              (id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (66, 21, 21, 2, '2026-01-12 13:00:00', '2026-01-12 11:00:00', 'Avulso anterior')`;
+            await tx`insert into legacy.atendimento
+              (id, agendamento_id, cliente_id, profissional_id, tipo_atendimento_id, dt_inicio, dt_final, informacoes)
+              values (67, 61, 21, 21, 1, '2026-01-12 14:00:00', '2026-01-12 14:45:00', 'Ficha de reserva histórica')`;
+            await tx`insert into legacy.atendimento_historico (id, atendimento_id, historico, data_criacao)
+              values (66, 66, 'Nota fictícia avulsa.', '2026-01-12 11:30:00'),
+                (67, 67, 'Nota fictícia da reserva.', '2026-01-12 14:20:00')`;
             await tx`insert into legacy.atendimento_procedimento (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor)
-            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02)`;
+            values (61, 21, 60, 1, 2, 10.005), (62, 21, 60, 1, 1.5, 7.02),
+              (65, 21, 65, 1, 1, 12.34), (67, 21, 67, 1, 1, 12.34)`;
+            await tx`insert into legacy.atendimento_procedimento
+              (id, parceiro_id, atendimento_id, procedimento_id, quantidade, valor, valor_total)
+              values (95, 93, 60, 1, 2, null, 37.25), (96, 93, 60, 1, 0, 10.00, 0.00)`;
             await tx`insert into legacy.tipo_conta (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.categoria_conta (id, tipo_conta_id, nome) values (1, 1, 'Receita de serviços')`;
             await tx`insert into legacy.tipo_doc_financeiro_padrao (id, nome) values (2, 'Manual')`;
             await tx`insert into legacy.tipo_documento_financeiro (id, tipo_conta_id, nome, padrao_id) values (4,1,'Manual',2)`;
             await tx`insert into legacy.tipo_pagamento (id, nome) values (1, 'PIX')`;
             await tx`insert into legacy.conta (id, pessoa_id, categoria_conta_id, tipo_conta_id, escritorio_id,
-            tipo_documento_financeiro_id, data_emissao, descricao, total_conta, tipo_lancamento)
-            values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S')`;
+            tipo_documento_financeiro_id, data_emissao, descricao, total_conta, tipo_lancamento,
+            requisicao_pagamento_id, numero_documento, atendimento_id, conta_origem_id)
+            values (70, 21, 1, 1, 4, 4, '2026-01-10', 'Conta fictícia', 20.125, 'S', 107, 'FAT-042/2026', 60, 60),
+              (75, 21, 1, 1, 4, 4, '2026-01-11', 'Conta histórica fictícia', 5.50, 'S', null, 'FAT-042/2026', null, 70)`;
             await tx`insert into legacy.lancamento (id, conta_id, tipo_pagamento_id, dt_vencimento, valor, anterior_publicacao, recebido_sem_repasse)
-            values (71, 70, 1, '2026-02-10', 20.125, true, 10.25)`;
+            values (71, 70, 1, '2026-02-10', 20.125, true, 10.25),
+              (76, 75, 1, '2026-02-11', 5.50, false, null)`;
+            await tx`insert into legacy.lancamento_profissional (id, lancamento_id, pessoa_id)
+              values (72, 71, 21)`;
+            await tx`insert into legacy.lancamento_profissional_ajuste (id, lancamento_profissional_id, tipo, valor)
+              values (73, 72, 'A', 10), (74, 72, 'D', 5)`;
             await tx`insert into legacy.tipo_conta_caixa (id, nome) values (1, 'Banco')`;
             await tx`insert into legacy.conta_caixa (id, nome, tipo_conta_caixa_id, dt_inicial, saldo_inicial, saldo_instantaneo)
               values (80, 'Caixa fictício', 1, '2026-01-10 00:00:00', 10, 15.5)`;
             await tx`insert into legacy.tipo_extrato (id, nome) values (1, 'Receber')`;
             await tx`insert into legacy.extrato (id, escritorio_id, conta_caixa_id, tipo_extrato_id, entrada_valor, data_lancamento, compensado, data_compensacao)
               values (81, 4, 80, 1, 5.5, '2026-01-11', 'S', '2026-01-11')`;
-            await tx`insert into legacy.parceria_levantamento (id, nome, tipo) values (50, 'Parceria fictícia', 'FIXA')`;
+            await tx`insert into legacy.lote_pagamento (id, data_pagamento, quantidade, total)
+              values (82, '2026-01-11', 3, 42.14)`;
+            await tx`insert into legacy.lote_pagamento_item (id, lote_pagamento_id, lancamento_id, extrato_id, valor)
+              values (83, 82, 76, 81, 5.50), (84, 82, 920, 921, 24.30), (85, 82, 76, 922, 12.34)`;
+            await tx`insert into legacy.parceria_levantamento (id, nome, tipo, marco1, marco2) values
+              (50, 'Parceria fictícia', 'FIXA', null, null),
+              (51, 'Parceria temporal fictícia', 'TEMPORAL', '2026-01-01', '2026-02-01')`;
             await tx`insert into legacy.parceria_levantamento_participante (id, parceria_levantamento_id,
-              pessoa_id, nivel, percentual, recebe_diferenca) values (501, 50, 21, 'FIXO', 1, 'S')`;
+              pessoa_id, nivel, percentual, percentual_antes, percentual_entre, percentual_depois, recebe_diferenca)
+              values (501, 50, 21, 'FIXO', 100, null, null, null, 'S'),
+              (502, 51, 21, 'MARCO12', null, 100, 100, 100, 'S')`;
             await tx`insert into legacy.levantamento_financeiro (id, requisicao_pagamento_etapa3_id,
               requisicao_pagamento_id, requisicao_pagamento_cliente_id, beneficiario_credito_id,
               regra, bruto_depositado, valor_mle, descontos, pct_nf, data_levantamento, valor_levantado, z, aa, ac, ad)
-              values (55, 106, 103, 104, 1, 'SOMENTE_CLIENTE', 200, 200, 0, 16, '2026-01-11', 200, 200, 100, 40, 60)`;
+              values (55, 109, 107, 108, 1, 'SOMENTE_CLIENTE', 200, 200, 0, 16, '2026-01-11', 200, 200, 100, 40, 60)`;
             await tx`insert into legacy.levantamento_financeiro_repasse
               (id, levantamento_financeiro_id, pessoa_id, percentual, valor) values (56, 55, 21, 1, 40)`;
           },
@@ -442,6 +550,9 @@ describe("transação do ETL", () => {
           numero: "00",
           nome: "validar-primeira-carga",
           async importar(tx) {
+            expect(await tx`select n.id::text, n.nome from public.pessoa p
+              join public.nacionalidade n on n.id = p.nacionalidade_id
+              where p.escritorio_id = 4 and p.id = 21`).toEqual([{ id: "7", nome: "Armênia" }]);
             await tx`set constraints all immediate`;
             await tx`set constraints all deferred`;
           },
@@ -451,6 +562,83 @@ describe("transação do ETL", () => {
           numero: "03",
           nome: "conferir-equipe",
           async importar(tx) {
+            expect(
+              await tx`select id::integer, job, status, inicio at time zone 'America/Sao_Paulo' =
+              case id when 101 then timestamp '2026-01-12 08:02' else timestamp '2026-01-13 08:02' end as horario_preservado,
+              mensagem is null as sem_detalhes_sensiveis from public.job_execucao where escritorio_id=4 order by id`,
+            ).toEqual([
+              {
+                id: 101,
+                job: "legado.publicacoes",
+                status: "ok",
+                horario_preservado: true,
+                sem_detalhes_sensiveis: true,
+              },
+              {
+                id: 102,
+                job: "legado.publicacoes",
+                status: "erro",
+                horario_preservado: true,
+                sem_detalhes_sensiveis: true,
+              },
+            ]);
+            expect(
+              await tx`select id::integer, tentativas, encerrado_em is not null as encerrado,
+              ultimo_erro is null as sem_detalhes_sensiveis from public.apchat_fila where escritorio_id=4 order by id`,
+            ).toEqual([
+              {
+                id: 101,
+                tentativas: 2,
+                encerrado: false,
+                sem_detalhes_sensiveis: true,
+              },
+              {
+                id: 102,
+                tentativas: 19,
+                encerrado: true,
+                sem_detalhes_sensiveis: true,
+              },
+            ]);
+            expect(await tx`select id::integer, lancamento_id::integer, extrato_id::integer, valor::text
+              from public.lote_pagamento_item_historico where escritorio_id = 4 and lote_pagamento_id = 82`).toEqual([
+              { id: 84, lancamento_id: 920, extrato_id: 921, valor: "24.30" },
+            ]);
+            expect(await tx`select id::integer from public.lote_pagamento_item
+              where escritorio_id = 4 and lote_pagamento_id = 82`).toEqual([{ id: 83 }]);
+            expect(await tx`select legacy_id from etl.quarentena where tabela = 'lote_pagamento_item'`).toEqual([
+              { legacy_id: "85" },
+            ]);
+            expect(await tx`select dt_inicial::text as inicio, dt_final::text as fim,
+              estados->0->>'observacao' as estado, procedimentos->0->>'valor' as valor
+              from public.agendamento_historico where escritorio_id = 4 and id = 61`).toEqual([
+              { inicio: "2026-01-12 14:00:00", fim: "2026-01-12 12:00:00", estado: "Estado histórico fictício.", valor: "37.25" },
+            ]);
+            expect(await tx`select historicos->0->>'historico' as nota, procedimentos->0->>'valor' as valor
+              from public.atendimento_ficha_historica where escritorio_id = 4 and id = 67
+              and agendamento_historico_id = 61 and agendamento_id is null and atendimento_ativo_id is null`).toEqual([
+              { nota: "Nota fictícia da reserva.", valor: "12.34" },
+            ]);
+            expect(await tx`select id from public.agendamento where escritorio_id = 4 and id = 61`).toEqual([]);
+            expect(await tx`select dt_inicio::text as inicio, dt_final::text as fim
+              from public.bloqueio_historico where escritorio_id = 4 and id = 93`).toEqual([
+              { inicio: "2026-01-12 15:00:00", fim: "2026-01-12 14:00:00" },
+            ]);
+            expect(await tx`select original->>'quantidade' as quantidade, original->>'valor' as valor,
+              original->>'valor_total' as total from public.agendamento_procedimento_historico
+              where escritorio_id = 4 and agendamento_id = 60 order by id`).toEqual([
+              { quantidade: "2", valor: null, total: "37.25" },
+              { quantidade: "0", valor: "10", total: "0" },
+            ]);
+            expect(await tx`select id from public.agendamento_procedimento
+              where escritorio_id = 4 and id in (93, 94)`).toEqual([]);
+            expect(await tx`select original->>'quantidade' as quantidade, original->>'valor' as valor,
+              original->>'valor_total' as total from public.atendimento_procedimento_historico
+              where escritorio_id = 4 and atendimento_id = 60 order by id`).toEqual([
+              { quantidade: "2", valor: null, total: "37.25" },
+              { quantidade: "0", valor: "10", total: "0" },
+            ]);
+            expect(await tx`select valor_total::text from public.atendimento
+              where escritorio_id = 4 and id = 60`).toEqual([{ valor_total: "30.55" }]);
             const pessoas =
               await tx`select u.login, u.senha_algoritmo, u.precisa_redefinir, u.ativo, ue.padrao
             from public.usuario u join public.usuario_escritorio ue on ue.usuario_id = u.id
@@ -492,9 +680,66 @@ describe("transação do ETL", () => {
               },
             ]);
             expect(
+              await tx`select c.nome, e.nome as estado, c.codigo_ibge
+              from public.cidade c join public.estado e on e.id = c.estado_id
+              where e.sigla = 'MA' order by c.id`,
+            ).toEqual([
+              { nome: "São Luís", estado: "Maranhão", codigo_ibge: "2111300" },
+              { nome: "Boston", estado: "Massachusetts", codigo_ibge: null },
+            ]);
+            expect(
               await tx`select idapchat::text, principal from public.pessoa_contato
             where escritorio_id = 4 and id = 32`,
             ).toEqual([{ idapchat: "82", principal: true }]);
+            expect(
+              await tx`select telefone, email, principal from public.pessoa_contato
+              where escritorio_id = 4 and id = 36`,
+            ).toEqual([
+              {
+                telefone: "123",
+                email: "contato@example.invalid",
+                principal: false,
+              },
+            ]);
+            expect(
+              await tx`select pessoa_id::text from public.portal_acesso where escritorio_id = 4 order by pessoa_id`,
+            ).toEqual([{ pessoa_id: "21" }]);
+            expect(
+              await tx`select profissional_id::text, manipula_atendimento from public.agenda_profissional
+              where escritorio_id = 4 and agenda_id = 35 order by profissional_id`,
+            ).toEqual([
+              { profissional_id: "23", manipula_atendimento: true },
+              { profissional_id: "24", manipula_atendimento: false },
+              { profissional_id: "25", manipula_atendimento: false },
+            ]);
+            expect(
+              await tx`select id::text, dt_inicio::text, dt_final::text, observacao
+                from public.compromisso_historico where escritorio_id = 4 and agenda_id = 35`,
+            ).toEqual([{
+              id: "624",
+              dt_inicio: "2027-05-26 14:00:00",
+              dt_final: "2027-03-26 16:00:00",
+              observacao: "Compromisso fictício anterior.",
+            }]);
+            expect(
+              await tx`select id::text from public.compromisso where escritorio_id = 4 and agenda_id = 35`,
+            ).toEqual([{ id: "625" }]);
+            expect(
+              await tx`select p.valor_causa from public.processo p join public.processo_vinculo v
+                on v.processo_incidente_id=p.id and v.escritorio_id=p.escritorio_id
+              where p.escritorio_id=4 and p.id=199 and v.processo_principal_id=101`,
+            ).toEqual([{ valor_causa: null }]);
+            expect(
+              await tx`select id::text, processo_principal_id::text, processo_incidente_id::text
+                from public.processo_vinculo_historico where escritorio_id = 4`,
+            ).toEqual([
+              { id: "203", processo_principal_id: "102", processo_incidente_id: "199" },
+            ]);
+            expect(
+              await tx`select legacy_id, aceita from etl.quarentena where tabela='processo_vinculo' order by legacy_id`,
+            ).toEqual([
+              { legacy_id: "202", aceita: true },
+            ]);
             const [portal] =
               await tx`select login, senha_hash, senha_algoritmo from public.portal_acesso
             where escritorio_id = 4 and pessoa_id = 21`;
@@ -561,6 +806,29 @@ describe("transação do ETL", () => {
               await tx`select valor_total::text from public.atendimento where escritorio_id = 4 and id = 60`,
             ).toEqual([{ valor_total: "30.55" }]);
             expect(
+              await tx`select id::text, atendimento_ativo_id::text, original->>'dt_inicio' as inicio,
+                historicos->0->>'historico' as nota, procedimentos->0->>'valor' as valor
+                from public.atendimento_ficha_historica where escritorio_id = 4 and id = 65`,
+            ).toEqual([{
+              id: "65",
+              atendimento_ativo_id: "64",
+              inicio: "2026-01-12T09:25:00",
+              nota: "Nota fictícia original.",
+              valor: "12.34",
+            }]);
+            expect(
+              await tx`select id::text, atendimento_ativo_id::text, agendamento_id::text,
+                original->>'dt_inicio' as inicio, original->>'dt_final' as fim,
+                historicos->0->>'historico' as nota
+                from public.atendimento_ficha_historica where escritorio_id=4 and id=66`,
+            ).toEqual([{
+              id: "66", atendimento_ativo_id: null, agendamento_id: null,
+              inicio: "2026-01-12T13:00:00", fim: "2026-01-12T11:00:00", nota: "Nota fictícia avulsa.",
+            }]);
+            expect(
+              await tx`select id from public.atendimento where escritorio_id=4 and id=66`,
+            ).toEqual([]);
+            expect(
               await tx`select complemento_indexador from public.contrato_pagamento_parcela
             where escritorio_id = 4 and id = 111`,
             ).toEqual([{ complemento_indexador: "17.5" }]);
@@ -576,14 +844,128 @@ describe("transação do ETL", () => {
               },
             ]);
             expect(
+              await tx`
+              select r.id::text, r.historica, c.id::text as credor_id, p.id::text as pagamento_id,
+                a.id::text as conta_id, f.id::text as ficha_id
+              from public.requisicao_pagamento r
+              join public.requisicao_pagamento_cliente c
+                on c.escritorio_id = r.escritorio_id and c.requisicao_pagamento_id = r.id
+              join public.requisicao_pagamento_etapa3 p
+                on p.escritorio_id = c.escritorio_id and p.requisicao_pagamento_cliente_id = c.id
+              left join public.conta a on a.escritorio_id = r.escritorio_id and a.requisicao_pagamento_id = r.id
+              left join public.levantamento_financeiro f
+                on f.escritorio_id = r.escritorio_id and f.requisicao_pagamento_etapa3_id = p.id
+                  and f.requisicao_pagamento_id = r.id and f.requisicao_pagamento_cliente_id = c.id
+              where r.escritorio_id = 4 order by r.id
+            `,
+            ).toEqual([
+              {
+                id: "103",
+                historica: false,
+                credor_id: "104",
+                pagamento_id: "106",
+                conta_id: null,
+                ficha_id: null,
+              },
+              {
+                id: "107",
+                historica: true,
+                credor_id: "108",
+                pagamento_id: "109",
+                conta_id: "70",
+                ficha_id: "55",
+              },
+            ]);
+            expect(
+              await tx`
+              select id::text, atendimento_id::text, conta_origem_id::text from public.conta
+              where escritorio_id = 4 order by id
+            `,
+            ).toEqual([
+              { id: "70", atendimento_id: "60", conta_origem_id: null },
+              { id: "75", atendimento_id: null, conta_origem_id: "70" },
+            ]);
+            expect(
+              await tx`
+              select c.id::text, c.historica, c.numero_documento, l.id::text as lancamento_id, l.valor::text
+              from public.conta c join public.lancamento l on l.escritorio_id=c.escritorio_id and l.conta_id=c.id
+              where c.escritorio_id=4 and c.numero_documento='FAT-042/2026' order by c.id
+            `,
+            ).toEqual([
+              {
+                id: "70",
+                historica: false,
+                numero_documento: "FAT-042/2026",
+                lancamento_id: "71",
+                valor: "20.13",
+              },
+              {
+                id: "75",
+                historica: true,
+                numero_documento: "FAT-042/2026",
+                lancamento_id: "76",
+                valor: "5.50",
+              },
+            ]);
+            // 06/RN-FIN-032 preserva a natureza e o valor dos ajustes históricos.
+            expect(
+              await tx`
+              select tipo, valor::text from public.lancamento_profissional_ajuste
+              where escritorio_id = 4 and lancamento_profissional_id = 72 order by id
+            `,
+            ).toEqual([
+              { tipo: "acrescimo", valor: "10.00" },
+              { tipo: "desconto", valor: "5.00" },
+            ]);
+            expect(
+              await tx`
+              select id::text, cep, principal from public.pessoa_endereco
+              where escritorio_id = 4 and pessoa_id = 21 order by id
+            `,
+            ).toEqual([
+              { id: "33", cep: "1234567", principal: true },
+              { id: "34", cep: "12345678", principal: false },
+              { id: "35", cep: "12345678", principal: false },
+            ]);
+            expect(
+              await tx`select id::text, jornal_id::text from public.publicacao where escritorio_id = 4 and id = 50`,
+            ).toEqual([{ id: "50", jornal_id: "50" }]);
+            expect(
+              await tx`select id::text, publicacao_etapa_id::text, complemento,
+                  date_log at time zone 'America/Sao_Paulo' = '2026-01-11 10:00:00'::timestamp as data_original
+                from public.processo_publicacoes_historico where escritorio_id = 4 and processo_id = 101`,
+            ).toEqual([
+              { id: "51", publicacao_etapa_id: "5", complemento: "Registro histórico", data_original: true },
+            ]);
+            expect(
+              await tx`select id::text from public.processo_publicacoes where escritorio_id = 4 and publicacao_id = 50`,
+            ).toEqual([{ id: "50" }]);
+            expect(
+              await tx`select tabela, legacy_id, aceita from etl.quarentena
+              where tabela in ('contrato_processo', 'jornal', 'nacionalidade') order by tabela`,
+            ).toEqual([
+              { tabela: "contrato_processo", legacy_id: "115", aceita: true },
+              { tabela: "jornal", legacy_id: "51", aceita: true },
+              { tabela: "nacionalidade", legacy_id: "8", aceita: true },
+            ]);
+            expect(
               await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,
-            ).toEqual([{ tabela: "system_group_program", legacy_id: "52" }]);
+            ).toEqual([
+              { tabela: "contrato_processo", legacy_id: "115" },
+              { tabela: "jornal", legacy_id: "51" },
+              { tabela: "lote_pagamento_item", legacy_id: "85" },
+              { tabela: "nacionalidade", legacy_id: "8" },
+              { tabela: "portal_acesso", legacy_id: "24" },
+              { tabela: "processo", legacy_id: "199" },
+              { tabela: "processo_vinculo", legacy_id: "202" },
+              { tabela: "system_group_program", legacy_id: "52" },
+            ]);
             expect(
               await tx`select valor_legado::text, valor_novo::text from etl.diferencas
             where tabela = 'lancamento' and legacy_id = '71' and coluna = 'valor'`,
             ).toEqual([{ valor_legado: "20.125", valor_novo: "20.13" }]);
             const primeiroRelatorio = await coletarConferencia(tx);
-            expect(primeiroRelatorio.pendentes).toBe("1");
+            expect(primeiroRelatorio.pendentes).toBe("4");
             expect(
               resultadoDaConferencia(
                 primeiroRelatorio.linhas,
@@ -591,6 +973,14 @@ describe("transação do ETL", () => {
               ),
             ).toBe(false);
             await tx`update etl.quarentena set aceita = true where tabela = 'system_group_program' and legacy_id = '52'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'portal_acesso' and legacy_id = '24'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'processo' and legacy_id = '199'`;
+            await tx`update etl.quarentena set aceita = true where tabela = 'lote_pagamento_item' and legacy_id = '85'`;
+            await tx`update legacy.system_access_log
+              set login_time = now() at time zone 'America/Sao_Paulo' - interval '12 months 1 second' where id = 90`;
+            await tx`update public.log_acesso
+              set login_em = ((now() at time zone 'America/Sao_Paulo') - interval '12 months 1 second') at time zone 'America/Sao_Paulo'
+              where escritorio_id = 4 and id = 90`;
             const conciliado = await coletarConferencia(tx);
             expect(
               conciliado.linhas.filter(({ conforme }) => !conforme),
@@ -600,6 +990,16 @@ describe("transação do ETL", () => {
             ).toBe(true);
             expect(conciliado.linhas).toEqual(
               expect.arrayContaining([
+                expect.objectContaining({
+                  chave: "nacionalidade → nacionalidade (3 no legado, 1 aceitos fora da carga)",
+                  esperado: "2",
+                  encontrado: "2",
+                }),
+                expect.objectContaining({
+                  chave: "lote_pagamento_item → lote_pagamento_item (3 no legado, 1 aceitos fora da carga)",
+                  esperado: "2",
+                  encontrado: "2",
+                }),
                 expect.objectContaining({
                   chave: "Cliente 21",
                   esperado: "101",
@@ -614,6 +1014,12 @@ describe("transação do ETL", () => {
                   chave: "Parceria 50, fixa",
                   conforme: true,
                 }),
+                ...["antes", "entre", "depois"].map((periodo) =>
+                  expect.objectContaining({
+                    chave: `Parceria 51, ${periodo}`,
+                    conforme: true,
+                  }),
+                ),
                 expect.objectContaining({
                   secao: "Levantamentos",
                   chave: "z",
@@ -638,8 +1044,8 @@ describe("transação do ETL", () => {
               expect.arrayContaining([
                 expect.objectContaining({
                   secao: "Contas e lançamentos",
-                  esperado: "20.13",
-                  encontrado: "20.14",
+                  esperado: "25.63",
+                  encontrado: "25.64",
                 }),
                 expect.objectContaining({
                   secao: "Percentuais por período de parceria",
@@ -664,7 +1070,7 @@ describe("transação do ETL", () => {
         if (erro !== fim) throw erro;
       },
     );
-  }, 60000);
+  }, 180_000);
 
   it("normaliza dados brutos com os tipos do dump e registra diferenças em dinheiro", async () => {
     const fim = new ErroEtl("Fim da fixture.");

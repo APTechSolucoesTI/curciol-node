@@ -26,6 +26,7 @@ import { filtroConversasApmail } from "../mensageria/apmail.service.ts";
 import { filtroPapelPessoa } from "../pessoas/leitura.service.ts";
 import {
   exigirPermissaoAtendimento,
+  lerFichasLegadas,
   situacaoAtendimento,
 } from "./atendimento.service.ts";
 
@@ -204,7 +205,9 @@ export async function listarHistoricoCliente(
       "Cliente não encontrado.",
       404,
     );
-  const ids = (await agendasAcessiveis(ctx)).map((item) => item.agenda.id);
+  const ids = (await agendasAcessiveis(ctx))
+    .filter((item) => item.podeManipularAtendimento)
+    .map((item) => item.agenda.id);
   const podeAbrir = sql<boolean>`(${atendimento.agendamentoId} is null or coalesce(${inArray(agenda.id, ids)}, false))`;
   const historico = sql<string | null>`case when ${podeAbrir} then (
     select ${atendimentoHistorico.historico} from ${atendimentoHistorico}
@@ -294,11 +297,12 @@ export async function listarHistoricoCliente(
       : sql`false`,
   ).orderBy(sql`${apmailConversa.inicioEm} desc nulls last`, desc(apmailConversa.id)).limit(500);
   const historicoCliente = atendimentos.unionAll(conversas).as("historico_cliente");
-  const [itens, [contagem]] = await Promise.all([
+  const [itens, [contagem], fichasLegadas] = await Promise.all([
     db.select().from(historicoCliente)
       .orderBy(sql`${historicoCliente.inicio} desc nulls last`, desc(historicoCliente.id), historicoCliente.tipo)
       .limit(pageSize).offset((page - 1) * pageSize),
     db.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(historicoCliente),
+    lerFichasLegadas(ctx, clienteId, null),
   ]);
-  return { itens, total: contagem.total, page, pageSize };
+  return { itens, total: contagem.total, page, pageSize, fichasLegadas };
 }

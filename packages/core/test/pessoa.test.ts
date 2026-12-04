@@ -1,6 +1,6 @@
 import { pessoa } from "@curciol/db/schema";
 import { and, eq } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   criarEscritorio,
   criarPessoa,
@@ -8,6 +8,7 @@ import {
 } from "../../db/test/fixtures.ts";
 import { dbTeste } from "../../db/test/setup.ts";
 import type { Contexto } from "../src/contexto.ts";
+import * as contatosApchat from "../src/mensageria/apchat-contatos.service.ts";
 import { salvarPessoa } from "../src/pessoas/pessoa.service.ts";
 
 async function contexto(codigo = "pessoas-a"): Promise<Contexto> {
@@ -115,4 +116,47 @@ it("valida nome obrigatório e permite editar um cadastro antigo sem documento n
   await expect(
     salvarPessoa(a, { nome: "Pessoa com RG longo", rgIe: "MG1234567890123A" }),
   ).resolves.not.toHaveProperty("conflito");
+});
+
+it("01/RN-PES-092: sincroniza o contato após o commit e avisa quando há falha", async () => {
+  const ctx = await contexto();
+  const escritorioId = BigInt(ctx.escritorioId);
+  const telefone = "19998765432";
+  const cadastrosVisiveis: {
+    telefone: string | null;
+    aceitaMensagens: boolean;
+  }[] = [];
+  const sincronizar = vi
+    .spyOn(contatosApchat, "sincronizarPessoaApchat")
+    .mockImplementation(async (_banco, escritorio, pessoaId) => {
+      const encontrados = await dbTeste
+        .select({
+          telefone: pessoa.telefone,
+          aceitaMensagens: pessoa.aceitaReceberMensagensWhatsapp,
+        })
+        .from(pessoa)
+        .where(and(eq(pessoa.escritorioId, escritorio), eq(pessoa.id, pessoaId)));
+      cadastrosVisiveis.push(...encontrados);
+      throw new Error("Provedor fictício indisponível");
+    });
+  try {
+    const resultado = await salvarPessoa(ctx, {
+      nome: "Pessoa com telefone",
+      rgIe: "11.111.111",
+      telefone,
+      aceitaReceberMensagensWhatsapp: false,
+    });
+    expect(sincronizar).toHaveBeenCalledExactlyOnceWith(
+      dbTeste,
+      escritorioId,
+      resultado.pessoaId,
+      { agora: ctx.agora, usuarioId: BigInt(ctx.usuario.id) },
+    );
+    expect(cadastrosVisiveis).toEqual([{ telefone, aceitaMensagens: false }]);
+    expect(resultado).toMatchObject({
+      avisosContato: ["O cadastro foi salvo. Não foi possível atualizar os contatos no APChat."],
+    });
+  } finally {
+    sincronizar.mockRestore();
+  }
 });

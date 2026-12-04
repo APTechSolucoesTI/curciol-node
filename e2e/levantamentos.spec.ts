@@ -31,7 +31,7 @@ import { urlBancoE2e } from "./ambiente";
 test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a prestação em PDF", async ({
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const { unidade } = await prepararConta(page);
   const escritorioId = unidade.id;
   const db = criarDb(urlBancoE2e());
@@ -75,6 +75,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
         escritorioId,
         processoId: acao.id,
         tiposRequisicaoPagamentoId: tipoReq.id,
+        historica: true,
       })
       .returning();
     const [credor] = await db
@@ -254,6 +255,42 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
     await expect(
       page.getByRole("combobox", { name: "Contrato", exact: true }),
     ).toBeVisible();
+
+    for (const largura of [1440, 820, 390]) {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await page.emulateMedia({
+        colorScheme: largura === 1440 ? "light" : "dark",
+      });
+      const preferencia = page.waitForResponse((resposta) =>
+        resposta.url().includes("/api/preferencias/"),
+      );
+      await page.goto("/processos/requisicoes-de-pagamento");
+      expect((await preferencia).ok()).toBe(true);
+      await expect(page.getByText("Histórica", { exact: true })).toBeVisible();
+      await page
+        .getByRole("button", { name: "Visualizar requisição" })
+        .press("Enter");
+      await expect(
+        page.getByText("Requisição importada do legado."),
+      ).toBeVisible();
+      await page.getByRole("tab", { name: "Pagamentos e MLE" }).click();
+      await expect(
+        page.getByRole("link", { name: "Ver financeiro" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Editar pagamento" }),
+      ).toBeVisible();
+      if (process.env.CURCIOL_VALIDAR_VISUAL === "1")
+        await page.screenshot({
+          path: test.info().outputPath(`requisicao-historica-${largura}.png`),
+          animations: "disabled",
+        });
+    }
+    await page.getByRole("link", { name: "Ver financeiro" }).click();
+    await expect(
+      page.getByRole("link", { name: "Prestação de contas (PDF)" }),
+    ).toBeVisible();
+    await expect(page.getByText("Desquitar recebimento")).toBeVisible();
   } finally {
     await db.$client.end({ timeout: 2 });
   }

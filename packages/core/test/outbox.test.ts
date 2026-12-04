@@ -133,7 +133,7 @@ it("o prefixo internacional explícito não equivale a um telefone brasileiro", 
   expect(podeEnviar("+55 12 0255 50100", "whatsapp")).toBe(false);
 });
 
-it("aplica 1, 5, 15 e 60 min e fecha a fila na quinta falha", async () => {
+it("13/RN-ARQ-003: aplica 1, 5, 15 e 60 min e fecha a fila na quinta falha", async () => {
   vi.stubEnv("APP_ENV", "producao");
   const mensagem = await criarMensagem();
   const email = vi.fn(async () => {

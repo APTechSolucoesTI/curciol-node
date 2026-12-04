@@ -269,6 +269,7 @@ export async function detalharPessoa(
       .orderBy(desc(pessoaContato.id)),
     ctx.db
       .select({
+        id: pessoaEndereco.id,
         cidadeId: pessoaEndereco.cidadeId,
         cep: pessoaEndereco.cep,
         rua: pessoaEndereco.rua,

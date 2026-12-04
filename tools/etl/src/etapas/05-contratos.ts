@@ -18,7 +18,6 @@ const copias: readonly CopiaTabela[] = [
     "contrato_config",
     "clones",
     "contrato_pessoa",
-    "contrato_processo",
     "contrato_representante",
     "contrato_repasse",
     "contrato_pagamento_opcao",
@@ -26,6 +25,7 @@ const copias: readonly CopiaTabela[] = [
     "contrato_pagamento_indexador",
     "unidade_indexador",
   ].map((origem) => ({ origem })),
+  { origem: "contrato_processo", conciliarDuplicadosIdenticos: "sem-auditoria" },
   {
     origem: "status_contrato_pagamento",
     substituir: {

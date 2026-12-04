@@ -212,7 +212,7 @@ it("07/RN-LEV-031: a ficha respeita o acesso individual ao repasse", async () =>
   expect(await ler()).toEqual([]);
 });
 
-it("13/RN-SEG-001 07/RN-LEV-030: protege cada rota de ficha, geração e documentos", async () => {
+it("13/RN-SEG-001 13/RN-SEG-002 07/RN-LEV-030: protege cada rota de ficha, geração e documentos", async () => {
   vi.stubEnv("APP_URL", origem);
   try {
     const a = await fixture("lev-api-a");

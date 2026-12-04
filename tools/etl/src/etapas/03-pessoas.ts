@@ -12,7 +12,12 @@ import type { Etapa } from "./tipos.ts";
 const copias: readonly CopiaTabela[] = [
   {
     origem: "pessoa_endereco",
-    substituir: { cep: (tx) => transformarColuna(tx, "l.cep", "digitos") },
+    substituir: {
+      cep: (tx) => {
+        const digitos = transformarColuna(tx, "l.cep", "digitos");
+        return tx`case when length(${digitos}) = 8 then ${digitos} else l.cep end`;
+      },
+    },
   },
   {
     origem: "pessoa_representantes_legais",
@@ -48,6 +53,14 @@ async function importarCatalogos(tx: TransactionSql, escritorioId: string) {
     await tx`insert into public.${tx(tabela)} (id, nome)
       select id, normalize(nome, NFC) from legacy.${tx(tabela)} order by id on conflict do nothing`;
   }
+  await tx`
+    insert into etl.quarentena (tabela, legacy_id, motivo, aceita)
+    select 'nacionalidade', l.id::text,
+      'Nome de nacionalidade idêntico ao registro já representado no destino.', true
+    from legacy.nacionalidade l
+    join public.nacionalidade n on n.nome = normalize(l.nome, NFC) and n.id <> l.id
+    on conflict do nothing
+  `;
   for (const tabela of ["tipo_profissional", "situacao_profissional"]) {
     await tx`insert into public.${tx(tabela)} (id, escritorio_id, nome)
       select id, ${escritorioId}::bigint, normalize(nome, NFC)
@@ -101,7 +114,7 @@ async function importarCadastros(tx: TransactionSql, escritorioId: string) {
     select l.id, tp.escritorio_id, tp.id, normalize(l.nome, NFC), normalize(l.nome_busca, NFC),
       l.email, t.telefone, ${transformarColuna(tx, "l.aceita_receber_mensagen_whatsapp", "booleano")},
       l.dt_nascimento_abertura, l.dt_falecimento, ${transformarColuna(tx, "l.cpf_cnpj", "digitos")},
-      l.rg_ie, l.orgao_emissor, l.sexo_id, l.nacionalidade_id, l.estado_civil_id, l.profissao,
+      l.rg_ie, l.orgao_emissor, l.sexo_id, n.id, l.estado_civil_id, l.profissao,
       l.nit, l.ctps, l.situacao_profissional_id, l.orgao, l.unidade, l.observacao, l.tratamento,
       l.tipo_profissional_id, l.orgao_registro_profissional, l.registro_profissional, l.idapchat,
       coalesce(${transformarColuna(tx, "l.data_criacao", "hora-sp")}, now()),
@@ -110,13 +123,14 @@ async function importarCadastros(tx: TransactionSql, escritorioId: string) {
     join public.tipo_pessoa tp on tp.id = l.tipo_pessoa_id and tp.escritorio_id = ${escritorioId}::bigint
     left join etl_telefone_pessoa t on t.id = l.id
     left join public.sexo s on s.id = l.sexo_id
-    left join public.nacionalidade n on n.id = l.nacionalidade_id
+    left join legacy.nacionalidade nacionalidade_origem on nacionalidade_origem.id = l.nacionalidade_id
+    left join public.nacionalidade n on n.nome = normalize(nacionalidade_origem.nome, NFC)
     left join public.estado_civil ec on ec.id = l.estado_civil_id
     left join public.tipo_profissional prof on prof.id = l.tipo_profissional_id and prof.escritorio_id = tp.escritorio_id
     left join public.situacao_profissional sit on sit.id = l.situacao_profissional_id and sit.escritorio_id = tp.escritorio_id
     where nullif(btrim(l.nome), '') is not null and (t.id is null or t.telefone is not null)
       and ${transformarColuna(tx, "l.aceita_receber_mensagen_whatsapp", "booleano")} is not null
-      and l.sexo_id is not distinct from s.id and l.nacionalidade_id is not distinct from n.id
+      and l.sexo_id is not distinct from s.id and (l.nacionalidade_id is null or n.id is not null)
       and l.estado_civil_id is not distinct from ec.id
       and l.tipo_profissional_id is not distinct from prof.id
       and l.situacao_profissional_id is not distinct from sit.id
@@ -147,21 +161,12 @@ async function importarContatos(tx: TransactionSql, escritorioId: string) {
   `;
   for (const contato of contatos) {
     const telefone = contato.telefone
-      ? normalizarTelefone(contato.telefone)
+      ? (normalizarTelefone(contato.telefone) ?? contato.telefone)
       : null;
-    if (contato.telefone && !telefone) {
-      await registrarQuarentena(
-        tx,
-        "pessoa_contato",
-        contato.id,
-        "Telefone inválido.",
-      );
-      continue;
-    }
     const [inserido] = await tx`
       insert into public.pessoa_contato (id, escritorio_id, pessoa_id, descricao, telefone,
         email, principal, nome, representante_id, idapchat, criado_em, atualizado_em)
-      select l.id, p.escritorio_id, p.id, l.descricao, ${telefone ?? null}, l.email,
+      select l.id, p.escritorio_id, p.id, l.descricao, ${telefone}, l.email,
         ${transformarColuna(tx, "l.principal", "booleano")}, normalize(l.nome, NFC),
         l.representante_id, l.idapchat, coalesce(${transformarColuna(tx, "l.created_at", "hora-sp")}, now()),
         ${transformarColuna(tx, "l.updated_at", "hora-sp")}
@@ -184,23 +189,26 @@ async function importarContatos(tx: TransactionSql, escritorioId: string) {
 
 async function importarPortal(tx: TransactionSql, escritorioId: string) {
   const clientes = await tx<
-    { id: string; login: string | null; senha: string }[]
+    { id: string; login: string; documento: string | null; senha: string }[]
   >`
-    select l.id::text, p.cpf_cnpj as login, l.senha from legacy.pessoa l
+    select l.id::text, l.usuario as login, p.cpf_cnpj as documento, l.senha from legacy.pessoa l
     join public.pessoa p on p.id = l.id and p.escritorio_id = ${escritorioId}::bigint
-    where nullif(l.senha, '') is not null and exists (
+    where nullif(l.senha, '') is not null and l.usuario ~ '^[0-9]+$' and exists (
       select 1 from public.pessoa_grupo pg join public.pessoa_papel_tipo g
         on g.id = pg.grupo_id and g.escritorio_id = pg.escritorio_id
       where pg.pessoa_id = p.id and pg.escritorio_id = p.escritorio_id and g.codigo = 'cliente'
     ) order by l.id
   `;
   for (const cliente of clientes) {
-    if (!cliente.login || !/^\d{11}(?:\d{3})?$/.test(cliente.login)) {
+    if (
+      cliente.login !== cliente.documento ||
+      !/^\d{11}(?:\d{3})?$/.test(cliente.login)
+    ) {
       await registrarQuarentena(
         tx,
         "portal_acesso",
         cliente.id,
-        "Documento de acesso ausente ou inválido.",
+        "Usuário legado do portal divergente do documento válido.",
       );
       continue;
     }

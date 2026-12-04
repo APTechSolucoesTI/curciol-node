@@ -66,19 +66,19 @@ export function criarApiApmail(resolverSessao?: ResolverSessao, solicitar = soli
     },
   );
   const atualizarEnvelope = rota<typeof envelope, Params>(
-    { resolverSessao, entrada: envelope }, async (ctx, { fresco }, _, recursos) => {
+    { permissao: null, resolverSessao, entrada: envelope }, async (ctx, { fresco }, _, recursos) => {
       await exigirVinculo(escopo(ctx, await recursos?.params));
       return solicitar(ctx, "envelope", "", fresco);
     },
   );
-  const abrirCaixa = rota<undefined, Params>({ resolverSessao }, async (ctx, _, __, recursos) => {
+  const abrirCaixa = rota<undefined, Params>({ permissao: null, resolverSessao }, async (ctx, _, __, recursos) => {
     const params = await recursos?.params;
     await exigirVinculo(escopo(ctx, params));
     const caixa = z.uuid().safeParse(params!.caminho![0]);
     if (!caixa.success) throw naoEncontrado();
     return solicitar(ctx, "caixa", caixa.data.toLowerCase());
   });
-  const lerAdmin = rota<undefined, Params>({ resolverSessao }, async (ctx, _, __, recursos) => {
+  const lerAdmin = rota<undefined, Params>({ permissao: null, resolverSessao }, async (ctx, _, __, recursos) => {
     exigirAdmin(ctx);
     const params = await recursos?.params;
     const { db, escritorioId } = escopo(ctx, params);
@@ -86,24 +86,24 @@ export function criarApiApmail(resolverSessao?: ResolverSessao, solicitar = soli
     const dados = await configuracaoApmail(db, escritorioId);
     return { baseUrl: dados?.baseUrl, emailIntegracao: dados?.emailIntegracao, tokenSalvo: Boolean(dados) };
   });
-  const editarConfig = rota<typeof configuracao, Params>({ resolverSessao, entrada: configuracao }, async (ctx, dados, _, recursos) => {
+  const editarConfig = rota<typeof configuracao, Params>({ permissao: null, resolverSessao, entrada: configuracao }, async (ctx, dados, _, recursos) => {
     exigirAdmin(ctx);
     const { db, escritorioId } = escopo(ctx, await recursos?.params);
     return salvarConfiguracaoApmail(db, escritorioId, dados);
   });
-  const editarVinculos = rota<typeof vinculos, Params>({ resolverSessao, entrada: vinculos }, async (ctx, dados, _, recursos) => {
+  const editarVinculos = rota<typeof vinculos, Params>({ permissao: null, resolverSessao, entrada: vinculos }, async (ctx, dados, _, recursos) => {
     exigirAdmin(ctx);
     escopo(ctx, await recursos?.params);
     return salvarUsuariosApmail(ctx, dados.usuarios.map((usuario) => ({ ...usuario, id: id(usuario.id) })));
   });
-  const acaoAdmin = rota<undefined, Params>({ resolverSessao }, async (ctx, _, __, recursos) => {
+  const acaoAdmin = rota<undefined, Params>({ permissao: null, resolverSessao }, async (ctx, _, __, recursos) => {
     exigirAdmin(ctx);
     const params = await recursos?.params;
     escopo(ctx, params);
     const [acao] = params!.caminho!;
     return solicitar(ctx, acao === "ligar" ? "ligar" : acao === "conferir" ? "conferir" : "teste");
   });
-  const ausente = rota({ resolverSessao }, async () => { throw naoEncontrado(); });
+  const ausente = rota({ permissao: null, resolverSessao }, async () => { throw naoEncontrado(); });
   return async (request: Request, recursos: { params: Promise<Params> }) => {
     const { recurso, caminho = [] } = await recursos.params;
     const metodo = request.method;

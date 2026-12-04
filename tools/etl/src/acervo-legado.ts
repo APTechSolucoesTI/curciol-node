@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { link, mkdir, open, realpath, stat, unlink } from "node:fs/promises";
+import { link, mkdir, open, readdir, realpath, stat, unlink } from "node:fs/promises";
 import {
   basename,
   dirname,
@@ -119,6 +119,35 @@ function caminhoRelativo(referencia: string) {
   return partes;
 }
 
+export function caminhosDocumentoLegado(caminho: string) {
+  const base = caminho.replace(/\.(docx|pdf)$/i, "");
+  return {
+    docx: /\.docx$/i.test(caminho) ? caminho : `${base}.docx`,
+    pdf: /\.pdf$/i.test(caminho) ? caminho : `${base}.pdf`,
+  };
+}
+
+async function localizarOrigem(legado: string, partes: string[]) {
+  const exato = resolve(legado, ...partes);
+  try {
+    return (await realpath(exato)) === exato ? exato : null;
+  } catch (erro) {
+    if (!ausente(erro)) throw erro;
+  }
+
+  let pasta = legado;
+  for (const parte of partes) {
+    const entradas = await readdir(pasta);
+    const iguais = entradas.filter((nome) => nome.normalize("NFC") === parte.normalize("NFC"));
+    const nome = entradas.includes(parte) ? parte : iguais.length === 1 ? iguais[0] : null;
+    if (!nome) return null;
+    const local = resolve(pasta, nome);
+    if (local !== await realpath(local)) return null;
+    pasta = local;
+  }
+  return pasta;
+}
+
 function idEstavel(
   escritorio: string,
   arquivo: string,
@@ -176,10 +205,10 @@ export async function copiarArquivoLegado(
     throw new ErroEtl("Escritório inválido para o acervo.");
   const partes = caminhoRelativo(entrada.caminho);
   if (!partes) return null;
-  const origem = resolve(acervo.legado, ...partes);
+  let origem: string | null;
   try {
-    if (origem !== (await realpath(origem)) || !(await stat(origem)).isFile())
-      return null;
+    origem = await localizarOrigem(acervo.legado, partes);
+    if (!origem || !(await stat(origem)).isFile()) return null;
   } catch (erro) {
     if (ausente(erro)) return null;
     throw erro;

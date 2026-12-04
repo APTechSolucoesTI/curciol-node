@@ -278,6 +278,7 @@ export const conta = pgTable(
     contaOrigemId: id("conta_origem_id"),
     dataBaixaOrigem: date("data_baixa_origem"),
     numeroDocumento: varchar("numero_documento", { length: 255 }),
+    historica: boolean("historica").default(false).notNull(),
     dataEmissao: date("data_emissao").notNull(),
     totalParcelas: integer("total_parcelas").notNull().default(1),
     quitada: boolean("quitada").notNull().default(false),
@@ -319,11 +320,9 @@ export const conta = pgTable(
       t.requisicaoPagamentoId,
       requisicaoPagamento,
     ),
-    unique("conta_documento_numero_unique").on(
-      t.escritorioId,
-      t.tipoDocumentoFinanceiroId,
-      t.numeroDocumento,
-    ),
+    uniqueIndex("conta_documento_numero_unique")
+      .on(t.escritorioId, t.tipoDocumentoFinanceiroId, t.numeroDocumento)
+      .where(sql`not ${t.historica}`),
     index("conta_pessoa_idx").on(t.escritorioId, t.pessoaId),
     index("conta_categoria_idx").on(t.escritorioId, t.categoriaContaId),
     index("conta_documento_idx").on(
@@ -575,6 +574,23 @@ export const lotePagamentoItem = pgTable(
     ),
     index("lote_pgto_item_lancamento_idx").on(t.escritorioId, t.lancamentoId),
     index("lote_pgto_item_extrato_idx").on(t.escritorioId, t.extratoId),
+  ],
+);
+
+export const lotePagamentoItemHistorico = pgTable(
+  "lote_pagamento_item_historico",
+  {
+    id: identidade(),
+    escritorioId: escritorioLocal(),
+    lotePagamentoId: id("lote_pagamento_id").notNull(),
+    lancamentoId: id("lancamento_id").notNull(),
+    extratoId: id("extrato_id").notNull(),
+    valor: dinheiro("valor").notNull(),
+    ...colunasAuditoria(),
+  },
+  (t) => [
+    referenciaLocal("lote_item_hist_lote_fk", t, t.lotePagamentoId, lotePagamento),
+    index("lote_item_hist_lote_idx").on(t.escritorioId, t.lotePagamentoId),
   ],
 );
 
