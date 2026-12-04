@@ -83,6 +83,8 @@ O reensaio com 42 migrações carregou as 11 etapas em 17 min 19 s. Foram confir
 
 O reensaio mais recente restaurou as 198 tabelas em PostgreSQL isolado e carregou as 11 etapas com a revisão `c3d6556`. Os tempos registrados somaram 16 minutos. A restauração levou 64 s, as 55 migrações levaram 25 s, a carga levou 830 s e a conferência levou 41 s. O relatório registrou 3.256 ocorrências aceitas, 969 pendentes e 11 diferenças de contagem. Contas, lançamentos, saldos, levantamentos, repasses e portal conferiram. As diferenças e o acervo adiado estão em PEND-104, PEND-108, PEND-110 e PEND-112.
 
+Após conciliar o nome de nacionalidade duplicado na mesma cópia, a conferência confirmou os 188 nomes distintos esperados. O relatório passou a registrar 3.257 ocorrências aceitas, 969 pendentes e 10 diferenças de contagem. A linha duplicada não tinha vínculos com pessoas nessa cópia. Em cargas futuras, os cadastros que apontarem para um ID duplicado com o mesmo nome serão associados ao registro importado.
+
 ## Verificações antes de liberar o tráfego
 
 - [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.

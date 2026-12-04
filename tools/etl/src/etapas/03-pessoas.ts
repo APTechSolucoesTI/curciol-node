@@ -53,6 +53,14 @@ async function importarCatalogos(tx: TransactionSql, escritorioId: string) {
     await tx`insert into public.${tx(tabela)} (id, nome)
       select id, normalize(nome, NFC) from legacy.${tx(tabela)} order by id on conflict do nothing`;
   }
+  await tx`
+    insert into etl.quarentena (tabela, legacy_id, motivo, aceita)
+    select 'nacionalidade', l.id::text,
+      'Nome de nacionalidade idêntico ao registro já representado no destino.', true
+    from legacy.nacionalidade l
+    join public.nacionalidade n on n.nome = normalize(l.nome, NFC) and n.id <> l.id
+    on conflict do nothing
+  `;
   for (const tabela of ["tipo_profissional", "situacao_profissional"]) {
     await tx`insert into public.${tx(tabela)} (id, escritorio_id, nome)
       select id, ${escritorioId}::bigint, normalize(nome, NFC)
@@ -106,7 +114,7 @@ async function importarCadastros(tx: TransactionSql, escritorioId: string) {
     select l.id, tp.escritorio_id, tp.id, normalize(l.nome, NFC), normalize(l.nome_busca, NFC),
       l.email, t.telefone, ${transformarColuna(tx, "l.aceita_receber_mensagen_whatsapp", "booleano")},
       l.dt_nascimento_abertura, l.dt_falecimento, ${transformarColuna(tx, "l.cpf_cnpj", "digitos")},
-      l.rg_ie, l.orgao_emissor, l.sexo_id, l.nacionalidade_id, l.estado_civil_id, l.profissao,
+      l.rg_ie, l.orgao_emissor, l.sexo_id, n.id, l.estado_civil_id, l.profissao,
       l.nit, l.ctps, l.situacao_profissional_id, l.orgao, l.unidade, l.observacao, l.tratamento,
       l.tipo_profissional_id, l.orgao_registro_profissional, l.registro_profissional, l.idapchat,
       coalesce(${transformarColuna(tx, "l.data_criacao", "hora-sp")}, now()),
@@ -115,13 +123,14 @@ async function importarCadastros(tx: TransactionSql, escritorioId: string) {
     join public.tipo_pessoa tp on tp.id = l.tipo_pessoa_id and tp.escritorio_id = ${escritorioId}::bigint
     left join etl_telefone_pessoa t on t.id = l.id
     left join public.sexo s on s.id = l.sexo_id
-    left join public.nacionalidade n on n.id = l.nacionalidade_id
+    left join legacy.nacionalidade nacionalidade_origem on nacionalidade_origem.id = l.nacionalidade_id
+    left join public.nacionalidade n on n.nome = normalize(nacionalidade_origem.nome, NFC)
     left join public.estado_civil ec on ec.id = l.estado_civil_id
     left join public.tipo_profissional prof on prof.id = l.tipo_profissional_id and prof.escritorio_id = tp.escritorio_id
     left join public.situacao_profissional sit on sit.id = l.situacao_profissional_id and sit.escritorio_id = tp.escritorio_id
     where nullif(btrim(l.nome), '') is not null and (t.id is null or t.telefone is not null)
       and ${transformarColuna(tx, "l.aceita_receber_mensagen_whatsapp", "booleano")} is not null
-      and l.sexo_id is not distinct from s.id and l.nacionalidade_id is not distinct from n.id
+      and l.sexo_id is not distinct from s.id and (l.nacionalidade_id is null or n.id is not null)
       and l.estado_civil_id is not distinct from ec.id
       and l.tipo_profissional_id is not distinct from prof.id
       and l.situacao_profissional_id is not distinct from sit.id

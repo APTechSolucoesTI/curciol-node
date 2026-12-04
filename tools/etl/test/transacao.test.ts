@@ -403,6 +403,9 @@ describe("transação do ETL", () => {
               (23, 1, 'Cliente sem usuário', '01234567891', null, 'sem-usuario-numerico', 'senha sem acesso', null),
               (24, 1, 'Cliente com documento divergente', '01234567892', null, '01234567893', 'senha para conferir', null)`;
             await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome) values (25, 1, 'Profissional sem concessão')`;
+            await tx`insert into legacy.nacionalidade (id,nome) values
+              (7,'Armênia'), (8,${"Arme\u0302nia"}), (9,'Brasileira')`;
+            await tx`update legacy.pessoa set nacionalidade_id = 8 where id = 21`;
             await tx`insert into legacy.pessoa_grupo (id, pessoa_id, grupo_id) values (31, 21, 2), (32, 23, 2), (33, 24, 2)`;
             await tx`insert into legacy.pessoa_endereco
               (id, pessoa_id, cidade_id, cep, rua, bairro, numero, principal)
@@ -547,6 +550,9 @@ describe("transação do ETL", () => {
           numero: "00",
           nome: "validar-primeira-carga",
           async importar(tx) {
+            expect(await tx`select n.id::text, n.nome from public.pessoa p
+              join public.nacionalidade n on n.id = p.nacionalidade_id
+              where p.escritorio_id = 4 and p.id = 21`).toEqual([{ id: "7", nome: "Armênia" }]);
             await tx`set constraints all immediate`;
             await tx`set constraints all deferred`;
           },
@@ -936,10 +942,11 @@ describe("transação do ETL", () => {
             ).toEqual([{ id: "50" }]);
             expect(
               await tx`select tabela, legacy_id, aceita from etl.quarentena
-              where tabela in ('contrato_processo', 'jornal') order by tabela`,
+              where tabela in ('contrato_processo', 'jornal', 'nacionalidade') order by tabela`,
             ).toEqual([
               { tabela: "contrato_processo", legacy_id: "115", aceita: true },
               { tabela: "jornal", legacy_id: "51", aceita: true },
+              { tabela: "nacionalidade", legacy_id: "8", aceita: true },
             ]);
             expect(
               await tx`select tabela, legacy_id from etl.quarentena order by tabela, legacy_id`,
@@ -947,6 +954,7 @@ describe("transação do ETL", () => {
               { tabela: "contrato_processo", legacy_id: "115" },
               { tabela: "jornal", legacy_id: "51" },
               { tabela: "lote_pagamento_item", legacy_id: "85" },
+              { tabela: "nacionalidade", legacy_id: "8" },
               { tabela: "portal_acesso", legacy_id: "24" },
               { tabela: "processo", legacy_id: "199" },
               { tabela: "processo_vinculo", legacy_id: "202" },
@@ -977,6 +985,11 @@ describe("transação do ETL", () => {
             ).toBe(true);
             expect(conciliado.linhas).toEqual(
               expect.arrayContaining([
+                expect.objectContaining({
+                  chave: "nacionalidade → nacionalidade (3 no legado, 1 aceitos fora da carga)",
+                  esperado: "2",
+                  encontrado: "2",
+                }),
                 expect.objectContaining({
                   chave: "lote_pagamento_item → lote_pagamento_item (3 no legado, 1 aceitos fora da carga)",
                   esperado: "2",
