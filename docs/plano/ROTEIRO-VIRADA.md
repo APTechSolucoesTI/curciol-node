@@ -85,6 +85,8 @@ O reensaio mais recente restaurou as 198 tabelas em PostgreSQL isolado e carrego
 
 Após conciliar o nome de nacionalidade duplicado na mesma cópia, a conferência confirmou os 188 nomes distintos esperados. O relatório passou a registrar 3.257 ocorrências aceitas, 969 pendentes e 10 diferenças de contagem. A linha duplicada não tinha vínculos com pessoas nessa cópia. Em cargas futuras, os cadastros que apontarem para um ID duplicado com o mesmo nome serão associados ao registro importado.
 
+Em 4 de dezembro o operador autorizou a cópia de leitura de `files/` e `assinaturas/`. O arquivo compactado continha 3.013 arquivos e foi verificado por SHA-256 antes da extração no staging privado. A carga restaurou 198 tabelas em 25 s, aplicou as migrações em 10 s e concluiu as 11 etapas em 825 s. O reensaio da etapa 11 com a leitura dos nomes-base do PHP levou 56 s, incluindo a conferência. Foram inseridos 807 documentos de contrato, 20 de atendimento e 32 variantes de modelos na homologação existente, com 1.622 arquivos verificados no volume privado. Nenhuma linha do dump vincula a assinatura avulsa copiada a um cadastro ou remetente.
+
 ## Verificações antes de liberar o tráfego
 
 - [ ] Conferência do ETL com código zero, sem divergência monetária e com cada ocorrência de quarentena resolvida ou aceita pelo negócio.

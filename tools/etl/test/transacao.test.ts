@@ -135,7 +135,7 @@ describe("transação do ETL", () => {
               await tx`insert into public.atendimento (id, escritorio_id, cliente_id, profissional_id, tipo_atendimento_id)
               values (11, 4, 21, 21, 1)`;
               await tx`insert into legacy.documento (id, atendimento_id, dt_preenchimento, filename)
-              values (34, 11, '2024-01-10 10:00:00', 'files/documento.docx')`;
+              values (34, 11, '2024-01-10 10:00:00', 'files/documento')`;
               await tx`insert into legacy.pessoa (id, tipo_pessoa_id, nome, foto) values (21, 1, 'Cliente fictício', 'files/foto.png')`;
               await tx`insert into legacy.escritorio (id, system_unit_id, cidade_id, nome, cnpj, telefone, email, endereco, bairro, cep, logo_documento)
               values (4, 10, 1, 'Equipe fictícia', '00000000000001', '(19) 90000-0000', 'equipe@example.invalid',

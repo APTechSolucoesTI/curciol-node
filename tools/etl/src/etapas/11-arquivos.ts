@@ -2,7 +2,7 @@ import { realpath, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TransactionSql } from "postgres";
-import { abrirAcervo, copiarArquivoLegado } from "../acervo-legado.ts";
+import { abrirAcervo, caminhosDocumentoLegado, copiarArquivoLegado } from "../acervo-legado.ts";
 import {
   desvincularAssinaturas,
   importarAssinaturas,
@@ -86,13 +86,17 @@ async function mapearReferencias(
     for (const linha of linhas) {
       const caminho = linha.caminho?.trim();
       if (!caminho && !referencia.obrigatorio) continue;
+      const caminhos = caminho && referencia.coluna === "arquivo_docx_id" &&
+        documentosComArquivo.some((tabela) => tabela === referencia.tabela)
+        ? caminhosDocumentoLegado(caminho)
+        : null;
       const arquivo = caminho
         ? await registrarArquivo(
             tx,
             acervo,
             {
               escritorio,
-              caminho,
+              caminho: caminhos?.docx ?? caminho,
               destino: referencia.tipo,
               nomeOriginal: linha.nome_original,
             },
@@ -111,16 +115,13 @@ async function mapearReferencias(
         );
         continue;
       }
-      if (
-        referencia.coluna === "arquivo_docx_id" &&
-        documentosComArquivo.some((tabela) => tabela === referencia.tabela)
-      ) {
+      if (caminhos) {
         await registrarArquivo(
           tx,
           acervo,
           {
             escritorio,
-            caminho: caminho!.replace(/\.docx$/i, ".pdf"),
+            caminho: caminhos.pdf,
             destino: "pdf",
           },
           referencia.tabela,
