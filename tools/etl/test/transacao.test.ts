@@ -976,6 +976,11 @@ describe("transação do ETL", () => {
             await tx`update etl.quarentena set aceita = true where tabela = 'portal_acesso' and legacy_id = '24'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'processo' and legacy_id = '199'`;
             await tx`update etl.quarentena set aceita = true where tabela = 'lote_pagamento_item' and legacy_id = '85'`;
+            await tx`update legacy.system_access_log
+              set login_time = now() at time zone 'America/Sao_Paulo' - interval '12 months 1 second' where id = 90`;
+            await tx`update public.log_acesso
+              set login_em = ((now() at time zone 'America/Sao_Paulo') - interval '12 months 1 second') at time zone 'America/Sao_Paulo'
+              where escritorio_id = 4 and id = 90`;
             const conciliado = await coletarConferencia(tx);
             expect(
               conciliado.linhas.filter(({ conforme }) => !conforme),

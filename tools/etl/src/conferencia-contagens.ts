@@ -191,6 +191,11 @@ export async function conferirContagens(
       : tx``;
     const temIdDest = !vinculosSemId.has(destino);
     const elegivel = dentroDoPrazo(tx, tabela);
+    const retidoNoDestino = tabela === "system_access_log"
+      ? tx`and (d.login_em at time zone 'America/Sao_Paulo') between
+        ((now() at time zone 'America/Sao_Paulo') - interval '12 months')
+        and (now() at time zone 'America/Sao_Paulo')`
+      : tx``;
     const aceito =
       tabela === "apmail_conversa_email"
         ? tx`false`
@@ -226,7 +231,7 @@ export async function conferirContagens(
       select count(*)::text as bruto,
         (count(*) filter (where (${elegivel}) and not (${aceito})) + (${acrescimo}))::text as esperado,
         count(*) filter (where (${elegivel}) and (${aceito}))::text as em_quarentena,
-        ((select count(*) from public.${tx(destino)} d where true ${escopo})
+        ((select count(*) from public.${tx(destino)} d where true ${escopo} ${retidoNoDestino})
           + ${historico} + ${itensHistoricos})::text as atual
       from legacy.${tx(tabela)} l
     `;
