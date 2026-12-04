@@ -96,6 +96,8 @@ O `docker-compose.prod.yml` mantém o PostgreSQL na rede interna e monta o mesmo
 - [x] Cópia real dos três bancos disponibilizada na homologação para teste operacional.
 - [ ] Ensaio completo na homologação, com o tempo registrado.
 
+O reensaio das 11 etapas em banco isolado levou 16 minutos e confirmou os valores financeiros e o portal. A conferência integral permanece aberta conforme PEND-104 e PEND-116, com o acervo adiado e as ocorrências de origem registradas. A homologação operacional está disponível.
+
 ## Tarefa 15.6 — ⚠️ Lembrete: backup
 O backup foi **adiado por decisão do negócio** (`MUDANCAS` §1). Antes da virada para produção, **pare e peça ao usuário** a definição da política de backup: RPO e RTO, `pg_dump` diário mais WAL/PITR, cópia fora do servidor, backup do volume `files` e teste de restauração. Não vá para produção sem essa resposta registrada.
 
