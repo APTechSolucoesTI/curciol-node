@@ -11,12 +11,12 @@ export function AppHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-card px-4">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-1 border-b border-border bg-card px-2 sm:gap-2 sm:px-4">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         {navigation}
-        <span className="font-semibold">{title}</span>
+        <span className="truncate font-semibold">{title}</span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         {actions}
         <ThemeSelector />
       </div>

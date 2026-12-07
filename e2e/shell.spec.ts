@@ -73,3 +73,21 @@ test("abre o menu no celular e fecha o painel ao escolher um item", async ({
   ).toBeVisible();
   await expect(painel).toBeHidden();
 });
+
+test("mantém a marca e os controles separados na barra superior do celular", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepararConta(page);
+  await page.goto("/pessoas/clientes");
+  const barra = page.getByRole("banner");
+  const marca = barra.getByText("Curciol", { exact: true });
+  const conta = barra.getByRole("button", { name: "Menu da conta" });
+  await expect(barra.getByRole("button", { name: /^APChat/ })).toBeVisible();
+  await expect(barra.getByRole("button", { name: /^APMail/ })).toBeVisible();
+  await expect(conta).toBeVisible();
+  const marcaBox = await marca.boundingBox();
+  const contaBox = await conta.boundingBox();
+  expect(marcaBox!.x + marcaBox!.width).toBeLessThanOrEqual(contaBox!.x);
+  await expect(barra.getByRole("combobox", { name: "Tema" })).toBeVisible();
+});

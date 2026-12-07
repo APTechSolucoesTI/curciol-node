@@ -85,7 +85,10 @@ export function ThemeSelector() {
         value={context.theme}
         onValueChange={(value) => context.apply(value as Theme)}
       >
-        <SelectTrigger id="curciol-theme-control" className="w-auto min-w-24">
+        <SelectTrigger
+          id="curciol-theme-control"
+          className="w-auto gap-1 px-2 sm:min-w-24 sm:gap-2 sm:px-3"
+        >
           <Icon aria-hidden="true" size={16} />
           <span className="hidden sm:inline">
             <SelectValue>{label}</SelectValue>
