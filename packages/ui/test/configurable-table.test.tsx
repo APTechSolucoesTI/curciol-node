@@ -10,7 +10,13 @@ import {
 
 const columns: ColunaDef<{ nome: string; cidade: string }>[] = [
   { id: "nome", accessorKey: "nome", header: "Nome", identificadora: true },
-  { id: "cidade", accessorKey: "cidade", header: "Cidade" },
+  {
+    id: "cidade",
+    accessorKey: "cidade",
+    header: "Cidade",
+    filtro: { tipo: "texto" },
+  },
+  { id: "acoes", header: "Ações", enableSorting: false, cell: () => "Ver" },
 ];
 
 let host: HTMLElement;
@@ -82,10 +88,33 @@ it("altera a quantidade para 50 e retorna à primeira página", async () => {
   expect(onChange).toHaveBeenCalledWith({ page: 1, pageSize: 50 });
 });
 
+it("aplica o funil na consulta, mantendo a ordenação e voltando à primeira página", async () => {
+  await page.getByRole("button", { name: "Ordenar por Cidade" }).click();
+  await page.getByRole("button", { name: "Filtrar por Cidade" }).click();
+  await page
+    .getByRole("textbox", { name: "Filtrar por Cidade" })
+    .fill(" Campinas ");
+  await page.getByRole("button", { name: "Aplicar filtro" }).click();
+  expect(onChange).toHaveBeenLastCalledWith({
+    page: 1,
+    pageSize: 10,
+    sort: "cidade",
+    dir: "asc",
+    filters: { cidade: "Campinas" },
+  });
+  await page.getByRole("button", { name: "Limpar filtros (1)" }).click();
+  expect(onChange).toHaveBeenLastCalledWith({
+    page: 1,
+    pageSize: 10,
+    sort: "cidade",
+    dir: "asc",
+  });
+});
+
 it("carrega preferências e salva apenas ao aplicar", async () => {
   const ler = vi.fn(async () => ({
-    order: ["nome", "cidade"],
-    visibility: { cidade: false },
+    order: ["nome", "cidade", "acoes"],
+    visibility: { cidade: false, acoes: false },
     pageSize: 10,
   }));
   const salvar = vi.fn(async () => undefined);
@@ -109,6 +138,9 @@ it("carrega preferências e salva apenas ao aplicar", async () => {
   });
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
   expect(ler).toHaveBeenCalledWith("clientes", expect.any(AbortSignal));
+  await expect
+    .element(page.getByRole("columnheader").first())
+    .toHaveTextContent("Ações");
   await expect
     .element(page.getByRole("columnheader", { name: "Cidade" }))
     .not.toBeInTheDocument();

@@ -1,8 +1,81 @@
 import { expect, test } from "@playwright/test";
 import { cepCache } from "../packages/db/src/schema/index.ts";
 import { criarDb } from "../packages/db/src/client.ts";
+import { criarCliente } from "../packages/db/test/fixtures.ts";
 import { urlBancoE2e } from "./ambiente";
 import { prepararConta } from "./fixtures-acesso";
+
+test("Clientes pesquisa por coluna em todas as páginas e mantém ações à esquerda", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const { unidade } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    for (let indice = 0; indice < 11; indice++) {
+      await criarCliente(db, unidade.id, {
+        nome: `Cliente Alfa ${indice}`,
+        email: `alfa${indice}@example.test`,
+      });
+    }
+    await criarCliente(db, unidade.id, { nome: "Cliente Zeta" });
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+
+  await page.goto("/pessoas/clientes");
+  const tabela = page.getByRole("table", { name: "Clientes" });
+  await expect(tabela.getByRole("columnheader").first()).toHaveText("Ações");
+  await expect(
+    tabela.getByText("Cliente Alfa 0", { exact: true }),
+  ).toBeVisible();
+  await expect(tabela.getByText("Cliente Zeta", { exact: true })).toHaveCount(
+    0,
+  );
+  const filtro = tabela.getByRole("button", {
+    name: "Filtrar por Nome",
+    exact: true,
+  });
+  await filtro.click();
+  await page
+    .getByRole("textbox", { name: "Filtrar por Nome", exact: true })
+    .fill("Zeta");
+  await page.getByRole("button", { name: "Aplicar filtro" }).click();
+  await expect(tabela.getByText("Cliente Zeta", { exact: true })).toBeVisible();
+  await expect(tabela.getByText("Cliente Alfa 0", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText("1–1 de 1", { exact: true })).toBeVisible();
+  await expect(filtro).toBeFocused();
+  await tabela.getByRole("button", { name: "Filtrar por E-mail" }).click();
+  await page.getByRole("textbox", { name: "Filtrar por E-mail" }).fill("alfa");
+  await page.getByRole("button", { name: "Aplicar filtro" }).click();
+  await expect(
+    page.getByText("Nenhum resultado para os filtros"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Limpar filtros (2)" }).click();
+  await expect(page.getByText("1–10 de 12", { exact: true })).toBeVisible();
+  await expect(tabela.locator("thead")).toHaveCSS("position", "sticky");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    if (colorScheme === "dark") {
+      await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    }
+    for (const width of [1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(tabela.getByRole("columnheader").first()).toHaveCSS(
+        "position",
+        "sticky",
+      );
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+      await page.screenshot({
+        path: info.outputPath(`clientes-${colorScheme}-${width}.png`),
+      });
+    }
+  }
+});
 
 test("01/RN-PES-040, 01/RN-PES-050 e 01/RN-PES-091: cadastra cliente com contato principal e endereço por CEP", async ({
   page,

@@ -21,13 +21,10 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  Input,
-  Label,
-  FormSection,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Eye, Pencil, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
@@ -41,19 +38,6 @@ import {
 } from "./dados";
 import { FormularioPessoa } from "./formulario";
 
-type Filtros = {
-  nome?: string;
-  cpfCnpj?: string;
-  telefone?: string;
-  email?: string;
-  tipo?: string;
-};
-const camposFiltro = {
-  nome: "Nome",
-  cpfCnpj: "CPF/CNPJ",
-  telefone: "Telefone",
-  email: "E-mail",
-} as const;
 const paginaInicial: TableQuery = { page: 1, pageSize: 10 };
 const semPermissao = (erro: unknown) =>
   erro instanceof ErroApi && [401, 403].includes(erro.status);
@@ -80,7 +64,6 @@ export function ListaPessoas({
   const [carregando, setCarregando] = useState(true);
   const [consulta, setConsulta] = useState(paginaInicial);
   const [busca, setBusca] = useState("");
-  const [filtros, setFiltros] = useState<Filtros>({});
   const [versao, setVersao] = useState(0);
   const [selecao, setSelecao] = useState(idInicial);
   const [aba, setAba] = useState(abaInicial);
@@ -97,8 +80,10 @@ export function ListaPessoas({
     if (busca) params.set("q", busca);
     if (consulta.sort) params.set("sort", consulta.sort);
     if (consulta.dir) params.set("dir", consulta.dir);
-    for (const [nome, valor] of Object.entries(filtros))
-      if (valor?.trim()) params.set(nome, valor.trim());
+    for (const campo of ["nome", "cpfCnpj", "telefone", "email", "tipo"]) {
+      const valor = consulta.filters?.[campo];
+      if (valor) params.set(campo, valor);
+    }
     setCarregando(true);
     setErro(undefined);
     requisitar<PessoaListagem>(url + "?" + params, { signal: abortar.signal })
@@ -112,7 +97,7 @@ export function ListaPessoas({
         if (!abortar.signal.aborted) setCarregando(false);
       });
     return () => abortar.abort();
-  }, [busca, consulta, filtros, url, versao]);
+  }, [busca, consulta, url, versao]);
 
   const abrir = useCallback((id: string, elemento?: HTMLElement) => {
     gatilho.current = elemento ?? null;
@@ -134,6 +119,7 @@ export function ListaPessoas({
         id: "nome",
         accessorKey: "nome",
         header: "Nome",
+        filtro: { tipo: "texto" },
         identificadora: true,
         cell: ({ row }) => (
           <button
@@ -149,6 +135,7 @@ export function ListaPessoas({
         id: "cpfCnpj",
         accessorKey: "cpfCnpj",
         header: "CPF/CNPJ",
+        filtro: { tipo: "texto" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap font-mono">
             {formatarDocumentoPessoa(row.original.cpfCnpj ?? "") || "—"}
@@ -159,17 +146,30 @@ export function ListaPessoas({
         id: "telefone",
         accessorKey: "telefone",
         header: "Telefone",
+        filtro: { tipo: "texto" },
         cell: ({ row }) => (
           <span className="whitespace-nowrap">
             {formatarTelefonePessoa(row.original.telefone ?? "") || "—"}
           </span>
         ),
       },
-      { id: "email", accessorKey: "email", header: "E-mail" },
+      {
+        id: "email",
+        accessorKey: "email",
+        header: "E-mail",
+        filtro: { tipo: "texto" },
+      },
       {
         id: "tipo",
         accessorKey: "tipo",
         header: "Tipo",
+        filtro: {
+          tipo: "opcoes",
+          opcoes: [
+            { valor: "PF", rotulo: "Física" },
+            { valor: "PJ", rotulo: "Jurídica" },
+          ],
+        },
         cell: ({ row }) => (row.original.tipo === "PJ" ? "Jurídica" : "Física"),
       },
       {
@@ -197,22 +197,19 @@ export function ListaPessoas({
     [abrir, podeEditar],
   );
 
-  function atualizarFiltros(proximos: Filtros) {
-    setFiltros(proximos);
-    setConsulta((atual) => ({ ...atual, page: 1 }));
-  }
-
   const filtroAtivo = Boolean(
-    busca || Object.values(filtros).some((v) => v?.trim()),
+    busca || Object.keys(consulta.filters ?? {}).length,
   );
   const titulo = "Cadastro de " + papel.singular;
   return (
     <PageContainer>
       <PageHeader
         title={papel.plural}
+        variante="listagem"
+        icon={<Users aria-hidden="true" />}
         actions={
           dados?.acoes.criar && (
-            <Button onClick={(e) => abrir("novo", e.currentTarget)}>
+            <Button size="sm" onClick={(e) => abrir("novo", e.currentTarget)}>
               <Plus aria-hidden="true" /> Novo {papel.singular}
             </Button>
           )
@@ -257,64 +254,6 @@ export function ListaPessoas({
                   setConsulta((v) => ({ ...v, page: 1 }));
                 }}
               />
-              <details className="rounded-md border bg-card p-2 text-sm">
-                <summary className="cursor-pointer">
-                  Filtros
-                  {Object.values(filtros).filter(Boolean).length > 0
-                    ? " (" + Object.values(filtros).filter(Boolean).length + ")"
-                    : ""}
-                </summary>
-                <form
-                  key={JSON.stringify(filtros)}
-                  className="mt-2 space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    atualizarFiltros(
-                      Object.fromEntries(
-                        new FormData(e.currentTarget),
-                      ) as Filtros,
-                    );
-                  }}
-                >
-                  <FormSection title="Filtrar cadastros">
-                    {Object.entries(camposFiltro).map(([chave, rotulo]) => (
-                      <div key={chave}>
-                        <Label htmlFor={"filtro-" + chave}>{rotulo}</Label>
-                        <Input
-                          id={"filtro-" + chave}
-                          name={chave}
-                          defaultValue={filtros[chave as keyof Filtros]}
-                        />
-                      </div>
-                    ))}
-                    <div>
-                      <Label htmlFor="filtro-tipo">Tipo de pessoa</Label>
-                      <select
-                        id="filtro-tipo"
-                        name="tipo"
-                        defaultValue={filtros.tipo ?? ""}
-                        className="h-9 w-full rounded-md border border-input bg-card px-2"
-                      >
-                        <option value="">Todos</option>
-                        <option value="PF">Física</option>
-                        <option value="PJ">Jurídica</option>
-                      </select>
-                    </div>
-                  </FormSection>
-                  <div className="flex gap-2">
-                    <Button type="submit" size="sm">
-                      Aplicar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => atualizarFiltros({})}
-                    >
-                      Limpar filtros
-                    </Button>
-                  </div>
-                </form>
-              </details>
             </div>
           }
         />
@@ -337,11 +276,18 @@ export function ListaPessoas({
             <SheetTitle>{titulo}</SheetTitle>
             <SheetDescription>Dados e vínculos do cadastro</SheetDescription>
           </SheetHeader>
-          {podeVerAtendimentos && secao === "clientes" && selecao && selecao !== "novo" && (
-            <div className="px-4 pb-3">
-              <Button variant="outline" asChild><Link href={"/atendimento?clienteId=" + selecao}>Histórico de atendimentos</Link></Button>
-            </div>
-          )}
+          {podeVerAtendimentos &&
+            secao === "clientes" &&
+            selecao &&
+            selecao !== "novo" && (
+              <div className="px-4 pb-3">
+                <Button variant="outline" asChild>
+                  <Link href={"/atendimento?clienteId=" + selecao}>
+                    Histórico de atendimentos
+                  </Link>
+                </Button>
+              </div>
+            )}
           {mensagem && (
             <p role="status" className="px-4 text-sm font-medium">
               {mensagem}

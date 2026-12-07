@@ -13,6 +13,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Filter,
 } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -20,6 +21,13 @@ import { ContextoPreferenciasTabela } from "./preferencias-tabela";
 import { cn } from "../../lib/utils";
 import { EmptyState, ErrorState, LoadingState } from "../data-state";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTrigger,
+} from "../ui/popover";
 import {
   Table,
   TableBody,
@@ -38,6 +46,12 @@ export type ColunaDef<T> = ColumnDef<T, unknown> & {
   rotulo?: string;
   identificadora?: boolean;
   numerica?: boolean;
+  filtro?:
+    | { tipo: "texto" }
+    | {
+        tipo: "opcoes";
+        opcoes: readonly { valor: string; rotulo: string }[];
+      };
 };
 
 export type TableQuery = {
@@ -88,7 +102,7 @@ function Pagination({
   return (
     <nav
       aria-label="Paginação da listagem"
-      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs tabular-nums"
+      className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs tabular-nums"
     >
       <span className="text-muted-foreground">
         {temProxima === undefined
@@ -107,15 +121,11 @@ function Pagination({
         >
           <ChevronLeft aria-hidden="true" />
         </Button>
-        <span>
-          Página{" "}
-          <span
-            aria-current="page"
-            className="rounded-sm bg-primary-action px-2 py-1 font-semibold text-primary-foreground"
-          >
-            {page}
-          </span>{" "}
-          {temProxima === undefined && `de ${totalPages}`}
+        <span
+          aria-current="page"
+          className="rounded-md bg-primary-action px-3 py-2 font-semibold text-primary-foreground shadow-sm"
+        >
+          Página {page} {temProxima === undefined && `de ${totalPages}`}
         </span>
         <Button
           variant="outline"
@@ -153,25 +163,35 @@ function TableContent<T>({
     Pick<ColumnSettings, "order" | "visibility">
   >({ order: [], visibility: {} });
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
+    {},
+  );
   const preferencias = useContext(ContextoPreferenciasTabela);
   const alterada = useRef(false);
   const gravacoes = useRef(Promise.resolve());
+  const isAction = (id: string) => id === "acoes";
+  const actions = columns.find(({ id }) => isAction(id));
   const primary =
-    columns.find((column) => column.identificadora)?.id ?? columns[0]?.id;
-  const options = columns.map((column) => ({
-    id: column.id,
-    label:
-      column.rotulo ??
-      (typeof column.header === "string" ? column.header : column.id),
-    required: column.id === primary || Boolean(column.identificadora),
-  }));
+    columns.find((column) => column.identificadora)?.id ??
+    columns.find(({ id }) => !isAction(id))?.id;
+  const options = columns
+    .filter(({ id }) => !isAction(id))
+    .map((column) => ({
+      id: column.id,
+      label:
+        column.rotulo ??
+        (typeof column.header === "string" ? column.header : column.id),
+      required: column.id === primary || Boolean(column.identificadora),
+    }));
   const order = [
+    ...(actions ? [actions.id] : []),
     ...settings.order.filter((id) =>
-      columns.some((column) => column.id === id),
+      options.some((column) => column.id === id),
     ),
     ...columns
-      .filter((column) => !settings.order.includes(column.id))
+      .filter(
+        (column) => !isAction(column.id) && !settings.order.includes(column.id),
+      )
       .map((column) => column.id),
   ];
   const visibility = Object.fromEntries(
@@ -181,19 +201,24 @@ function TableContent<T>({
     ]),
   );
 
-  function goTo(page: number, pageSize: number, currentSort: SortingState, filters = columnFilters) {
+  function goTo(
+    page: number,
+    pageSize: number,
+    currentSort: SortingState,
+    filters = columnFilters,
+  ) {
     const active = currentSort[0];
-    onChange(
-      active
-        ? {
-            page,
-            pageSize,
-            sort: active.id,
-            dir: active.desc ? "desc" : "asc",
-            filters,
-          }
-        : { page, pageSize, filters },
-    );
+    onChange({
+      page,
+      pageSize,
+      ...(active ? { sort: active.id, dir: active.desc ? "desc" : "asc" } : {}),
+      ...(Object.keys(filters).length ? { filters } : {}),
+    });
+  }
+
+  function applyFilters(filters: Record<string, string>) {
+    setColumnFilters(filters);
+    goTo(1, data.pageSize, sorting, filters);
   }
 
   const aplicarPreferencia =
@@ -254,17 +279,33 @@ function TableContent<T>({
       aria-label={ariaLabel}
       aria-busy={loading || undefined}
       data-list-key={listKey}
-      className="grid min-w-0 gap-3"
+      className="grid min-w-0 gap-2 rounded-xl border border-border bg-card p-3 shadow-card"
     >
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {toolbar && (
-          <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-            {toolbar}
-          </div>
-        )}
+      <div className="flex flex-wrap items-center gap-2">
+        {pagination}
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          {toolbar && (
+            <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
+              {toolbar}
+            </div>
+          )}
+          {Object.keys(columnFilters).length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => applyFilters({})}
+            >
+              Limpar filtros ({Object.keys(columnFilters).length})
+            </Button>
+          )}
+        </div>
         <ColumnSettingsDialog
           columns={options}
-          settings={{ order, visibility, pageSize: data.pageSize }}
+          settings={{
+            order: order.filter((id) => !isAction(id)),
+            visibility,
+            pageSize: data.pageSize,
+          }}
           onApply={(next) => {
             alterada.current = true;
             if (preferencias) {
@@ -280,7 +321,6 @@ function TableContent<T>({
           }}
         />
       </div>
-      {pagination}
       {loading && data.itens.length > 0 && (
         <span role="status" className="text-xs text-muted-foreground">
           Atualizando resultados…
@@ -330,19 +370,26 @@ function TableContent<T>({
                           : undefined
                       }
                       className={cn(
-                        "h-9 whitespace-nowrap bg-muted px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground",
+                        "whitespace-nowrap bg-muted text-primary-action-hover",
+                        isAction(header.column.id) && "sticky left-0 z-10 w-20",
                         column?.numerica && "text-right",
-                        column?.id === primary &&
+                        !actions &&
+                          column?.id === primary &&
                           "sticky left-0 z-10 lg:static",
                       )}
                     >
-                      <div className="flex min-w-[7rem] flex-col gap-1">
+                      <div
+                        className={cn(
+                          "flex items-center gap-1",
+                          column?.numerica && "justify-end",
+                        )}
+                      >
                         {sortable ? (
                           <button
                             type="button"
                             aria-label={"Ordenar por " + label}
                             onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex min-h-7 items-center gap-1 rounded-sm text-left hover:text-foreground hover:underline"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-foreground hover:underline lg:min-h-8"
                           >
                             {content}
                             <Icon aria-hidden="true" size={12} />
@@ -352,22 +399,17 @@ function TableContent<T>({
                             {content}
                           </span>
                         )}
-                        {column?.id !== primary && (
-                          <input
-                            aria-label={`Filtrar por ${label}`}
-                            value={columnFilters[header.column.id] ?? ""}
-                            onChange={(event) => {
-                              const filters = {
-                                ...columnFilters,
-                                [header.column.id]: event.target.value,
-                              };
-                              if (!event.target.value)
-                                delete filters[header.column.id];
-                              setColumnFilters(filters);
-                              goTo(1, data.pageSize, sorting, filters);
+                        {column?.filtro && (
+                          <ColumnFilter
+                            label={label}
+                            definition={column.filtro}
+                            value={columnFilters[column.id] ?? ""}
+                            onApply={(value) => {
+                              const filters = { ...columnFilters };
+                              if (value) filters[column.id] = value;
+                              else delete filters[column.id];
+                              applyFilters(filters);
                             }}
-                            placeholder="Filtrar…"
-                            className="h-6 w-full rounded border border-input bg-card px-1.5 text-[11px] font-normal normal-case tracking-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                           />
                         )}
                       </div>
@@ -390,7 +432,10 @@ function TableContent<T>({
                       className={cn(
                         column?.numerica && "text-right tabular-nums",
                         "border-b border-border px-2 py-1.5 text-xs",
-                        column?.id === primary &&
+                        isAction(cell.column.id) &&
+                          "sticky left-0 z-10 bg-card",
+                        !actions &&
+                          column?.id === primary &&
                           "sticky left-0 bg-card lg:static",
                       )}
                     >
@@ -408,7 +453,92 @@ function TableContent<T>({
         {!data.itens.length &&
           (loading ? <LoadingState /> : !error && (empty ?? <EmptyState />))}
       </div>
-      {data.total > data.pageSize && pagination}
     </section>
+  );
+}
+
+function ColumnFilter({
+  label,
+  definition,
+  value,
+  onApply,
+}: {
+  label: string;
+  definition: NonNullable<ColunaDef<unknown>["filtro"]>;
+  value: string;
+  onApply: (value: string) => void;
+}) {
+  const name = `Filtrar por ${label}`;
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={name}
+          className={cn(
+            "inline-grid size-11 place-items-center rounded-md hover:bg-accent lg:size-6",
+            value && "bg-accent text-accent-foreground",
+          )}
+        >
+          <Filter
+            size={14}
+            aria-hidden="true"
+            fill={value ? "currentColor" : "none"}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent aria-label={name} className="w-56">
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onApply(
+              String(
+                new FormData(event.currentTarget).get("valor") ?? "",
+              ).trim(),
+            );
+            setOpen(false);
+          }}
+        >
+          <label className="grid gap-1 text-sm">
+            {name}
+            {definition.tipo === "opcoes" ? (
+              <select
+                name="valor"
+                defaultValue={value}
+                className="min-h-11 rounded-md border border-input bg-card px-2 lg:min-h-8"
+              >
+                <option value="">Todos</option>
+                {definition.opcoes.map((opcao) => (
+                  <option key={opcao.valor} value={opcao.valor}>
+                    {opcao.rotulo}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <Input name="valor" defaultValue={value} maxLength={120} />
+            )}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" type="submit">
+              Aplicar filtro
+            </Button>
+            {value && (
+              <PopoverClose asChild>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onApply("")}
+                >
+                  Limpar
+                </Button>
+              </PopoverClose>
+            )}
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }

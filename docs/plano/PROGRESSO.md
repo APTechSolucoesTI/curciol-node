@@ -141,6 +141,12 @@
 | 2026-12-04 | 15.5, acervo legado | Cópia privada conferida por SHA-256 com 3.012 arquivos e um arquivo de assinatura. A importação respeita o nome-base usado pelo PHP e a equivalência Unicode sem aceitar caminhos ambíguos. Após ensaio revertido e backup catalogado, foram publicados 1.622 binários em 807 documentos de contrato, 20 documentos de atendimento e 32 variantes de modelos. Os hashes conferiram no volume privado da aplicação. Passaram lint, typecheck, 731 testes e 40 E2E. | fix(etl): importar caminhos de documentos do PHP |
 | 2026-12-04 | 15.5, conferência após copiar o acervo | A conferência exclui do total comparado os dois logs de acesso que passaram do limite de retenção durante o ensaio. Permanecem dez diferenças de contagem e 110 ocorrências, 103 de acervo e sete de origem. Passaram lint, typecheck e 731 testes. O HTTPS e a proteção dos downloads Word e PDF foram verificados na homologação. O bloqueio para fechar a fase está em PEND-116. | fix(etl): conferir acessos na mesma janela de retenção |
 
+## Revisão visual pós-migração
+
+- O inventário inicial e a matriz de evidências estão em `REVISAO-VISUAL-E-PARIDADE.md`. O primeiro lote parte de Pessoas → Clientes.
+- A referência `ClienteList.php` confirma filtros por nome, CPF/CNPJ, telefone, e-mail e tipo de pessoa. A tela Node passa os cinco campos à API de Pessoas, que já os valida e os aplica antes de paginar. O código do cadastro continua ordenável.
+- Autorrevisão do piloto. Nenhuma RN de negócio, exemplo numérico, rota ou consulta SQL foi acrescentada. O escopo por escritório, a autorização e os estados de dados continuam nos fluxos existentes. O diff preserva os contratos de dinheiro, HTML e segredos. O padrão visual aplicado à tabela e ao cabeçalho de listagem está em `Design.txt`.
+
 ## Autorrevisão da fase 14
 
 - A CLI carrega os 11 domínios na ordem do plano. As etapas validam os mapas antes de avançar, preservam IDs, ajustam as identidades e registram arredondamentos e exceções. A suíte cobre repetição da carga e reversão transacional.
@@ -337,3 +343,4 @@ A validação na main passou com lint, typecheck, 258 testes, build e 17 E2E. O 
 - A branch de implementação passou em lint, typecheck, 613 testes, build e 29 E2E. O verificador do relatório 08 confirmou 68 de 68 regras cobertas, sem descartes.
 - O merge local `3b4d67c` passou na `main` em lint, typecheck, 613 testes, build, 29 E2E e no verificador das 68 regras do relatório 08.
 | 2026-12-07 | manutenção | PEND-116 encerrada como exceção histórica de homologação; padrão visual compartilhado de listagens atualizado com cabeçalho compacto, filtros por coluna e densidade alinhada à referência visual | em andamento |
+- Passaram lint, typecheck, build, 734 testes por pacote, três E2E de Pessoas sobre o build e a conferência das 42 RN do relatório 01. As suítes com PostgreSQL foram executadas em sequência quando necessário. As seis capturas de Clientes foram inspecionadas em 1440, 768 e 390 px, em claro e escuro. A sobreposição da topbar no celular foi registrada em PEND-118.

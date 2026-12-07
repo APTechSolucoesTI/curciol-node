@@ -32,6 +32,7 @@ const pairs = [
   ["popover", "popover-foreground"],
   ["background", "muted-foreground"],
   ["muted", "foreground"],
+  ["muted", "primary-action-hover"],
   ["sidebar", "sidebar-foreground"],
   ["primary-action", "primary-foreground"],
   ["primary-action-hover", "primary-foreground"],

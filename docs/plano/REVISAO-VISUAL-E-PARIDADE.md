@@ -1,0 +1,37 @@
+# Revisão visual e paridade do Curciol Node
+
+O padrão visual de referência é o documento `PADROES_SISTEMA.md` do APTicket, fornecido pelo operador. A imagem de Clientes complementa a seção de listagens. As regras do Curciol continuam definidas em `MUDANCAS-SISTEMA-NOVO.md` e nos relatórios de engenharia reversa.
+
+## Ordem de execução
+
+- [x] Piloto Pessoas → Clientes. Estabelecer o padrão compartilhado de tabela, conferir os filtros no servidor e validar o fluxo em desktop, tablet e celular.
+- [ ] Aplicar a base visual ao shell, navegação, formulários, diálogos e estados de dados.
+- [ ] Revisar e migrar, em sequência, Agenda e Atendimento, Processos e Publicações, Contratos, Financeiro e Levantamentos, Tarefas, Integrações, Administração e Portal.
+- [ ] Consolidar a matriz por rota e fluxo, revisar as exceções e executar a suíte completa.
+
+## Matriz inicial de conferência
+
+| Módulo e fluxo | Referência | Evidência no Node | Classificação e próximo teste |
+|---|---|---|---|
+| Pessoas — consulta e ficha de cliente | Relatório 01, seção 3 | A rota de Pessoas consulta por escritório e papel. A ficha tem fluxos E2E de cadastro, contato e endereço. | Conferir busca, filtros, contagem, navegação e ficha no piloto. |
+| Pessoas — filtro individual por coluna | Relatório 01, seção 3 (`ClienteList`), referência visual, seção 3, e contrato de listagem do Prompt Mestre | O cabeçalho emitia filtros, mas a rota de Clientes usava somente o formulário separado para montar a consulta. O piloto liga os funis de nome, CPF/CNPJ, telefone, e-mail e tipo aos filtros existentes da API. | Divergência confirmada na interface. Cobrir filtro e ordenação combinados, incluindo registro fora da primeira página. O código segue ordenável e os funis cobrem os cinco campos do relatório. |
+| Pessoas — papéis e cadastro | Mudanças, seção 4.01, e relatório 01 | O Node tem cadastro por papel e ficha com abas próprias. | Validação de paridade pendente. Conferir múltiplos papéis, permissões e casos de borda. |
+| Demais módulos e portal | Relatórios 02–11 e Mudanças | Menus e tabelas compartilhadas coexistem com grades específicas, calendário e outras visões de domínio. | Inventário detalhado e validação por fluxo pendentes. Preservar as visões e registrar evidências por lote. |
+
+As ocorrências de acervo e dados históricos permanecem registradas em PEND-116. A auditoria visual e funcional usa dados fictícios e registra suas próprias divergências.
+
+## Inventário inicial de grades
+
+Os caminhos abaixo são relativos a `apps/web/src/features`. O inventário estático identifica pontos de adoção e não comprova equivalência dos fluxos.
+
+| Área | Pontos de adoção | Conferência prioritária |
+|---|---|---|
+| Pessoas e cadastros | `pessoas/lista.tsx`, `cadastros-gerais/lista.tsx` | Preservar filtros por papel e as ações por perfil. |
+| Agenda e Atendimento | `agenda/{pagina,configuracao,detalhe,divisao}.tsx`, `atendimento/{pagina,ficha}.tsx` | Distinguir listagens de agenda, tabelas internas de cálculo e sublistas de ficha. |
+| Processos e publicações | `processos/comum.tsx` e consumidores | Identificar cada consumidor e seu contrato de paginação e ordenação. |
+| Contratos | `contratos/{pagina,catalogos}.tsx` | Conferir permissões de emissão, ações e catálogos. |
+| Financeiro, levantamentos e repasses | `financeiro/{lista,operacoes,visoes}.tsx`, `levantamentos/{parcerias,repasses,pagamento}.tsx` | Preservar totais, moeda, ações por estado e tabelas de conferência. |
+| Tarefas | `tarefas/{lista,configuracao,notificacoes}.tsx` | Manter navegação entre lista e visões de trabalho. |
+| Integrações | `apchat/{usuarios,templates,contatos}.tsx` | Preservar filtros existentes, visibilidade e os critérios das exportações. Inventariar os fluxos do APMail separadamente. |
+| Administração | `acesso/lista-administracao.tsx`, `escritorios/lista.tsx` | Conferir ações administrativas e escopo entre escritórios. |
+| Portal | `portal/tabelas.tsx` | Validar consulta e estados com a sessão própria do cliente. |

@@ -332,12 +332,9 @@ Quero tabelas compactas, profissionais, configuráveis e adequadas para sistemas
 ### Anatomia da listagem
 
 1. Cabeçalho da página.
-2. Barra de busca e filtros.
-3. Ações de visualização e configuração.
-4. Resumo da quantidade de registros.
-5. Tabela principal.
-6. Paginação.
-7. Estados de carregamento, erro e vazio.
+2. Barra superior da grade com intervalo, paginação à esquerda, busca contextual e configuração de colunas à direita.
+3. Tabela principal com cabeçalho fixo na área de rolagem.
+4. Estados de carregamento, erro e vazio.
 
 ### Padrão visual
 
@@ -356,7 +353,9 @@ Quero tabelas compactas, profissionais, configuráveis e adequadas para sistemas
 
 Regras:
 
-- Cabeçalho sticky quando houver rolagem vertical.
+- Cabeçalho sticky quando houver rolagem vertical, incluindo os botões de filtro.
+- A coluna Ações, quando presente, vem primeiro e fica fora da configuração de visibilidade e ordem.
+- Nas telas migradas, o cabeçalho de página usa card compacto, título de 16/20 px e descrição opcional de 12/16 px.
 - Alinhar textos à esquerda.
 - Alinhar números, valores e percentuais à direita.
 - Evitar quebra de linha em status, datas e ações.
@@ -376,6 +375,8 @@ Implementar, quando aplicável:
 - Ordenação por colunas.
 - Limpeza de filtros.
 - Indicadores de filtros ativos.
+
+Filtros por coluna usam botão de funil ao lado do rótulo e popover com campo ou opções compatíveis com o servidor. Mostre o estado ativo e uma ação para limpar os filtros. O modo remoto só oferece a interação nas colunas ligadas à consulta.
 
 Para buscas remotas, utilizar debounce de 300–500 ms.
 
