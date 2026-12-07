@@ -45,6 +45,7 @@ export type TableQuery = {
   pageSize: number;
   sort?: string;
   dir?: "asc" | "desc";
+  filters?: Record<string, string>;
 };
 type TableData<T> = {
   itens: T[];
@@ -152,6 +153,7 @@ function TableContent<T>({
     Pick<ColumnSettings, "order" | "visibility">
   >({ order: [], visibility: {} });
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
   const preferencias = useContext(ContextoPreferenciasTabela);
   const alterada = useRef(false);
   const gravacoes = useRef(Promise.resolve());
@@ -179,12 +181,18 @@ function TableContent<T>({
     ]),
   );
 
-  function goTo(page: number, pageSize: number, currentSort: SortingState) {
+  function goTo(page: number, pageSize: number, currentSort: SortingState, filters = columnFilters) {
     const active = currentSort[0];
     onChange(
       active
-        ? { page, pageSize, sort: active.id, dir: active.desc ? "desc" : "asc" }
-        : { page, pageSize },
+        ? {
+            page,
+            pageSize,
+            sort: active.id,
+            dir: active.desc ? "desc" : "asc",
+            filters,
+          }
+        : { page, pageSize, filters },
     );
   }
 
@@ -285,7 +293,7 @@ function TableContent<T>({
         tabIndex={0}
         className="max-h-[calc(100dvh-16rem)] overflow-auto rounded-md border border-border bg-card"
       >
-        <Table aria-label={ariaLabel}>
+        <Table aria-label={ariaLabel} className="min-w-max">
           <TableHeader className="sticky top-0 z-20">
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
@@ -322,25 +330,47 @@ function TableContent<T>({
                           : undefined
                       }
                       className={cn(
-                        "whitespace-nowrap",
+                        "h-9 whitespace-nowrap bg-muted px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground",
                         column?.numerica && "text-right",
                         column?.id === primary &&
                           "sticky left-0 z-10 lg:static",
                       )}
                     >
-                      {sortable ? (
-                        <button
-                          type="button"
-                          aria-label={"Ordenar por " + label}
-                          onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex min-h-11 items-center gap-1 rounded-sm uppercase hover:underline lg:min-h-8"
-                        >
-                          {content}
-                          <Icon aria-hidden="true" size={12} />
-                        </button>
-                      ) : (
-                        content
-                      )}
+                      <div className="flex min-w-[7rem] flex-col gap-1">
+                        {sortable ? (
+                          <button
+                            type="button"
+                            aria-label={"Ordenar por " + label}
+                            onClick={header.column.getToggleSortingHandler()}
+                            className="inline-flex min-h-7 items-center gap-1 rounded-sm text-left hover:text-foreground hover:underline"
+                          >
+                            {content}
+                            <Icon aria-hidden="true" size={12} />
+                          </button>
+                        ) : (
+                          <span className="inline-flex min-h-7 items-center">
+                            {content}
+                          </span>
+                        )}
+                        {column?.id !== primary && (
+                          <input
+                            aria-label={`Filtrar por ${label}`}
+                            value={columnFilters[header.column.id] ?? ""}
+                            onChange={(event) => {
+                              const filters = {
+                                ...columnFilters,
+                                [header.column.id]: event.target.value,
+                              };
+                              if (!event.target.value)
+                                delete filters[header.column.id];
+                              setColumnFilters(filters);
+                              goTo(1, data.pageSize, sorting, filters);
+                            }}
+                            placeholder="Filtrar…"
+                            className="h-6 w-full rounded border border-input bg-card px-1.5 text-[11px] font-normal normal-case tracking-normal text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                          />
+                        )}
+                      </div>
                     </TableHead>
                   );
                 })}
@@ -359,6 +389,7 @@ function TableContent<T>({
                       key={cell.id}
                       className={cn(
                         column?.numerica && "text-right tabular-nums",
+                        "border-b border-border px-2 py-1.5 text-xs",
                         column?.id === primary &&
                           "sticky left-0 bg-card lg:static",
                       )}
