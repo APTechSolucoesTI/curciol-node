@@ -143,8 +143,11 @@
 | 2026-12-07 | Manutenção da homologação | PEND-116 registrada como exceção histórica e primeira alteração visual compartilhada. | `f440a05` |
 | 2026-12-07 | Revisão visual, piloto | Listagens de Pessoas com funis ligados à API, ações à esquerda e validação do fluxo de Clientes. | `def010a` |
 | 2026-12-07 | Revisão visual, barra superior | Correção da sobreposição da marca com os controles no celular. Passaram lint, typecheck, 33 testes de UI, build e quatro E2E do shell. | fix(ui): evitar sobreposição na barra superior móvel |
+| 2026-12-08 | Revisão visual, menu | Hierarquia e ícones do menu PHP aplicados às rotas correspondentes do Node, com Preferências e Sair no menu lateral. Passaram lint, typecheck, build, 736 testes por pacote e cinco E2E do shell. | fix(ui): alinhar o menu ao Curciol legado |
 
 ## Revisão visual pós-migração
+
+- Autorrevisão do menu. A ordem e os ícones correspondem ao `menu.xml` nas entradas equivalentes. Os testes cobrem hierarquia, ícones, navegação e encerramento de sessão. Nenhuma RN de negócio, regra monetária, rota, consulta, HTML dinâmico ou segredo foi acrescentado. A navegação usa os códigos de autorização existentes e o logout usa o mesmo POST da conta. O diff foi revisado conforme o Design e as mudanças do sistema novo.
 
 - O inventário inicial e a matriz de evidências estão em `REVISAO-VISUAL-E-PARIDADE.md`. O primeiro lote parte de Pessoas → Clientes.
 - A referência `ClienteList.php` confirma filtros por nome, CPF/CNPJ, telefone, e-mail e tipo de pessoa. A tela Node passa os cinco campos à API de Pessoas, que já os valida e os aplica antes de paginar. O código do cadastro continua ordenável.

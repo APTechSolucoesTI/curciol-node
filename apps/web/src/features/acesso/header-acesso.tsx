@@ -8,10 +8,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@curciol/ui";
-import { Building2, LogOut, UserRound } from "lucide-react";
+import { Building2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { enviarAcesso, type Unidade } from "./dados";
+import { IconeFontAwesome } from "../../components/layout/icones-menu";
+import { encerrarSessao, enviarAcesso, type Unidade } from "./dados";
 
 export function HeaderAcesso({
   unidades,
@@ -29,8 +30,7 @@ export function HeaderAcesso({
     setErro("");
     try {
       if (id === undefined) {
-        await enviarAcesso("/logout");
-        window.location.replace("/login");
+        await encerrarSessao();
       } else {
         await enviarAcesso("/escritorio", { id });
         window.location.replace("/");
@@ -91,10 +91,13 @@ export function HeaderAcesso({
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link href="/perfil/preferencias">Preferências do sistema</Link>
+            <Link href="/perfil/preferencias">
+              <IconeFontAwesome icone="fas:eye-dropper" />
+              Preferências do sistema
+            </Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => mudar()}>
-            <LogOut aria-hidden="true" />
+            <IconeFontAwesome icone="fas:sign-out-alt" />
             Sair
           </DropdownMenuItem>
         </DropdownMenuContent>

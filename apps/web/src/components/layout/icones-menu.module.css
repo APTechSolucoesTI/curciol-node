@@ -1,0 +1,37 @@
+/* Font Awesome Free 5.15.1 by @fontawesome. See LICENSE in ./fontawesome. */
+@font-face {
+  font-family: "Curciol FA solid";
+  src: url("./fontawesome/fa-solid-900.woff2") format("woff2");
+  font-display: block;
+}
+.solid {
+  font-family: "Curciol FA solid";
+}
+
+@font-face {
+  font-family: "Curciol FA regular";
+  src: url("./fontawesome/fa-regular-400.woff2") format("woff2");
+  font-display: block;
+}
+.regular {
+  font-family: "Curciol FA regular";
+}
+
+@font-face {
+  font-family: "Curciol FA brands";
+  src: url("./fontawesome/fa-brands-400.woff2") format("woff2");
+  font-display: block;
+}
+.brands {
+  font-family: "Curciol FA brands";
+}
+
+.icone {
+  display: inline-block;
+  width: 1rem;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+}

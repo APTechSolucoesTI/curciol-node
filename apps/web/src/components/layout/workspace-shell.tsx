@@ -9,20 +9,24 @@ import {
 } from "@curciol/ui";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { encerrarSessao } from "../../features/acesso/dados";
 import { HeaderAcesso } from "../../features/acesso/header-acesso";
+import { IconeFontAwesome } from "./icones-menu";
 import { menu, type MenuGrupo } from "./menu";
 import { preferenciasTabela } from "./preferencias-tabela";
 import { Sino } from "./sino";
 
 function navigation(grupos: MenuGrupo[]): NavigationGroup[] {
-  return grupos.map(({ rotulo, itens, grupos: subgrupos }) => ({
+  return grupos.map(({ rotulo, icone, itens, grupos: subgrupos }) => ({
     rotulo,
+    icone: <IconeFontAwesome icone={icone} />,
     collapsible: true,
-    items: itens.map(({ rotulo, href, icone: Icon }) => ({
+    items: itens.map(({ rotulo, href, icone, aposSubgrupos }) => ({
       rotulo,
       href,
-      icone: <Icon />,
+      afterGroups: aposSubgrupos,
+      icone: <IconeFontAwesome icone={icone} />,
     })),
     groups: subgrupos && navigation(subgrupos),
   }));
@@ -51,6 +55,57 @@ function filtrar(
   });
 }
 
+function AtalhosDaConta({
+  atual,
+  onNavigate,
+}: {
+  atual: string;
+  onNavigate?: () => void;
+}) {
+  const [saindo, setSaindo] = useState(false);
+  const [erro, setErro] = useState(false);
+  const href = "/perfil/preferencias";
+  const item =
+    "flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm hover:bg-muted lg:min-h-8 lg:text-xs";
+
+  async function sair() {
+    setSaindo(true);
+    setErro(false);
+    try {
+      await encerrarSessao();
+    } catch {
+      setErro(true);
+      setSaindo(false);
+    }
+  }
+
+  return (
+    <ul className="grid gap-0.5">
+      <li>
+        <Link
+          href={href}
+          onClick={onNavigate}
+          aria-current={atual === href ? "page" : undefined}
+          className={item}
+        >
+          <IconeFontAwesome icone="fas:eye-dropper" /> Preferências
+        </Link>
+      </li>
+      <li>
+        <button type="button" className={item} onClick={sair} disabled={saindo}>
+          <IconeFontAwesome icone="fas:sign-out-alt" />{" "}
+          {saindo ? "Saindo…" : "Sair"}
+        </button>
+        {erro && (
+          <p role="alert" className="px-3 text-xs">
+            Não foi possível sair. Tente novamente.
+          </p>
+        )}
+      </li>
+    </ul>
+  );
+}
+
 export function WorkspaceShell({
   children,
   acesso,
@@ -72,14 +127,18 @@ export function WorkspaceShell({
       temPermissao({ usuario, permissoes }, programa + ":ver"),
     ),
   ).map((grupo, i) => ({ ...grupo, defaultOpen: i === 0 }));
+  const caminhoAtual = usePathname();
   return (
     <PreferenciasTabelaProvider value={preferenciasTabela}>
       <AppShell
         zoom={preferencias.zoom}
         menuFixo={preferencias.menuFixado}
         groups={groups}
-        currentPath={usePathname()}
+        currentPath={caminhoAtual}
         linkComponent={Link}
+        navigationFooter={(onNavigate) => (
+          <AtalhosDaConta atual={caminhoAtual} onNavigate={onNavigate} />
+        )}
         actions={
           <>
             <HeaderAcesso

@@ -3,16 +3,15 @@ import { prepararConta } from "./fixtures-acesso";
 
 const areas = [
   "Agendamentos",
-  "Atendimento",
   "Pessoas",
   "Documentos",
   "Processos",
-  "Tarefas",
   "Contratos",
   "Financeiro",
   "Dashboard",
   "Configurações",
   "Administração",
+  "Logs",
 ];
 
 test("exibe o menu na ordem definida e abre uma página do módulo", async ({
@@ -22,8 +21,39 @@ test("exibe o menu na ordem definida e abre uma página do módulo", async ({
   await prepararConta(page);
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "Menu principal" });
-  await expect(menu.getByRole("heading", { level: 2 })).toHaveText(areas);
-  await menu.getByText("Pessoas", { exact: true }).click();
+  const grupos = menu.getByRole("heading", { level: 2 });
+  await expect(grupos).toHaveCount(areas.length);
+  for (const [indice, area] of areas.entries()) {
+    await expect(grupos.nth(indice)).toHaveAccessibleName(area);
+  }
+  await expect(
+    menu.getByRole("link", { name: "Preferências", exact: true }),
+  ).toHaveAttribute("href", "/perfil/preferencias");
+  await expect(
+    menu.getByRole("button", { name: "Sair", exact: true }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole("link", { name: "Atendimento", exact: true }),
+  ).toHaveAttribute("href", "/atendimento");
+  const icone = menu
+    .getByRole("button", { name: "Agendamentos", exact: true })
+    .locator('[data-icon="far:calendar-alt"]');
+  await expect(icone).toHaveCSS("font-family", /Curciol FA regular/);
+  expect(
+    await icone.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].some(
+        (font) =>
+          font.family.includes("Curciol FA regular") &&
+          font.status === "loaded",
+      );
+    }),
+  ).toBe(true);
+  await menu.getByRole("button", { name: "Logs", exact: true }).click();
+  await expect(
+    menu.getByRole("link", { name: "Logs de acesso" }),
+  ).toHaveAttribute("href", "/administracao/logs-de-acesso");
+  await menu.getByRole("button", { name: "Pessoas", exact: true }).click();
   const [clientes] = await Promise.all([
     page.waitForResponse(
       (resposta) =>
@@ -67,11 +97,21 @@ test("abre o menu no celular e fecha o painel ao escolher um item", async ({
   await page.getByRole("button", { name: "Abrir menu" }).click();
   const painel = page.getByRole("dialog", { name: "Menu principal" });
   await expect(painel).toBeVisible();
-  await painel.getByRole("link", { name: "Agenda", exact: true }).click();
+  await painel.getByRole("link", { name: "Agendamentos", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Agenda", level: 1 }),
   ).toBeVisible();
   await expect(painel).toBeHidden();
+});
+
+test("encerra a sessão pelo menu lateral", async ({ page }) => {
+  await prepararConta(page);
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "Menu principal" });
+  await menu.getByRole("button", { name: "Sair", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/pessoas/clientes");
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
 });
 
 test("mantém a marca e os controles separados na barra superior do celular", async ({

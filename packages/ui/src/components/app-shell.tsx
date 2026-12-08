@@ -19,6 +19,7 @@ export function AppShell({
   groups = [],
   currentPath,
   actions,
+  navigationFooter,
   linkComponent,
   children,
   menuFixo = true,
@@ -28,15 +29,20 @@ export function AppShell({
   groups?: NavigationGroup[];
   currentPath?: string;
   actions?: ReactNode;
+  navigationFooter?: ComponentProps<typeof AppSidebar>["footer"];
   linkComponent?: ComponentProps<typeof AppSidebar>["linkComponent"];
   children: ReactNode;
   menuFixo?: boolean;
   zoom?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const hasNavigation = groups.length > 0 || Boolean(navigationFooter);
 
   return (
-    <div className="min-h-dvh" style={zoom === 100 ? undefined : { zoom: zoom + "%" }}>
+    <div
+      className="min-h-dvh"
+      style={zoom === 100 ? undefined : { zoom: zoom + "%" }}
+    >
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2"
@@ -47,7 +53,7 @@ export function AppShell({
         title={product}
         actions={actions}
         navigation={
-          groups.length > 0 && (
+          hasNavigation && (
             <div className="lg:hidden">
               <Sheet open={open} onOpenChange={setOpen}>
                 <SheetTrigger asChild>
@@ -67,6 +73,7 @@ export function AppShell({
                     currentPath={currentPath}
                     onNavigate={() => setOpen(false)}
                     linkComponent={linkComponent}
+                    footer={navigationFooter}
                   />
                 </SheetContent>
               </Sheet>
@@ -76,18 +83,25 @@ export function AppShell({
       />
       <div
         className={
-          groups.length > 0
+          hasNavigation
             ? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]"
             : undefined
         }
       >
-        {groups.length > 0 && (
-          <aside className={"hidden border-r border-border bg-sidebar p-3 text-sidebar-foreground lg:block " +
-            (menuFixo ? "sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto" : "")}>
+        {hasNavigation && (
+          <aside
+            className={
+              "hidden border-r border-border bg-sidebar p-3 text-sidebar-foreground lg:block " +
+              (menuFixo
+                ? "sticky top-14 h-[calc(100dvh-3.5rem)] overflow-y-auto"
+                : "")
+            }
+          >
             <AppSidebar
               groups={groups}
               currentPath={currentPath}
               linkComponent={linkComponent}
+              footer={navigationFooter}
             />
           </aside>
         )}

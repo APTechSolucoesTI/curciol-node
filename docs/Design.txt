@@ -28,7 +28,7 @@ O padrão tecnológico dos sistemas é:
 | Estilização | Tailwind CSS |
 | Componentes | shadcn/ui — estilo New York |
 | Primitivas acessíveis | Radix UI |
-| Ícones | Lucide React |
+| Ícones | Lucide React na interface e Font Awesome Free 5.15.1 no menu principal e nos atalhos equivalentes da conta |
 | Formulários | React Hook Form + Zod |
 | Validação | Zod |
 | Variantes de componentes | Class Variance Authority |
@@ -498,7 +498,7 @@ Utilizar Dialog, AlertDialog, Sheet e demais primitivas apropriadas.
 - Atualizar: RefreshCw.
 - Calendário: Calendar.
 
-Utilizar Lucide React exclusivamente para os ícones comuns de interface.
+Utilizar Lucide React para os ícones comuns de interface. A navegação principal e os atalhos de Preferências e Sair usam os ícones Font Awesome Free do `menu.xml` do Curciol PHP. As fontes são servidas pela aplicação.
 
 Até três ações frequentes podem ficar visíveis em uma linha de tabela.
 

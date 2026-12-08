@@ -1,0 +1,8 @@
+Font Awesome Free 5.15.1 by @fontawesome
+https://github.com/FortAwesome/Font-Awesome/tree/5.15.1
+
+The unmodified WOFF2 files are distributed under SIL Open Font License 1.1.
+https://openfontlicense.org/open-font-license-official-text/
+https://github.com/FortAwesome/Font-Awesome/blob/5.15.1/LICENSE.txt
+
+Brand icons are trademarks of their respective owners.
