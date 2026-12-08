@@ -199,7 +199,9 @@ async function ler(
     if (!primeiro) return listarAgendamentos(ctx, validar(filtroAgenda, dados));
     if (primeiro === "relatorio" && !segundo) {
       exigir(ctx, "agendamentos:exportar");
-      const filtros = validar(filtroAgenda, dados);
+      const { imprimir, ...consulta } = dados;
+      const abrirParaImpressao = validar(z.literal("true").optional(), imprimir) === "true";
+      const filtros = validar(filtroAgenda, consulta);
       const linhas: string[][] = [];
       const pageSize = 100;
       let page = 1;
@@ -224,7 +226,9 @@ async function ler(
         page++;
       } while (true);
       const { relatorioAgenda } = await import("@curciol/documents/agenda");
-      return relatorioAgenda(linhas);
+      const pdf = relatorioAgenda(linhas);
+      if (abrirParaImpressao) pdf.headers.set("Content-Disposition", 'inline; filename="agendamentos.pdf"');
+      return pdf;
     }
     if (segundo) return agendaAusente();
     validar(vazio, dados);

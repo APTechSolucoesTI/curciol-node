@@ -20,7 +20,7 @@ import {
   criarProfissional,
 } from "../packages/db/test/fixtures.ts";
 import { emitirLinkAgendamento } from "../packages/core/src/agenda/link-agendamento.service.ts";
-import { dataISOEmSP } from "../packages/shared/src/datas.ts";
+import { dataISOEmSP, formatarBR } from "../packages/shared/src/datas.ts";
 import { urlBancoE2e } from "./ambiente.ts";
 import { prepararConta } from "./fixtures-acesso.ts";
 
@@ -60,8 +60,8 @@ test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", asyn
       original: { observacao: "Bloqueio histórico fictício." },
     });
     await page.goto("/agendamentos/agenda");
-    await page.getByLabel("Data inicial").fill("2027-05-26");
-    await page.getByLabel("Data final").fill("2027-05-26");
+    await page.getByLabel("Data inicial", { exact: true }).fill("26/05/2027");
+    await page.getByLabel("Data final", { exact: true }).fill("26/05/2027");
     const resumo = page.getByText("Compromissos históricos do período", { exact: true });
     await expect(resumo).toBeVisible();
     await resumo.focus();
@@ -180,6 +180,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     const cliente = await criarCliente(db, escritorioId, {
       nome: "Cliente de Agenda E2E",
     });
+    await criarCliente(db, escritorioId, { nome: "Cliente de Agenda Extra" });
     await db.transaction(async (tx) => {
       await semearAgenda(tx, escritorioId);
       await semearFinanceiro(tx, escritorioId);
@@ -187,15 +188,37 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
         .update(usuario)
         .set({ pessoaId: profissional.id })
         .where(eq(usuario.id, conta.id));
-      await tx.insert(agenda).values({
-        escritorioId,
-        nome: "Agenda de Teste",
-        profissionalId: profissional.id,
-      });
+      await tx.insert(agenda).values([
+        { escritorioId, nome: "Agenda de Teste", profissionalId: profissional.id, cor: "#1686A7" },
+        { escritorioId, nome: "Agenda de Teste Auxiliar", profissionalId: profissional.id, cor: "#854D0E" },
+      ]);
     });
     await page.goto("/agendamentos/agenda");
+    await expect(page.getByRole("button", { name: "Semana", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Filtrar agendas" }).click();
+    const selecaoAgendas = page.getByRole("dialog", { name: "Agendas" });
+    await selecaoAgendas.getByRole("searchbox", { name: "Buscar agendas" }).fill("auxiliar");
+    await selecaoAgendas.getByRole("checkbox", { name: "Agenda de Teste Auxiliar", exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("list", { name: "Seleção de agendas" }).getByRole("listitem")).toHaveCount(2);
+    const filtroClientes = page.getByRole("button", { name: "Filtrar clientes" });
+    await filtroClientes.click();
+    const selecaoClientes = page.getByRole("dialog", { name: "Clientes" });
+    await selecaoClientes.getByRole("searchbox", { name: "Buscar clientes" }).fill("Cliente de Agenda");
+    await selecaoClientes.getByRole("checkbox", { name: cliente.nome, exact: true }).check();
+    await selecaoClientes.getByRole("checkbox", { name: "Cliente de Agenda Extra", exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(filtroClientes).toBeFocused();
+    await expect(page.getByRole("list", { name: "Seleção de clientes" }).getByRole("listitem")).toHaveCount(2);
+    await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Seleção de clientes" })).toHaveCount(0);
     await page.getByRole("button", { name: "Novo agendamento" }).click();
     const painel = page.getByRole("dialog", { name: "Novo agendamento" });
+    await painel.getByRole("tab", { name: "Repetições" }).press("Enter");
+    await expect(painel.getByRole("checkbox", { name: "Repetir agendamento" })).toBeVisible();
+    await painel.getByRole("tab", { name: "Convidados" }).press("Enter");
+    await expect(painel.getByRole("tabpanel", { name: "Convidados" })).toBeVisible();
+    await painel.getByRole("tab", { name: "Informações gerais" }).press("Enter");
     await painel
       .getByRole("combobox", { name: "Agenda", exact: true })
       .selectOption({ label: "Agenda de Teste" });
@@ -277,14 +300,50 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
         r.request().method() === "GET" &&
         new URL(r.url()).pathname === "/api/agenda/agendamentos",
     );
-    await page.goto("/agendamentos/listagem");
+    await page.getByRole("button", { name: "Mês", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Mês", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Agenda", exact: true }).click();
+    const diaAgendado = formatarBR(registro.dtInicial);
+    await page.getByLabel("Data inicial", { exact: true }).fill(diaAgendado);
+    await page.getByRole("button", { name: "Abrir calendário para data final", exact: true }).click();
+    await page.getByLabel("Selecionar data final", { exact: true }).fill(dataISOEmSP(registro.dtInicial));
+    const eventoCronologico = page.getByRole("region", { name: "Agenda cronológica" }).getByRole("button", { name: /Cliente de Agenda E2E/ });
+    await expect(eventoCronologico).toBeVisible();
+    await expect(eventoCronologico).toHaveCSS("border-inline-start-color", "rgb(22, 134, 167)");
+    await expect(page.getByLabel("Data inicial", { exact: true })).toHaveValue(diaAgendado);
+    await expect(page.getByLabel("Data final", { exact: true })).toHaveValue(diaAgendado);
+    if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
+      await page.getByRole("button", { name: "Expandir legenda" }).click();
+      for (const [nome, width, height] of [["desktop", 1440, 900], ["tablet", 820, 900], ["celular", 390, 844]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ colorScheme: nome === "tablet" ? "dark" : "light", reducedMotion: "reduce" });
+        await expect(page.getByRole("navigation", { name: "Controles do calendário" })).toBeVisible();
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await page.screenshot({ path: info.outputPath(`agendamentos-cronologico-${nome}.png`), animations: "disabled", fullPage: true });
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    await page.getByRole("button", { name: "Dia", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Dia", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Visualizar como listagem" }).click();
     expect((await carregouLista).ok()).toBe(true);
     await expect(
       page.getByRole("cell", { name: "Cliente de Agenda E2E", exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Filtrar por Cliente" }).click();
+    const filtroColuna = page.getByRole("dialog", { name: "Filtrar por Cliente" });
+    await filtroColuna.getByLabel("Filtrar por Cliente").fill("Não existe");
+    await filtroColuna.getByRole("button", { name: "Aplicar filtro" }).click();
+    await expect(page.getByText("Nenhum agendamento para os filtros")).toBeVisible();
+    await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+    await expect(page.getByRole("cell", { name: cliente.nome, exact: true })).toBeVisible();
     const pdf = await page.request.get("/api/agenda/agendamentos/relatorio");
     expect(pdf.ok()).toBe(true);
     expect((await pdf.body()).subarray(0, 4).toString("ascii")).toBe("%PDF");
+    const imprimir = await page.getByRole("link", { name: "Imprimir", exact: true }).getAttribute("href");
+    expect(imprimir).toBeTruthy();
+    const pdfParaImprimir = await page.request.get(imprimir!);
+    expect(pdfParaImprimir.headers()["content-disposition"]).toMatch(/^inline;/);
     const busca = await page
       .getByRole("searchbox", { name: "Cliente" })
       .boundingBox();
@@ -325,7 +384,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
       await page.setViewportSize({ width: 768, height: 1024 });
       await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
       await page.goto("/agendamentos/agenda");
-      const dia = dataISOEmSP(registro.dtInicial);
+      const dia = formatarBR(registro.dtInicial);
       await page.getByLabel("Data inicial", { exact: true }).fill(dia);
       await page.getByLabel("Data final", { exact: true }).fill(dia);
       const cartao = page.getByRole("button", {

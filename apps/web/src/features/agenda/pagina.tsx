@@ -9,7 +9,6 @@ import {
 } from "@curciol/shared/datas";
 import {
   Button,
-  Checkbox,
   ConfigurableTable,
   DropdownMenu,
   DropdownMenuContent,
@@ -40,8 +39,15 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { diasDaGrade, moverGrade, type Visao } from "./calendario/dias";
-import { GradeAgenda } from "./calendario/grade";
+import {
+  diasDaGrade,
+  moverGrade,
+  periodoDaGrade,
+  type Visao,
+} from "./calendario/dias";
+import { CampoDataAgenda } from "./calendario/campo-data";
+import { CorDaAgenda, GradeAgenda, LegendaAgenda } from "./calendario/grade";
+import { FiltroSelecao } from "./filtro-selecao";
 import {
   classeSelect,
   dataHoraBR,
@@ -53,6 +59,7 @@ import {
   type Detalhe,
   type Item,
   type Opcoes,
+  type Opcao,
   type Restricao,
   type TipoPeriodo,
 } from "./dados";
@@ -75,23 +82,42 @@ type Filtros = {
   horaFim?: string;
   estadoId?: string;
   profissionalId?: string;
-  especialidadeId?: string;
-  online?: string;
 };
 const visoes: Record<Visao, string> = {
   dia: "Dia",
   semana: "Semana",
   mes: "Mês",
+  agenda: "Agenda",
 };
 const hoje = () => dataISOEmSP(new Date());
 const tabelaInicial: TableQuery = { page: 1, pageSize: 10 };
+const filtrosColunas = {
+  cliente: "clienteBusca",
+  agenda: "agendaBuscaId",
+  data: "data",
+  inicio: "inicioExato",
+  fim: "fimExato",
+  especialidade: "especialidadeId",
+  estado: "estadoId",
+  online: "online",
+};
+
+function filtroPorOpcoes(opcoes: Opcao[]) {
+  return {
+    tipo: "opcoes" as const,
+    opcoes: opcoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+  };
+}
 
 function horarioOriginal(valor: string) {
   if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(valor)) return valor;
   return `${formatarBR(valor.slice(0, 10))} ${valor.slice(11, 16)}`;
 }
 
-function PeriodosHistoricos({ titulo, registros }: {
+function PeriodosHistoricos({
+  titulo,
+  registros,
+}: {
   titulo: string;
   registros: {
     id: string;
@@ -114,9 +140,12 @@ function PeriodosHistoricos({ titulo, registros }: {
             <p className="font-medium">{item.descricao}</p>
             {item.contexto && <p>{item.contexto}</p>}
             <p className="text-muted-foreground">
-              Início {horarioOriginal(item.dtInicio)} · Fim {horarioOriginal(item.dtFinal)}
+              Início {horarioOriginal(item.dtInicio)} · Fim{" "}
+              {horarioOriginal(item.dtFinal)}
             </p>
-            {item.observacao && <p className="whitespace-pre-wrap">{item.observacao}</p>}
+            {item.observacao && (
+              <p className="whitespace-pre-wrap">{item.observacao}</p>
+            )}
           </li>
         ))}
       </ul>
@@ -134,6 +163,7 @@ export function PaginaAgenda({
   const [data, setData] = useState(hoje);
   const [visao, setVisao] = useState<Visao>("semana");
   const [agendas, setAgendas] = useState<string[]>();
+  const [clientes, setClientes] = useState<Opcao[]>([]);
   const [busca, setBusca] = useState("");
   const [buscaVersao, setBuscaVersao] = useState(0);
   const [filtros, setFiltros] = useState<Filtros>({});
@@ -150,27 +180,20 @@ export function PaginaAgenda({
   const [erroExclusao, setErroExclusao] = useState("");
   const gatilho = useRef<HTMLElement | null>(null);
   const opcoes = useAgenda<Opcoes>("opcoes", versao);
-  const filtroAgendas =
-    agendas ??
-    (opcoes.dados?.agendas[0] ? [opcoes.dados.agendas[0].agenda.id] : []);
-  let dias = diasDaGrade(data, visao);
-  if (
-    !listagem &&
-    filtros.inicio &&
-    filtros.fim &&
-    filtros.inicio <= filtros.fim
-  ) {
-    const relativos: string[] = [];
-    for (
-      let d = filtros.inicio;
-      d <= filtros.fim && relativos.length < 42;
-      d = dataISOEmSP(somarDiasEmSP(d, 1))
-    )
-      relativos.push(d);
-    if (relativos.length) dias = relativos;
-  }
+  const agendasVisiveis = opcoes.dados?.agendas ?? [];
+  const propria = agendasVisiveis.find((a) => a.propria)?.agenda.id;
+  const filtroAgendas = agendas ?? (!listagem && propria ? [propria] : []);
+  const selecionadas = agendasVisiveis
+    .map(({ agenda }) => agenda)
+    .filter(({ id }) => filtroAgendas.includes(id));
+  const {
+    dias,
+    visao: visaoEfetiva,
+    erro: erroPeriodo,
+  } = periodoDaGrade(data, visao, filtros);
   const parametros = new URLSearchParams();
   for (const id of filtroAgendas) parametros.append("agendas", id);
+  for (const { id } of clientes) parametros.append("clientes", id);
   if (busca) parametros.set("q", busca);
   for (const [campo, valor] of Object.entries(filtros))
     if (valor) parametros.set(campo, valor);
@@ -180,6 +203,10 @@ export function PaginaAgenda({
     parametros.set("pageSize", String(consulta.pageSize));
     if (consulta.sort) parametros.set("sort", consulta.sort);
     if (consulta.dir) parametros.set("dir", consulta.dir);
+    for (const [id, campo] of Object.entries(filtrosColunas)) {
+      const valor = consulta.filters?.[id];
+      if (valor) parametros.set(campo, valor);
+    }
   } else {
     parametros.set("inicio", dias[0]);
     parametros.set("fim", dias.at(-1)!);
@@ -187,9 +214,12 @@ export function PaginaAgenda({
   const consultaLista = useAgenda<Lista>(
     listagem && opcoes.dados ? "agendamentos?" + parametros : undefined,
     versao,
+    true,
   );
   const calendario = useAgenda<Calendario>(
-    !listagem && opcoes.dados ? "calendario?" + parametros : undefined,
+    !listagem && opcoes.dados && !erroPeriodo
+      ? "calendario?" + parametros
+      : undefined,
     versao,
   );
   const idAtivo =
@@ -243,11 +273,13 @@ export function PaginaAgenda({
     setConsulta((q) => ({ ...q, page: 1 }));
   }
   function navegar(sentido: -1 | 1) {
-    setData(moverGrade(filtros.inicio ?? data, visao, sentido));
+    setData(moverGrade(filtros.inicio ?? data, visaoEfetiva, sentido));
+    setVisao(visaoEfetiva);
     setFiltros((atual) => ({ ...atual, inicio: undefined, fim: undefined }));
   }
   function mudarPeriodo(modo: Visao) {
     if (!listagem) {
+      if (filtros.inicio) setData(filtros.inicio);
       setVisao(modo);
       atualizarFiltro("inicio", "");
       atualizarFiltro("fim", "");
@@ -268,6 +300,26 @@ export function PaginaAgenda({
     setFiltros((f) => ({ ...f, inicio: intervalo[0], fim }));
     setConsulta((q) => ({ ...q, page: 1 }));
   }
+  function limparFiltros() {
+    setAgendas([]);
+    setClientes([]);
+    setBusca("");
+    setBuscaVersao((n) => n + 1);
+    setFiltros({});
+    setConsulta(tabelaInicial);
+  }
+  const filtroAgenda = (
+    <FiltroSelecao
+      rotulo="Agendas"
+      opcoes={agendasVisiveis.map(({ agenda }) => agenda)}
+      selecionados={selecionadas}
+      versao={versao}
+      alterar={(novas) => {
+        setAgendas(novas.map(({ id }) => id));
+        setConsulta((q) => ({ ...q, page: 1 }));
+      }}
+    />
+  );
   const abrirLinha = useCallback(
     ({ row }: { row: { original: Item } }) => {
       const item = row.original;
@@ -291,39 +343,60 @@ export function PaginaAgenda({
       header: "Cliente",
       accessorKey: "cliente",
       identificadora: true,
+      filtro: { tipo: "texto" },
+    },
+    {
+      id: "data",
+      header: "Data",
+      accessorFn: (i) => formatarBR(i.registro.dtInicial),
+      filtro: { tipo: "data" },
     },
     {
       id: "inicio",
-      header: "Data e início",
-      accessorFn: (i) => dataHoraBR(i.registro.dtInicial),
+      header: "Início",
+      accessorFn: (i) => horaEmSP(i.registro.dtInicial),
+      filtro: { tipo: "hora" },
     },
     {
       id: "fim",
       header: "Fim",
       accessorFn: (i) => horaEmSP(i.registro.dtFinal),
+      filtro: { tipo: "hora" },
     },
     {
       id: "agenda",
       header: "Agenda",
       accessorKey: "agenda",
-      enableSorting: false,
+      filtro: filtroPorOpcoes(agendasVisiveis.map(({ agenda }) => agenda)),
+      cell: ({ row }) => (
+        <span className="flex items-center gap-2">
+          <CorDaAgenda cor={row.original.corAgenda} />
+          {row.original.agenda}
+        </span>
+      ),
     },
     {
       id: "especialidade",
       header: "Especialidade",
       accessorKey: "especialidade",
-      enableSorting: false,
+      filtro: filtroPorOpcoes([
+        ...new Map(opcoes.dados?.especialidades.map((e) => [e.id, e])).values(),
+      ]),
     },
     {
       id: "online",
       header: "Online",
       accessorFn: (i) => (i.registro.online ? "Sim" : "Não"),
-      enableSorting: false,
+      filtro: filtroPorOpcoes([
+        { id: "true", nome: "Sim" },
+        { id: "false", nome: "Não" },
+      ]),
     },
     {
       id: "estado",
       header: "Estado",
       accessorKey: "situacao",
+      filtro: filtroPorOpcoes(opcoes.dados?.estados ?? []),
       cell: ({ row }) => (
         <StatusBadge
           status={row.original.estado === "confirmado" ? "success" : "default"}
@@ -333,7 +406,7 @@ export function PaginaAgenda({
     },
     { id: "acoes", header: "Ações", enableSorting: false, cell: abrirLinha },
   ];
-  const titulo = listagem ? "Listagem" : "Agenda";
+  const titulo = listagem ? "Listagem" : "Agendamentos";
   const tituloPainel =
     painel?.tipo === "novo"
       ? "Novo agendamento"
@@ -364,6 +437,25 @@ export function PaginaAgenda({
                 {listagem ? "Abrir agenda" : "Visualizar como listagem"}
               </a>
             </Button>
+            {!listagem && acoes.criar && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">Adicionar</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {(["compromisso", "bloqueio", "excecao"] as const).map(
+                    (tipo) => (
+                      <DropdownMenuItem
+                        key={tipo}
+                        onSelect={() => abrir({ tipo })}
+                      >
+                        {tituloPeriodo(tipo)}
+                      </DropdownMenuItem>
+                    ),
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {acoes.criar && (
               <Button
                 disabled={!opcoes.dados?.agendas.length}
@@ -382,11 +474,24 @@ export function PaginaAgenda({
             )}
             {listagem && acoes.exportar && (
               <Button variant="outline" asChild>
-                <a href={"/api/agenda/agendamentos/relatorio?" + parametros}>
-                  Exportar PDF
+                <a
+                  href={
+                    "/api/agenda/agendamentos/relatorio?imprimir=true&" +
+                    parametros
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Imprimir
                 </a>
               </Button>
             )}
+            <Button variant="outline" onClick={limparFiltros}>
+              Limpar filtros
+            </Button>
+            <Button variant="outline" onClick={recarregar}>
+              <RefreshCw aria-hidden /> Atualizar
+            </Button>
           </div>
         }
       />
@@ -413,236 +518,129 @@ export function PaginaAgenda({
       <EstadoAgenda consulta={opcoes}>
         {(opcoesAtuais) => (
           <>
-            <div
-              className="flex flex-wrap items-end gap-2"
-              aria-label="Controles da agenda"
-            >
-              {(["dia", "semana", "mes"] as const).map((modo) => (
-                <Button
-                  key={modo}
-                  variant={!listagem && modo === visao ? "default" : "outline"}
-                  aria-pressed={!listagem && modo === visao}
-                  onClick={() => mudarPeriodo(modo)}
-                >
-                  {visoes[modo]}
-                </Button>
-              ))}
-              {!listagem && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Período anterior"
-                    onClick={() => navegar(-1)}
-                  >
-                    <ChevronLeft aria-hidden />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setData(hoje());
-                      setFiltros({});
+            <div className="grid items-start gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4">
+              {listagem ? (
+                <div className="grid content-end gap-1">
+                  <span className="text-sm font-semibold">Cliente</span>
+                  <SearchInput
+                    key={buscaVersao}
+                    label="Cliente"
+                    placeholder="Buscar pelo nome…"
+                    className="max-w-full sm:w-full"
+                    onSearch={(q) => {
+                      setBusca(q);
+                      setConsulta((c) => ({ ...c, page: 1 }));
                     }}
-                  >
-                    Hoje
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Próximo período"
-                    onClick={() => navegar(1)}
-                  >
-                    <ChevronRight aria-hidden />
-                  </Button>
-                </>
-              )}
-              <Button variant="outline" onClick={recarregar}>
-                <RefreshCw aria-hidden /> Atualizar
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setAgendas([]);
-                  setBusca("");
-                  setBuscaVersao((n) => n + 1);
-                  setFiltros({});
-                  setConsulta(tabelaInicial);
-                }}
-              >
-                Limpar filtros
-              </Button>
-              {!listagem && acoes.criar && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline">Adicionar</Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    {(["compromisso", "bloqueio", "excecao"] as const).map(
-                      (tipo) => (
-                        <DropdownMenuItem
-                          key={tipo}
-                          onSelect={() => abrir({ tipo })}
-                        >
-                          {tituloPeriodo(tipo)}
-                        </DropdownMenuItem>
-                      ),
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-            <div className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="grid content-end gap-1">
-                <span className="text-sm font-semibold">Cliente</span>
-                <SearchInput
-                  key={buscaVersao}
-                  label="Cliente"
-                  placeholder="Buscar pelo nome…"
-                  className="max-w-full sm:w-full"
-                  onSearch={(q) => {
-                    setBusca(q);
-                    setConsulta((c) => ({ ...c, page: 1 }));
-                  }}
-                />
-              </div>
-              <Label className="grid gap-1">
-                Data inicial
-                <Input
-                  type="date"
-                  value={filtros.inicio ?? ""}
-                  onChange={(e) => atualizarFiltro("inicio", e.target.value)}
-                />
-              </Label>
-              <Label className="grid gap-1">
-                Data final
-                <Input
-                  type="date"
-                  value={filtros.fim ?? ""}
-                  onChange={(e) => atualizarFiltro("fim", e.target.value)}
-                />
-              </Label>
-              <Label className="grid gap-1">
-                Estado
-                <select
-                  className={classeSelect}
-                  value={filtros.estadoId ?? ""}
-                  onChange={(e) => atualizarFiltro("estadoId", e.target.value)}
-                >
-                  <option value="">Todos</option>
-                  {opcoesAtuais.estados.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.nome}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-              {listagem && (
+                  />
+                </div>
+              ) : (
                 <>
-                  <Label className="grid gap-1">
-                    Hora inicial
-                    <Input
-                      type="time"
-                      value={filtros.horaInicio ?? ""}
-                      onChange={(e) =>
-                        atualizarFiltro("horaInicio", e.target.value)
-                      }
-                    />
-                  </Label>
-                  <Label className="grid gap-1">
-                    Hora final
-                    <Input
-                      type="time"
-                      value={filtros.horaFim ?? ""}
-                      onChange={(e) =>
-                        atualizarFiltro("horaFim", e.target.value)
-                      }
-                    />
-                  </Label>
-                  <Label className="grid gap-1">
-                    Especialidade
-                    <select
-                      className={classeSelect}
-                      value={filtros.especialidadeId ?? ""}
-                      onChange={(e) =>
-                        atualizarFiltro("especialidadeId", e.target.value)
-                      }
-                    >
-                      <option value="">Todas</option>
-                      {[
-                        ...new Map(
-                          opcoesAtuais.especialidades.map((e) => [e.id, e]),
-                        ).values(),
-                      ].map((e) => (
-                        <option key={e.id} value={e.id}>
-                          {e.nome}
-                        </option>
-                      ))}
-                    </select>
-                  </Label>
-                  <Label className="grid gap-1">
-                    Profissional
-                    <select
-                      className={classeSelect}
-                      value={filtros.profissionalId ?? ""}
-                      onChange={(e) =>
-                        atualizarFiltro("profissionalId", e.target.value)
-                      }
-                    >
-                      <option value="">Todos</option>
-                      {[
-                        ...new Map(
-                          opcoesAtuais.agendas.map((a) => [
-                            a.agenda.profissionalId,
-                            a.profissional,
-                          ]),
-                        ).entries(),
-                      ].map(([id, nome]) => (
-                        <option key={id} value={id}>
-                          {nome}
-                        </option>
-                      ))}
-                    </select>
-                  </Label>
-                  <Label className="grid gap-1">
-                    Online
-                    <select
-                      className={classeSelect}
-                      value={filtros.online ?? ""}
-                      onChange={(e) =>
-                        atualizarFiltro("online", e.target.value)
-                      }
-                    >
-                      <option value="">Todos</option>
-                      <option value="true">Sim</option>
-                      <option value="false">Não</option>
-                    </select>
-                  </Label>
+                  <FiltroSelecao
+                    rotulo="Clientes"
+                    selecionados={clientes}
+                    alterar={setClientes}
+                    versao={versao}
+                  />
+                  {filtroAgenda}
                 </>
               )}
-              <fieldset className="flex flex-wrap gap-3 sm:col-span-2">
-                <legend className="mb-1 text-sm font-semibold">Agendas</legend>
-                {opcoesAtuais.agendas.map(({ agenda }) => (
-                  <Label key={agenda.id} className="flex gap-2">
-                    <Checkbox
-                      checked={filtroAgendas.includes(agenda.id)}
-                      onCheckedChange={(marcado) => {
-                        setAgendas(
-                          marcado
-                            ? [...filtroAgendas, agenda.id]
-                            : filtroAgendas.filter((id) => id !== agenda.id),
-                        );
-                        setConsulta((q) => ({ ...q, page: 1 }));
-                      }}
-                    />
-                    {agenda.nome}
-                  </Label>
-                ))}
+              <fieldset
+                key={buscaVersao}
+                className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2"
+              >
+                <legend className="mb-1 text-xs font-semibold">Período</legend>
+                <CampoDataAgenda
+                  rotulo="Data inicial"
+                  valor={filtros.inicio}
+                  alterar={(valor) => atualizarFiltro("inicio", valor)}
+                />
+                <CampoDataAgenda
+                  rotulo="Data final"
+                  valor={filtros.fim}
+                  alterar={(valor) => atualizarFiltro("fim", valor)}
+                />
               </fieldset>
+              {listagem && filtroAgenda}
+              <details className="sm:col-span-2 xl:col-span-4">
+                <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                  Filtros avançados
+                </summary>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {!listagem ? (
+                    <Label className="grid gap-1">
+                      Estado
+                      <select
+                        className={classeSelect}
+                        value={filtros.estadoId ?? ""}
+                        onChange={(e) =>
+                          atualizarFiltro("estadoId", e.target.value)
+                        }
+                      >
+                        <option value="">Todos</option>
+                        {opcoesAtuais.estados.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </Label>
+                  ) : (
+                    <>
+                      <Label className="grid gap-1">
+                        Hora inicial
+                        <Input
+                          type="time"
+                          value={filtros.horaInicio ?? ""}
+                          onChange={(e) =>
+                            atualizarFiltro("horaInicio", e.target.value)
+                          }
+                        />
+                      </Label>
+                      <Label className="grid gap-1">
+                        Hora final
+                        <Input
+                          type="time"
+                          value={filtros.horaFim ?? ""}
+                          onChange={(e) =>
+                            atualizarFiltro("horaFim", e.target.value)
+                          }
+                        />
+                      </Label>
+
+                      <Label className="grid gap-1">
+                        Profissional
+                        <select
+                          className={classeSelect}
+                          value={filtros.profissionalId ?? ""}
+                          onChange={(e) =>
+                            atualizarFiltro("profissionalId", e.target.value)
+                          }
+                        >
+                          <option value="">Todos</option>
+                          {[
+                            ...new Map(
+                              opcoesAtuais.agendas.map((a) => [
+                                a.agenda.profissionalId,
+                                a.profissional,
+                              ]),
+                            ).entries(),
+                          ].map(([id, nome]) => (
+                            <option key={id} value={id}>
+                              {nome}
+                            </option>
+                          ))}
+                        </select>
+                      </Label>
+                    </>
+                  )}
+                </div>
+              </details>
             </div>
             {listagem ? (
               <EstadoAgenda consulta={consultaLista}>
                 {(d) => (
                   <ConfigurableTable
+                    key={buscaVersao}
                     listKey="agenda.agendamentos"
                     ariaLabel="Agendamentos"
                     columns={colunas}
@@ -650,10 +648,27 @@ export function PaginaAgenda({
                     getRowId={(item) => item.registro.id}
                     onChange={setConsulta}
                     loading={consultaLista.carregando}
+                    toolbar={
+                      <div className="flex flex-wrap gap-2">
+                        {(["dia", "semana", "mes"] as const).map((modo) => (
+                          <Button
+                            key={modo}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => mudarPeriodo(modo)}
+                          >
+                            {visoes[modo]}
+                          </Button>
+                        ))}
+                      </div>
+                    }
                     empty={
                       <EmptyState
                         title={
-                          busca
+                          busca ||
+                          filtroAgendas.length ||
+                          Object.values(filtros).some(Boolean) ||
+                          Object.values(consulta.filters ?? {}).some(Boolean)
                             ? "Nenhum agendamento para os filtros"
                             : "Nenhum agendamento cadastrado"
                         }
@@ -664,13 +679,12 @@ export function PaginaAgenda({
               </EstadoAgenda>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">
-                    {formatarBR(dias[0])}–{formatarBR(dias.at(-1)!)}
-                  </p>
+                <div>
                   <Button
                     variant="ghost"
+                    size="sm"
                     aria-expanded={legenda}
+                    aria-controls="agenda-legenda"
                     onClick={() => {
                       setLegenda(!legenda);
                       localStorage.setItem(
@@ -679,53 +693,124 @@ export function PaginaAgenda({
                       );
                     }}
                   >
-                    Legenda
+                    {legenda ? "Recolher legenda" : "Expandir legenda"}
                   </Button>
+                  <div id="agenda-legenda" hidden={!legenda}>
+                    <LegendaAgenda estados={opcoesAtuais.estados} />
+                  </div>
                 </div>
-                {legenda && (
-                  <p className="text-sm text-muted-foreground">
-                    Agendamento · Compromisso · Bloqueio · Exceção · Intervalo ·
-                    Não atende
+                <nav
+                  className="grid items-center gap-2 rounded-lg border border-border bg-card p-2 xl:grid-cols-[1fr_auto_1fr]"
+                  aria-label="Controles do calendário"
+                >
+                  <div className="flex gap-1">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Período anterior"
+                      onClick={() => navegar(-1)}
+                    >
+                      <ChevronLeft aria-hidden />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setData(hoje());
+                        setVisao(visaoEfetiva);
+                        setFiltros((atual) => ({
+                          ...atual,
+                          inicio: undefined,
+                          fim: undefined,
+                        }));
+                      }}
+                    >
+                      Hoje
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Próximo período"
+                      onClick={() => navegar(1)}
+                    >
+                      <ChevronRight aria-hidden />
+                    </Button>
+                  </div>
+                  <h2 className="text-sm font-semibold" aria-live="polite">
+                    {formatarBR(dias[0])}
+                    {dias.length > 1 && ` – ${formatarBR(dias.at(-1)!)}`}
+                  </h2>
+                  <div
+                    className="flex flex-wrap gap-1 xl:justify-end"
+                    role="group"
+                    aria-label="Visões do calendário"
+                  >
+                    {(["dia", "semana", "mes", "agenda"] as const).map(
+                      (modo) => (
+                        <Button
+                          key={modo}
+                          variant={
+                            modo === visaoEfetiva ? "default" : "outline"
+                          }
+                          aria-pressed={modo === visaoEfetiva}
+                          onClick={() => mudarPeriodo(modo)}
+                        >
+                          {visoes[modo]}
+                        </Button>
+                      ),
+                    )}
+                  </div>
+                </nav>
+                {erroPeriodo ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {erroPeriodo}
                   </p>
+                ) : (
+                  <EstadoAgenda consulta={calendario}>
+                    {(d) => (
+                      <>
+                        <GradeAgenda
+                          dados={d}
+                          dias={dias}
+                          visao={visaoEfetiva}
+                          abrirDia={(dia) => {
+                            setData(dia);
+                            setVisao("dia");
+                            setFiltros({});
+                          }}
+                          abrir={(id, tipo) =>
+                            abrir(
+                              tipo === "agendamento"
+                                ? { tipo: "detalhe", id }
+                                : { tipo, id },
+                            )
+                          }
+                        />
+                        <PeriodosHistoricos
+                          titulo="Compromissos históricos do período"
+                          registros={d.compromissosHistoricos.map((item) => ({
+                            ...item,
+                            descricao: `${item.tipo} #${item.id} · ${item.agenda}`,
+                          }))}
+                        />
+                        <PeriodosHistoricos
+                          titulo="Reservas históricas do período"
+                          registros={d.reservasHistoricas.map((item) => ({
+                            ...item,
+                            descricao: `#${item.id} · ${item.cliente}`,
+                            contexto: `${item.agenda} · ${item.estado}`,
+                          }))}
+                        />
+                        <PeriodosHistoricos
+                          titulo="Bloqueios históricos do período"
+                          registros={d.bloqueiosHistoricos.map((item) => ({
+                            ...item,
+                            descricao: `Bloqueio #${item.id} · ${item.agenda}`,
+                          }))}
+                        />
+                      </>
+                    )}
+                  </EstadoAgenda>
                 )}
-                <EstadoAgenda consulta={calendario}>
-                  {(d) => (
-                    <>
-                      <GradeAgenda
-                        dados={d}
-                        dias={dias}
-                        visao={dias.length === 1 ? "dia" : visao}
-                        abrir={(id, tipo) =>
-                          abrir(
-                            tipo === "agendamento"
-                              ? { tipo: "detalhe", id }
-                              : { tipo, id },
-                          )
-                        }
-                      />
-                      <PeriodosHistoricos
-                        titulo="Compromissos históricos do período"
-                        registros={d.compromissosHistoricos.map((item) => ({
-                          ...item, descricao: `${item.tipo} #${item.id} · ${item.agenda}`,
-                        }))}
-                      />
-                      <PeriodosHistoricos
-                        titulo="Reservas históricas do período"
-                        registros={d.reservasHistoricas.map((item) => ({
-                          ...item,
-                          descricao: `#${item.id} · ${item.cliente}`,
-                          contexto: `${item.agenda} · ${item.estado}`,
-                        }))}
-                      />
-                      <PeriodosHistoricos
-                        titulo="Bloqueios históricos do período"
-                        registros={d.bloqueiosHistoricos.map((item) => ({
-                          ...item, descricao: `Bloqueio #${item.id} · ${item.agenda}`,
-                        }))}
-                      />
-                    </>
-                  )}
-                </EstadoAgenda>
               </>
             )}
             <Sheet

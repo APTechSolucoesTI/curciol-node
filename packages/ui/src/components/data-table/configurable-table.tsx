@@ -47,7 +47,7 @@ export type ColunaDef<T> = ColumnDef<T, unknown> & {
   identificadora?: boolean;
   numerica?: boolean;
   filtro?:
-    | { tipo: "texto" }
+    | { tipo: "texto" | "data" | "hora" }
     | {
         tipo: "opcoes";
         opcoes: readonly { valor: string; rotulo: string }[];
@@ -517,7 +517,18 @@ function ColumnFilter({
                 ))}
               </select>
             ) : (
-              <Input name="valor" defaultValue={value} maxLength={120} />
+              <Input
+                name="valor"
+                type={
+                  definition.tipo === "data"
+                    ? "date"
+                    : definition.tipo === "hora"
+                      ? "time"
+                      : "text"
+                }
+                defaultValue={value}
+                maxLength={120}
+              />
             )}
           </label>
           <div className="flex flex-wrap gap-2">

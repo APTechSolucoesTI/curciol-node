@@ -30,13 +30,17 @@ export type Agenda = Opcao & {
   aceitaAgendamentoOnline: boolean;
   permiteChoqueHorario: boolean;
 };
-export type AgendaVisivel = { agenda: Agenda; profissional: string };
+export type AgendaVisivel = {
+  agenda: Agenda;
+  profissional: string;
+  propria: boolean;
+};
 export type Opcoes = {
   agendas: AgendaVisivel[];
   clientes: Opcao[];
   procedimentos: (Opcao & { valor: string })[];
   tipos: Opcao[];
-  estados: Opcao[];
+  estados: (Opcao & { cor: string; codigo: string })[];
   especialidades: (Opcao & { profissionalId: string })[];
 };
 export type Registro = {
@@ -62,6 +66,8 @@ export type Item = {
   especialidade: string | null;
   telefone: string | null;
   cor: string;
+  corAgenda: string | null;
+  procedimentosCalendario?: string[];
   cadastroIncompleto?: boolean;
 };
 export type Detalhe = Item & {
@@ -109,7 +115,7 @@ export type Calendario = {
     observacao: string | null;
   }[];
   excecoes: Restricao[];
-  compromissos: { registro: Restricao; tipo: string }[];
+  compromissos: { registro: Restricao; tipo: string; convidados: string[] }[];
   compromissosHistoricos: {
     id: string;
     agenda: string;
@@ -130,7 +136,11 @@ export type Calendario = {
   convidados: { id: string; agendaId: string }[];
 };
 
-export function useAgenda<T>(caminho: string | undefined, versao = 0) {
+export function useAgenda<T>(
+  caminho: string | undefined,
+  versao = 0,
+  manterAnterior = false,
+) {
   const [resultado, setResultado] = useState<{ caminho: string; dados: T }>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(Boolean(caminho));
@@ -152,11 +162,15 @@ export function useAgenda<T>(caminho: string | undefined, versao = 0) {
       });
     return () => ctrl.abort();
   }, [caminho, versao, tentativa]);
-  const dados = resultado?.caminho === caminho ? resultado?.dados : undefined;
+  const dados =
+    caminho && (manterAnterior || resultado?.caminho === caminho)
+      ? resultado?.dados
+      : undefined;
   return {
     dados,
     erro,
-    carregando: carregando || Boolean(caminho && !dados && !erro),
+    carregando:
+      carregando || Boolean(caminho && caminho !== resultado?.caminho && !erro),
     tentar: () => setTentativa((n) => n + 1),
   };
 }

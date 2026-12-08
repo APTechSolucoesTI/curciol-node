@@ -3,7 +3,10 @@ import {
   agendaExcecao,
   agendamento,
   bloqueio,
+  compromisso,
+  convidadoCompromisso,
   estadoAgenda,
+  tipoCompromisso,
   usuario,
   usuarioEscritorio,
 } from "@curciol/db/schema";
@@ -258,6 +261,86 @@ it("02/RN-AG-080: busca e pagina por agenda do profissional com nome sem acento"
     total: 1,
     page: 1,
     itens: [{ cliente: "Márcia de Teste" }],
+  });
+  const outroCliente = await criarCliente(dbTeste, f.escritorioId, {
+    nome: "Segundo cliente",
+  });
+  const [segundo] = await dbTeste
+    .insert(agendamento)
+    .values({
+      escritorioId: f.escritorioId,
+      clienteId: outroCliente.id,
+      agendaId: f.calendario.id,
+      estadoAgendaId: f.registro.estadoAgendaId,
+      dtInicial: new Date("2026-11-23T14:00:00Z"),
+      dtFinal: new Date("2026-11-23T14:30:00Z"),
+    })
+    .returning();
+  for (const recurso of ["agendamentos", "calendario"]) {
+    const params = new URLSearchParams({
+      inicio: "2026-11-23",
+      fim: "2026-11-23",
+    });
+    for (const clienteId of [
+      f.registro.clienteId,
+      outroCliente.id,
+      alheio.registro.clienteId,
+    ])
+      params.append("clientes", String(clienteId));
+    const resposta = await api.GET(
+      new Request(`http://localhost/api/agenda/${recurso}?${params}`),
+      {
+        params: Promise.resolve({ recurso }),
+      },
+    );
+    expect(resposta.status).toBe(200);
+    const { itens } = await resposta.json();
+    expect(
+      itens.map((item: { registro: { id: string } }) => item.registro.id),
+    ).toEqual([String(f.registro.id), String(segundo.id)]);
+  }
+  const [titular] = await dbTeste
+    .insert(agenda)
+    .values({
+      escritorioId: f.escritorioId,
+      profissionalId: (await criarProfissional(dbTeste, f.escritorioId)).id,
+      nome: "Agenda anfitriã",
+    })
+    .returning();
+  const [tipo] = await dbTeste
+    .insert(tipoCompromisso)
+    .values({ escritorioId: f.escritorioId, nome: "Reunião" })
+    .returning();
+  const [reuniao] = await dbTeste
+    .insert(compromisso)
+    .values({
+      escritorioId: f.escritorioId,
+      agendaId: titular.id,
+      tipoCompromissoId: tipo.id,
+      dtInicio: new Date("2026-11-23T15:00:00Z"),
+      dtFinal: new Date("2026-11-23T16:00:00Z"),
+    })
+    .returning();
+  await dbTeste.insert(convidadoCompromisso).values({
+    escritorioId: f.escritorioId,
+    compromissoId: reuniao.id,
+    agendaId: f.calendario.id,
+  });
+  const calendario = await api.GET(
+    new Request(
+      `http://localhost/api/agenda/calendario?inicio=2026-11-23&fim=2026-11-23&agendas=${f.calendario.id}`,
+    ),
+    { params: Promise.resolve({ recurso: "calendario" }) },
+  );
+  expect(calendario.status).toBe(200);
+  expect(await calendario.json()).toMatchObject({
+    agendas: [{ propria: true, agenda: { id: String(f.calendario.id) } }],
+    compromissos: [
+      {
+        registro: { id: String(reuniao.id) },
+        convidados: [String(f.calendario.id)],
+      },
+    ],
   });
   expect(
     (

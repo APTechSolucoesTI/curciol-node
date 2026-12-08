@@ -24,6 +24,10 @@ import {
   Label,
   LoadingState,
   Textarea,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@curciol/ui";
 import { resolverAgenda } from "./resolver";
 import { Calendar, Plus, Trash2 } from "lucide-react";
@@ -232,6 +236,7 @@ export function FormAgendamento({
   const [buscar, setBuscar] = useState("");
   const [busca, setBusca] = useState("");
   const [horarios, setHorarios] = useState(false);
+  const [aba, setAba] = useState("geral");
   const [repetir, setRepetir] = useState(false);
   const [falha, setFalha] = useState("");
   const [aviso, setAviso] = useState("");
@@ -322,7 +327,10 @@ export function FormAgendamento({
         );
       }
     },
-    () => setFalha("Revise os campos obrigatórios e o horário."),
+    (erros) => {
+      setAba(erros.repeticao ? "repeticoes" : "geral");
+      setFalha("Revise os campos obrigatórios e o horário.");
+    },
   );
 
   function alterarAgenda(id: string) {
@@ -331,6 +339,10 @@ export function FormAgendamento({
     form.setValue("parceriaLevantamentoId", null);
     if (!r) {
       limparHorario();
+      form.setValue(
+        "convidados",
+        (dados.convidados ?? []).filter((convidada) => convidada !== id),
+      );
       const novo = opcoes.agendas.find(({ agenda }) => agenda.id === id)?.agenda
         .procedimentoId;
       const p = opcoes.procedimentos.find(({ id }) => id === novo);
@@ -343,379 +355,423 @@ export function FormAgendamento({
   return (
     <>
       <form onSubmit={onSubmit} className="space-y-4 pt-4" noValidate>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="grid gap-1">
-            <Label htmlFor={camposId + "-agenda"}>Agenda</Label>
-            <select
-              id={camposId + "-agenda"}
-              className={classeSelect}
-              disabled={financeiroGerado}
-              value={dados.agendaId ?? ""}
-              aria-invalid={!!erros.agendaId}
-              onChange={(e) => alterarAgenda(e.target.value)}
+        <Tabs value={aba} onValueChange={setAba}>
+          {!r && (
+            <TabsList
+              aria-label="Dados do agendamento"
+              className="h-auto flex-wrap"
             >
-              <option value="">Selecione</option>
-              {opcoes.agendas.map(({ agenda }) => (
-                <option key={agenda.id} value={agenda.id}>
-                  {agenda.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Label className="grid gap-1">
-            Profissional
-            <Input readOnly value={principal?.profissional ?? ""} />
-          </Label>
-          <Label className="grid gap-1">
-            Buscar cliente
-            <Input
-              type="search"
-              value={buscar}
-              onChange={(e) => setBuscar(e.target.value)}
-              placeholder="Digite ao menos 3 letras"
-            />
-          </Label>
-          <div className="grid gap-1">
-            <Label htmlFor={camposId + "-cliente"}>Cliente</Label>
-            <select
-              id={camposId + "-cliente"}
-              className={classeSelect}
-              aria-invalid={!!erros.clienteId}
-              {...form.register("clienteId")}
-            >
-              <option value="">Selecione</option>
-              {r && <option value={r.clienteId}>{detalhe?.cliente}</option>}
-              {clientes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Label className="grid gap-1">
-            Especialidade
-            <select
-              className={classeSelect}
-              value={dados.especialidadeId ?? ""}
-              onChange={(e) =>
-                form.setValue("especialidadeId", e.target.value || null)
-              }
-            >
-              <option value="">Selecione</option>
-              {opcoes.especialidades
-                .filter(
-                  (e) => e.profissionalId === principal?.agenda.profissionalId,
-                )
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.nome}
-                  </option>
-                ))}
-            </select>
-          </Label>
-          <Label className="grid gap-1">
-            Parceria de repasse
-            <select
-              className={classeSelect}
-              disabled={financeiroGerado}
-              value={dados.parceriaLevantamentoId ?? ""}
-              onChange={(e) =>
-                form.setValue("parceriaLevantamentoId", e.target.value || null)
-              }
-            >
-              <option value="">Selecione</option>
-              {parcerias.dados?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
-                </option>
-              ))}
-            </select>
-          </Label>
-          {principal?.agenda.aceitaAgendamentoOnline && (
-            <>
+              <TabsTrigger value="geral">Informações gerais</TabsTrigger>
+              <TabsTrigger value="repeticoes">Repetições</TabsTrigger>
+              <TabsTrigger value="convidados">Convidados</TabsTrigger>
+            </TabsList>
+          )}
+          <TabsContent
+            value="geral"
+            forceMount
+            className="space-y-4 data-[state=inactive]:hidden"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1">
+                <Label htmlFor={camposId + "-agenda"}>Agenda</Label>
+                <select
+                  id={camposId + "-agenda"}
+                  className={classeSelect}
+                  disabled={financeiroGerado}
+                  value={dados.agendaId ?? ""}
+                  aria-invalid={!!erros.agendaId}
+                  onChange={(e) => alterarAgenda(e.target.value)}
+                >
+                  <option value="">Selecione</option>
+                  {opcoes.agendas.map(({ agenda }) => (
+                    <option key={agenda.id} value={agenda.id}>
+                      {agenda.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <Label className="grid gap-1">
-                Tipo de atendimento
+                Profissional
+                <Input readOnly value={principal?.profissional ?? ""} />
+              </Label>
+              <Label className="grid gap-1">
+                Buscar cliente
+                <Input
+                  type="search"
+                  value={buscar}
+                  onChange={(e) => setBuscar(e.target.value)}
+                  placeholder="Digite ao menos 3 letras"
+                />
+              </Label>
+              <div className="grid gap-1">
+                <Label htmlFor={camposId + "-cliente"}>Cliente</Label>
+                <select
+                  id={camposId + "-cliente"}
+                  className={classeSelect}
+                  aria-invalid={!!erros.clienteId}
+                  {...form.register("clienteId")}
+                >
+                  <option value="">Selecione</option>
+                  {r && <option value={r.clienteId}>{detalhe?.cliente}</option>}
+                  {clientes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Label className="grid gap-1">
+                Especialidade
                 <select
                   className={classeSelect}
-                  value={dados.online ? "online" : "presencial"}
+                  value={dados.especialidadeId ?? ""}
                   onChange={(e) =>
-                    form.setValue("online", e.target.value === "online")
+                    form.setValue("especialidadeId", e.target.value || null)
                   }
                 >
-                  <option value="presencial">Presencial</option>
-                  <option value="online">Online</option>
+                  <option value="">Selecione</option>
+                  {opcoes.especialidades
+                    .filter(
+                      (e) =>
+                        e.profissionalId === principal?.agenda.profissionalId,
+                    )
+                    .map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.nome}
+                      </option>
+                    ))}
                 </select>
               </Label>
-              {dados.online && (
-                <Label className="grid gap-1">
-                  Link de reunião
-                  <Input type="url" {...form.register("linkReuniao")} />
-                </Label>
-              )}
-            </>
-          )}
-        </div>
-        {financeiroGerado && (
-          <p className="text-sm text-muted-foreground">
-            Desfaça o financeiro para trocar a agenda ou a parceria.
-          </p>
-        )}
-        {r ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Label className="grid gap-1">
-              Início
-              <Input
-                type="datetime-local"
-                defaultValue={campoLocal(r.dtInicial)}
-                onChange={(e) =>
-                  form.setValue(
-                    "inicio",
-                    e.target.value ? instanteDeCampo(e.target.value) : "",
-                  )
-                }
-              />
-            </Label>
-            <Label className="grid gap-1">
-              Fim
-              <Input
-                type="datetime-local"
-                defaultValue={campoLocal(r.dtFinal)}
-                onChange={(e) =>
-                  form.setValue(
-                    "fim",
-                    e.target.value ? instanteDeCampo(e.target.value) : "",
-                  )
-                }
-              />
-            </Label>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-end gap-2">
-            <Label className="min-w-52 flex-1">
-              Horário
-              <Input
-                className="mt-1"
-                readOnly
-                value={
-                  dados.inicio && dados.fim
-                    ? dataHoraBR(dados.inicio) + " até " + horaEmSP(dados.fim)
-                    : ""
-                }
-              />
-            </Label>
-            <Button
-              variant="outline"
-              type="button"
-              disabled={!dados.agendaId}
-              onClick={() => setHorarios(true)}
-            >
-              <Calendar aria-hidden /> Horários disponíveis
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              disabled={!dados.inicio}
-              aria-label="Limpar horário"
-              onClick={limparHorario}
-            >
-              <Trash2 aria-hidden />
-            </Button>
-          </div>
-        )}
-        {!r && (
-          <fieldset className="rounded border border-border p-3">
-            <legend className="px-1 text-sm font-semibold">Convidados</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {opcoes.agendas
-                .filter(({ agenda }) => agenda.id !== dados.agendaId)
-                .map(({ agenda }) => (
-                  <Label key={agenda.id} className="flex gap-2">
-                    <Checkbox
-                      checked={dados.convidados?.includes(agenda.id)}
-                      onCheckedChange={(marcado) => {
-                        const atuais = dados.convidados ?? [];
-                        form.setValue(
-                          "convidados",
-                          marcado
-                            ? [...atuais, agenda.id]
-                            : atuais.filter((id) => id !== agenda.id),
-                        );
-                        if (dados.inicio) {
-                          setAviso(
-                            "Verifique o horário do agendamento novamente.",
-                          );
-                          limparHorario();
-                        }
-                      }}
-                    />
-                    {agenda.nome}
+              <Label className="grid gap-1">
+                Parceria de repasse
+                <select
+                  className={classeSelect}
+                  disabled={financeiroGerado}
+                  value={dados.parceriaLevantamentoId ?? ""}
+                  onChange={(e) =>
+                    form.setValue(
+                      "parceriaLevantamentoId",
+                      e.target.value || null,
+                    )
+                  }
+                >
+                  <option value="">Selecione</option>
+                  {parcerias.dados?.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+              {principal?.agenda.aceitaAgendamentoOnline && (
+                <>
+                  <Label className="grid gap-1">
+                    Tipo de atendimento
+                    <select
+                      className={classeSelect}
+                      value={dados.online ? "online" : "presencial"}
+                      onChange={(e) =>
+                        form.setValue("online", e.target.value === "online")
+                      }
+                    >
+                      <option value="presencial">Presencial</option>
+                      <option value="online">Online</option>
+                    </select>
                   </Label>
-                ))}
+                  {dados.online && (
+                    <Label className="grid gap-1">
+                      Link de reunião
+                      <Input type="url" {...form.register("linkReuniao")} />
+                    </Label>
+                  )}
+                </>
+              )}
             </div>
-          </fieldset>
-        )}
-        {!r && (
-          <fieldset className="space-y-2 rounded border border-border p-3">
-            <legend className="px-1 text-sm font-semibold">Repetições</legend>
-            <Label className="flex gap-2">
-              <Checkbox
-                checked={repetir}
-                onCheckedChange={(valor) => {
-                  setRepetir(Boolean(valor));
-                  form.setValue(
-                    "repeticao",
-                    valor ? { tipo: "TD", quantidade: 1 } : undefined,
-                  );
-                }}
-              />
-              Repetir agendamento
-            </Label>
-            {repetir && (
-              <div className="grid gap-2 sm:grid-cols-3">
+            {financeiroGerado && (
+              <p className="text-sm text-muted-foreground">
+                Desfaça o financeiro para trocar a agenda ou a parceria.
+              </p>
+            )}
+            {r ? (
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Label className="grid gap-1">
-                  Tipo de repetição
-                  <select
-                    className={classeSelect}
-                    {...form.register("repeticao.tipo")}
-                  >
-                    <option value="TD">Todos os dias</option>
-                    <option value="TDU">Dias úteis</option>
-                    <option value="S">Semanal</option>
-                    <option value="M">Mensal</option>
-                    <option value="A">Anual</option>
-                  </select>
-                </Label>
-                <Label className="grid gap-1">
-                  Repetir até
+                  Início
                   <Input
-                    type="date"
-                    min={hoje()}
-                    value={dados.repeticao?.ate ?? ""}
-                    onChange={(e) => {
+                    type="datetime-local"
+                    defaultValue={campoLocal(r.dtInicial)}
+                    onChange={(e) =>
                       form.setValue(
-                        "repeticao.ate",
-                        e.target.value || undefined,
-                      );
-                      form.setValue("repeticao.quantidade", undefined);
-                    }}
+                        "inicio",
+                        e.target.value ? instanteDeCampo(e.target.value) : "",
+                      )
+                    }
                   />
                 </Label>
                 <Label className="grid gap-1">
-                  Quantidade
+                  Fim
                   <Input
-                    type="number"
-                    min={1}
-                    max={2000}
-                    value={dados.repeticao?.quantidade ?? ""}
-                    onChange={(e) => {
+                    type="datetime-local"
+                    defaultValue={campoLocal(r.dtFinal)}
+                    onChange={(e) =>
                       form.setValue(
-                        "repeticao.quantidade",
-                        e.target.value ? Number(e.target.value) : undefined,
-                      );
-                      form.setValue("repeticao.ate", undefined);
-                    }}
+                        "fim",
+                        e.target.value ? instanteDeCampo(e.target.value) : "",
+                      )
+                    }
                   />
                 </Label>
               </div>
-            )}
-          </fieldset>
-        )}
-        <fieldset className="space-y-2 rounded border border-border p-3">
-          <legend className="px-1 text-sm font-semibold">Procedimentos</legend>
-          {array.fields.map((campo, i) => {
-            const item = dados.procedimentos?.[i];
-            const total =
-              item?.valor &&
-              item.quantidade &&
-              /^\d+(?:\.\d+)?$/.test(item.valor) &&
-              /^\d+(?:\.\d+)?$/.test(item.quantidade)
-                ? Money.of(item.valor).times(item.quantidade).toFormatoBR()
-                : "—";
-            return (
-              <div
-                key={campo.id}
-                className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end"
-              >
-                <Label className="grid gap-1">
-                  Procedimento
-                  <select
-                    className={classeSelect}
-                    value={item?.procedimentoId ?? ""}
-                    onChange={(e) => {
-                      form.setValue(
-                        `procedimentos.${i}.procedimentoId`,
-                        e.target.value,
-                      );
-                      form.setValue(
-                        `procedimentos.${i}.valor`,
-                        opcoes.procedimentos.find(
-                          ({ id }) => id === e.target.value,
-                        )?.valor ?? "0.00",
-                      );
-                    }}
-                  >
-                    <option value="">Selecione</option>
-                    {opcoes.procedimentos.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nome}
-                      </option>
-                    ))}
-                  </select>
-                </Label>
-                <Label className="grid gap-1">
-                  Quantidade
+            ) : (
+              <div className="flex flex-wrap items-end gap-2">
+                <Label className="min-w-52 flex-1">
+                  Horário
                   <Input
-                    inputMode="decimal"
-                    {...form.register(`procedimentos.${i}.quantidade`)}
+                    className="mt-1"
+                    readOnly
+                    value={
+                      dados.inicio && dados.fim
+                        ? dataHoraBR(dados.inicio) +
+                          " até " +
+                          horaEmSP(dados.fim)
+                        : ""
+                    }
                   />
-                </Label>
-                <Label className="grid gap-1">
-                  Valor
-                  <Input
-                    inputMode="decimal"
-                    {...form.register(`procedimentos.${i}.valor`)}
-                  />
-                </Label>
-                <Label className="grid gap-1">
-                  Total
-                  <Input readOnly value={total} />
                 </Label>
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   type="button"
+                  disabled={!dados.agendaId}
+                  onClick={() => setHorarios(true)}
+                >
+                  <Calendar aria-hidden /> Horários disponíveis
+                </Button>
+                <Button
+                  variant="ghost"
                   size="icon"
-                  aria-label={`Remover procedimento ${i + 1}`}
-                  onClick={() => array.remove(i)}
+                  type="button"
+                  disabled={!dados.inicio}
+                  aria-label="Limpar horário"
+                  onClick={limparHorario}
                 >
                   <Trash2 aria-hidden />
                 </Button>
               </div>
-            );
-          })}
-          <Button
-            variant="outline"
-            type="button"
-            onClick={() =>
-              array.append({
-                procedimentoId: "",
-                quantidade: "1",
-                valor: "0.00",
-              })
-            }
-          >
-            <Plus aria-hidden /> Adicionar procedimento
-          </Button>
-        </fieldset>
-        <DivisaoParceria
-          agendaId={dados.agendaId}
-          parceriaId={dados.parceriaLevantamentoId}
-          valor={totalProcedimentos}
-        />
-        <Label className="grid gap-1">
-          Observação
-          <Textarea {...form.register("observacao")} />
-        </Label>
+            )}
+            <fieldset className="space-y-2 rounded border border-border p-3">
+              <legend className="px-1 text-sm font-semibold">
+                Procedimentos
+              </legend>
+              {array.fields.map((campo, i) => {
+                const item = dados.procedimentos?.[i];
+                const total =
+                  item?.valor &&
+                  item.quantidade &&
+                  /^\d+(?:\.\d+)?$/.test(item.valor) &&
+                  /^\d+(?:\.\d+)?$/.test(item.quantidade)
+                    ? Money.of(item.valor).times(item.quantidade).toFormatoBR()
+                    : "—";
+                return (
+                  <div
+                    key={campo.id}
+                    className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] sm:items-end"
+                  >
+                    <Label className="grid gap-1">
+                      Procedimento
+                      <select
+                        className={classeSelect}
+                        value={item?.procedimentoId ?? ""}
+                        onChange={(e) => {
+                          form.setValue(
+                            `procedimentos.${i}.procedimentoId`,
+                            e.target.value,
+                          );
+                          form.setValue(
+                            `procedimentos.${i}.valor`,
+                            opcoes.procedimentos.find(
+                              ({ id }) => id === e.target.value,
+                            )?.valor ?? "0.00",
+                          );
+                        }}
+                      >
+                        <option value="">Selecione</option>
+                        {opcoes.procedimentos.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </Label>
+                    <Label className="grid gap-1">
+                      Quantidade
+                      <Input
+                        inputMode="decimal"
+                        {...form.register(`procedimentos.${i}.quantidade`)}
+                      />
+                    </Label>
+                    <Label className="grid gap-1">
+                      Valor
+                      <Input
+                        inputMode="decimal"
+                        {...form.register(`procedimentos.${i}.valor`)}
+                      />
+                    </Label>
+                    <Label className="grid gap-1">
+                      Total
+                      <Input readOnly value={total} />
+                    </Label>
+                    <Button
+                      variant="ghost"
+                      type="button"
+                      size="icon"
+                      aria-label={`Remover procedimento ${i + 1}`}
+                      onClick={() => array.remove(i)}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </div>
+                );
+              })}
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() =>
+                  array.append({
+                    procedimentoId: "",
+                    quantidade: "1",
+                    valor: "0.00",
+                  })
+                }
+              >
+                <Plus aria-hidden /> Adicionar procedimento
+              </Button>
+            </fieldset>
+            <DivisaoParceria
+              agendaId={dados.agendaId}
+              parceriaId={dados.parceriaLevantamentoId}
+              valor={totalProcedimentos}
+            />
+            <Label className="grid gap-1">
+              Observação
+              <Textarea {...form.register("observacao")} />
+            </Label>
+          </TabsContent>
+          {!r && (
+            <>
+              <TabsContent
+                value="repeticoes"
+                forceMount
+                className="data-[state=inactive]:hidden"
+              >
+                <fieldset className="space-y-2 rounded border border-border p-3">
+                  <legend className="px-1 text-sm font-semibold">
+                    Repetições
+                  </legend>
+                  <Label className="flex gap-2">
+                    <Checkbox
+                      checked={repetir}
+                      onCheckedChange={(valor) => {
+                        setRepetir(Boolean(valor));
+                        form.setValue(
+                          "repeticao",
+                          valor ? { tipo: "TD", quantidade: 1 } : undefined,
+                        );
+                      }}
+                    />
+                    Repetir agendamento
+                  </Label>
+                  {repetir && (
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <Label className="grid gap-1">
+                        Tipo de repetição
+                        <select
+                          className={classeSelect}
+                          {...form.register("repeticao.tipo")}
+                        >
+                          <option value="TD">Todos os dias</option>
+                          <option value="TDU">Dias úteis</option>
+                          <option value="S">Semanal</option>
+                          <option value="M">Mensal</option>
+                          <option value="A">Anual</option>
+                        </select>
+                      </Label>
+                      <Label className="grid gap-1">
+                        Repetir até
+                        <Input
+                          type="date"
+                          min={hoje()}
+                          value={dados.repeticao?.ate ?? ""}
+                          onChange={(e) => {
+                            form.setValue(
+                              "repeticao.ate",
+                              e.target.value || undefined,
+                            );
+                            form.setValue("repeticao.quantidade", undefined);
+                          }}
+                        />
+                      </Label>
+                      <Label className="grid gap-1">
+                        Quantidade
+                        <Input
+                          type="number"
+                          min={1}
+                          max={2000}
+                          value={dados.repeticao?.quantidade ?? ""}
+                          onChange={(e) => {
+                            form.setValue(
+                              "repeticao.quantidade",
+                              e.target.value
+                                ? Number(e.target.value)
+                                : undefined,
+                            );
+                            form.setValue("repeticao.ate", undefined);
+                          }}
+                        />
+                      </Label>
+                    </div>
+                  )}
+                </fieldset>
+              </TabsContent>
+              <TabsContent
+                value="convidados"
+                forceMount
+                className="data-[state=inactive]:hidden"
+              >
+                <fieldset className="rounded border border-border p-3">
+                  <legend className="px-1 text-sm font-semibold">
+                    Convidados
+                  </legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {opcoes.agendas
+                      .filter(({ agenda }) => agenda.id !== dados.agendaId)
+                      .map(({ agenda }) => (
+                        <Label key={agenda.id} className="flex gap-2">
+                          <Checkbox
+                            checked={dados.convidados?.includes(agenda.id)}
+                            onCheckedChange={(marcado) => {
+                              const atuais = dados.convidados ?? [];
+                              form.setValue(
+                                "convidados",
+                                marcado
+                                  ? [...atuais, agenda.id]
+                                  : atuais.filter((id) => id !== agenda.id),
+                              );
+                              if (dados.inicio) {
+                                setAviso(
+                                  "Verifique o horário do agendamento novamente.",
+                                );
+                                limparHorario();
+                              }
+                            }}
+                          />
+                          {agenda.nome}
+                        </Label>
+                      ))}
+                  </div>
+                </fieldset>
+              </TabsContent>
+            </>
+          )}
+        </Tabs>
         {aviso && (
           <p role="status" className="text-sm text-muted-foreground">
             {aviso}
