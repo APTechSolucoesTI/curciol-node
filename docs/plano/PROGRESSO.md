@@ -144,8 +144,11 @@
 | 2026-12-07 | Revisão visual, piloto | Listagens de Pessoas com funis ligados à API, ações à esquerda e validação do fluxo de Clientes. | `def010a` |
 | 2026-12-07 | Revisão visual, barra superior | Correção da sobreposição da marca com os controles no celular. Passaram lint, typecheck, 33 testes de UI, build e quatro E2E do shell. | fix(ui): evitar sobreposição na barra superior móvel |
 | 2026-12-08 | Revisão visual, menu | Hierarquia e ícones do menu PHP aplicados às rotas correspondentes do Node, com Preferências e Sair no menu lateral. Passaram lint, typecheck, build, 736 testes por pacote e cinco E2E do shell. | fix(ui): alinhar o menu ao Curciol legado |
+| 2026-12-08 | Revisão visual, dashboards | Sete painéis com cards e filtros compartilhados, saldos de caixa separados e séries de baixas por categoria, mês e dia. Passaram lint, typecheck, build, 737 testes por pacote e três E2E com inspeção em desktop, tablet e celular. | feat(dashboards): padronizar painéis operacionais e financeiros |
 
 ## Revisão visual pós-migração
+
+- Autorrevisão dos dashboards. O teste de RN-FIN-081 falhou sem as séries de baixas e conferiu valores exatos após a implementação, com entradas, saídas, pendentes e datas distintas por base. Nenhuma rota nova, migração, segredo ou dependência foi adicionada. As agregações preservam o escopo por escritório e usam parâmetros vinculados e strings monetárias. Os relatórios 06 e 10 mantêm 50 e 26 regras cobertas. A interface trata carregamento, vazio, erro e acesso restrito. A pendência do Chart está em PEND-119.
 
 - Autorrevisão do menu. A ordem e os ícones correspondem ao `menu.xml` nas entradas equivalentes. Os testes cobrem hierarquia, ícones, navegação e encerramento de sessão. Nenhuma RN de negócio, regra monetária, rota, consulta, HTML dinâmico ou segredo foi acrescentado. A navegação usa os códigos de autorização existentes e o logout usa o mesmo POST da conta. O diff foi revisado conforme o Design e as mudanças do sistema novo.
 

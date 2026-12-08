@@ -1,4 +1,4 @@
-import { contaCaixa } from "@curciol/db/schema";
+import { contaCaixa, extrato } from "@curciol/db/schema";
 import { and, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { dbTeste } from "../../db/test/setup.ts";
@@ -237,4 +237,55 @@ it("13/RN-PERF-004: confere por escritório sem sobrescrever um saldo divergente
   ]);
   expect(await conferirSaldos(dbTeste, outro.escritorioId)).toEqual([]);
   expect((await dashboardCaixas(ctx)).saldoNaoCompensado).toBe("1.00");
+});
+
+it("06/RN-FIN-081 D-06: séries diárias de baixas reconciliam por base de data e escritório", async () => {
+  const { ctx, principal } = await fixture("dashboard-serie");
+  const outro = await fixture("dashboard-serie-outro");
+  for (const tipo of ["entrada", "saida"] as const) {
+    const [movimento] = await registrarMovimentoManual(ctx, {
+      tipo,
+      contaCaixaId: principal.id,
+      valor: "12.35",
+      dataCompensacao: "2026-11-19",
+    });
+    await dbTeste
+      .update(extrato)
+      .set({ dataLancamento: "2026-11-18" })
+      .where(
+        and(
+          eq(extrato.id, BigInt(movimento.id)),
+          eq(extrato.escritorioId, BigInt(ctx.escritorioId)),
+        ),
+      );
+    await registrarMovimentoManual(ctx, {
+      tipo,
+      contaCaixaId: principal.id,
+      valor: "7.65",
+    });
+    await registrarMovimentoManual(outro.ctx, {
+      tipo,
+      contaCaixaId: outro.principal.id,
+      valor: "50.00",
+      dataCompensacao: "2026-11-19",
+    });
+    const natureza = tipo === "entrada" ? "receber" : "pagar";
+    expect(await dashboardBaixas(ctx, natureza, periodo)).toMatchObject({
+      compensado: "12.35",
+      pendente: "7.65",
+      total: "20.00",
+      seriesCompensadas: {
+        porCategoria: [{ nome: "Sem categoria", valor: "12.35" }],
+        porMes: [{ mes: "2026-11", valor: "12.35" }],
+        porDia: [{ dia: "2026-11-18", valor: "12.35" }],
+      },
+    });
+    expect(
+      await dashboardBaixas(ctx, natureza, periodo, "compensacao"),
+    ).toMatchObject({
+      compensado: "12.35",
+      pendente: "0.00",
+      seriesCompensadas: { porDia: [{ dia: "2026-11-19", valor: "12.35" }] },
+    });
+  }
 });

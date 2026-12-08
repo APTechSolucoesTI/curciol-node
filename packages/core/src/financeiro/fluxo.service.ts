@@ -214,42 +214,57 @@ type Agregado = {
   categoriaId: string | null;
   categoria: string | null;
   mes: string | null;
+  dia: string | null;
+  temPrimeira: boolean;
   primeiro: string;
   segundo: string;
   total: string;
 };
 
-async function indicadores(ctx: Contexto, base: SQL) {
+async function indicadores(ctx: Contexto, base: SQL, comSerieDiaria = false) {
   const grupos = await ctx.db.execute<Agregado>(sql`
     with base as (${base})
-    select grouping(categoria_id, mes) as nivel, categoria_id::text as "categoriaId",
-      categoria, mes, coalesce(sum(valor) filter (where primeira), 0)::text as primeiro,
+    select ${comSerieDiaria ? sql`grouping(categoria_id, mes, dia)` : sql`grouping(categoria_id, mes) * 2 + 1`} as nivel, categoria_id::text as "categoriaId",
+      categoria, mes, ${comSerieDiaria ? sql`dia` : sql`null::text as dia`}, bool_or(primeira) as "temPrimeira",
+      coalesce(sum(valor) filter (where primeira), 0)::text as primeiro,
       coalesce(sum(valor) filter (where not primeira), 0)::text as segundo,
       coalesce(sum(valor), 0)::text as total
     from base
-    group by grouping sets ((), (categoria_id, categoria), (mes))
-    order by nivel, categoria, categoria_id, mes
+    group by grouping sets ((), (categoria_id, categoria), (mes)${comSerieDiaria ? sql`, (dia)` : sql.empty()})
+    order by nivel, categoria, categoria_id, mes, dia
   `);
-  const total = grupos.find((g) => g.nivel === 3)!;
+  const total = grupos.find((g) => g.nivel === 7)!;
+  const categorias = grupos.filter((g) => g.nivel === 3);
+  const meses = grupos.filter((g) => g.nivel === 5);
+  function categoria(g: Agregado, valor: string) {
+    return {
+      id: g.categoriaId,
+      nome: g.categoria ?? "Sem categoria",
+      valor: Money.of(valor).toString(),
+    };
+  }
   return {
     primeiro: Money.of(total.primeiro).toString(),
     segundo: Money.of(total.segundo).toString(),
     total: Money.of(total.total).toString(),
-    porCategoria: grupos
-      .filter((g) => g.nivel === 1)
-      .map((g) => ({
-        id: g.categoriaId,
-        nome: g.categoria ?? "Sem categoria",
-        valor: Money.of(g.total).toString(),
-      })),
-    porMes: grupos
-      .filter((g) => g.nivel === 2)
-      .map((g) => ({
-        mes: g.mes!,
-        valor: Money.of(g.total).toString(),
-        primeiro: Money.of(g.primeiro).toString(),
-        segundo: Money.of(g.segundo).toString(),
-      })),
+    porCategoria: categorias.map((g) => categoria(g, g.total)),
+    porMes: meses.map((g) => ({
+      mes: g.mes!,
+      valor: Money.of(g.total).toString(),
+      primeiro: Money.of(g.primeiro).toString(),
+      segundo: Money.of(g.segundo).toString(),
+    })),
+    seriesCompensadas: {
+      porCategoria: categorias
+        .filter((g) => g.temPrimeira)
+        .map((g) => categoria(g, g.primeiro)),
+      porMes: meses
+        .filter((g) => g.temPrimeira)
+        .map((g) => ({ mes: g.mes!, valor: Money.of(g.primeiro).toString() })),
+      porDia: grupos
+        .filter((g) => g.nivel === 6 && g.temPrimeira)
+        .map((g) => ({ dia: g.dia!, valor: Money.of(g.primeiro).toString() })),
+    },
   };
 }
 
@@ -265,7 +280,8 @@ export async function dashboardContas(
     primeiro: vencidas,
     segundo: aVencer,
     porMes,
-    ...totais
+    total,
+    porCategoria,
   } = await indicadores(
     ctx,
     sql`
@@ -281,7 +297,8 @@ export async function dashboardContas(
   `,
   );
   return {
-    ...totais,
+    total,
+    porCategoria,
     vencidas,
     aVencer,
     porMes: porMes.map(({ primeiro, segundo, ...mes }) => ({
@@ -314,7 +331,7 @@ export async function dashboardBaixas(
   } = await indicadores(
     ctx,
     sql`
-    select cat.id as categoria_id, cat.nome as categoria, to_char(${data}, 'YYYY-MM') as mes,
+    select cat.id as categoria_id, cat.nome as categoria, to_char(${data}, 'YYYY-MM') as mes, to_char(${data}, 'YYYY-MM-DD') as dia,
       ${valor} as valor, e.compensado as primeira
     from extrato e
     join tipo_extrato t on t.escritorio_id = e.escritorio_id and t.id = e.tipo_extrato_id
@@ -323,6 +340,7 @@ export async function dashboardBaixas(
       and ${data} between ${inicio}::date and ${fim}::date
       and e.cancelado_em is null and e.estorno_de_id is null
   `,
+    true,
   );
   return {
     ...totais,

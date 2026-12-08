@@ -718,6 +718,8 @@ Não recrie componentes que o shadcn/ui já disponibiliza sem necessidade.
 
 Componentes compartilhados não devem conter regras específicas de um único módulo.
 
+Nos dashboards, organize a leitura em filtros, indicadores e gráficos. Use cartões com os tokens do tema e até duas colunas de gráficos. Mostre os valores exatos em uma lista acessível ao lado ou abaixo do gráfico. Séries de valores negativos devem representar a posição em relação a zero. Indique o período aplicado e a data de referência quando houver mais de uma base de consulta.
+
 Quando diferentes sistemas compartilharem um pacote `packages/ui`, mantenha tokens e componentes consistentes.
 
 A identidade de cada produto pode variar em nome, logotipo e conteúdo, mas deve preservar o padrão visual aqui definido, salvo solicitação explícita em contrário.
