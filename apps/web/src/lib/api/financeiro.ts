@@ -102,6 +102,17 @@ const filtrosPeriodo = periodoFinanceiro.partial().extend({
   modo: z.enum(["analitico", "sintetico"]).optional(),
   porData: z.enum(["lancamento", "compensacao"]).optional(),
 });
+const filtrosPeriodoDashboard = filtrosPeriodo
+  .extend({
+    periodo: z.literal("todos").optional(),
+  })
+  .refine(
+    ({ periodo, inicio, fim }) => periodo !== "todos" || (!inicio && !fim),
+    {
+      message: "Todo o período não pode ser combinado com datas.",
+      path: ["periodo"],
+    },
+  );
 
 class ValidacaoFinanceira extends Error {
   constructor(readonly campos: Record<string, string[]>) {
@@ -271,25 +282,29 @@ async function ler(
     entradaValida(vazio, dados);
     return dashboardCaixas(ctx);
   }
-  const q = entradaValida(filtrosPeriodo, dados);
+  const q =
+    recurso === "fluxo-de-caixa"
+      ? entradaValida(filtrosPeriodo, dados)
+      : entradaValida(filtrosPeriodoDashboard, dados);
   const hoje = hojeSP();
   const periodo = {
     inicio: q.inicio ?? hoje.slice(0, 8) + "01",
     fim: q.fim ?? hoje.slice(0, 4) + "-12-31",
   };
+  const recorte = "periodo" in q && q.periodo === "todos" ? null : periodo;
   switch (recurso) {
     case "fluxo-de-caixa":
       return q.modo === "analitico"
         ? fluxoAnalitico(ctx, periodo)
         : fluxoSintetico(ctx, periodo);
     case "dashboard-contas-a-receber":
-      return dashboardContas(ctx, "receber", periodo);
+      return dashboardContas(ctx, "receber", recorte);
     case "dashboard-contas-a-pagar":
-      return dashboardContas(ctx, "pagar", periodo);
+      return dashboardContas(ctx, "pagar", recorte);
     case "dashboard-contas-recebidas":
-      return dashboardBaixas(ctx, "receber", periodo, q.porData);
+      return dashboardBaixas(ctx, "receber", recorte, q.porData);
     case "dashboard-contas-pagas":
-      return dashboardBaixas(ctx, "pagar", periodo, q.porData);
+      return dashboardBaixas(ctx, "pagar", recorte, q.porData);
     default:
       return desconhecido();
   }

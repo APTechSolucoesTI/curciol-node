@@ -287,5 +287,11 @@ it("06/RN-FIN-081 D-06: séries diárias de baixas reconciliam por base de data 
       pendente: "0.00",
       seriesCompensadas: { porDia: [{ dia: "2026-11-19", valor: "12.35" }] },
     });
+    await expect(
+      dashboardBaixas(ctx, natureza, null, "compensacao"),
+    ).resolves.toMatchObject({ total: "12.35", pendente: "0.00" });
+    await expect(
+      dashboardBaixas(ctx, natureza, null, "lancamento"),
+    ).resolves.toMatchObject({ total: "20.00" });
   }
 });

@@ -271,10 +271,10 @@ async function indicadores(ctx: Contexto, base: SQL, comSerieDiaria = false) {
 export async function dashboardContas(
   ctx: Contexto,
   tipo: TipoConta,
-  periodo: PeriodoFinanceiro,
+  periodo: PeriodoFinanceiro | null,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const { inicio, fim } = normalizarPeriodo(periodo);
+  const intervalo = periodo && normalizarPeriodo(periodo);
   const hoje = hojeFinanceiro(ctx.agora);
   const {
     primeiro: vencidas,
@@ -292,7 +292,7 @@ export async function dashboardContas(
     join tipo_conta t on t.escritorio_id = c.escritorio_id and t.id = c.tipo_conta_id
     join categoria_conta cat on cat.escritorio_id = c.escritorio_id and cat.id = c.categoria_conta_id
     where l.escritorio_id = ${escritorioId} and t.codigo = ${tipo}
-      and l.dt_vencimento between ${inicio}::date and ${fim}::date
+      ${intervalo ? sql`and l.dt_vencimento between ${intervalo.inicio}::date and ${intervalo.fim}::date` : sql.empty()}
       and l.dt_pagamento is null and l.cancelado_em is null and c.cancelado_em is null
   `,
   );
@@ -312,11 +312,11 @@ export async function dashboardContas(
 export async function dashboardBaixas(
   ctx: Contexto,
   tipo: TipoConta,
-  periodo: PeriodoFinanceiro,
+  periodo: PeriodoFinanceiro | null,
   porData: "lancamento" | "compensacao" = "lancamento",
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const { inicio, fim } = normalizarPeriodo(periodo);
+  const intervalo = periodo && normalizarPeriodo(periodo);
   const data =
     porData === "compensacao"
       ? sql`e.data_compensacao`
@@ -337,7 +337,8 @@ export async function dashboardBaixas(
     join tipo_extrato t on t.escritorio_id = e.escritorio_id and t.id = e.tipo_extrato_id
     left join categoria_conta cat on cat.escritorio_id = e.escritorio_id and cat.id = e.categoria_conta_id
     where e.escritorio_id = ${escritorioId} and t.codigo in (${tipo}, ${manual})
-      and ${data} between ${inicio}::date and ${fim}::date
+      and ${data} is not null
+      ${intervalo ? sql`and ${data} between ${intervalo.inicio}::date and ${intervalo.fim}::date` : sql.empty()}
       and e.cancelado_em is null and e.estorno_de_id is null
   `,
     true,

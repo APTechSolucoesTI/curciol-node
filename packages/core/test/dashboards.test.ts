@@ -24,8 +24,18 @@ async function preparar(codigo: string) {
   const [primeira, segunda] = await dbTeste
     .insert(agenda)
     .values([
-      { escritorioId, profissionalId: pessoa.id, nome: "Agenda A" },
-      { escritorioId, profissionalId: pessoa.id, nome: "Agenda B" },
+      {
+        escritorioId,
+        profissionalId: pessoa.id,
+        nome: "Agenda A",
+        cor: "#146A63",
+      },
+      {
+        escritorioId,
+        profissionalId: pessoa.id,
+        nome: "Agenda B",
+        cor: "#704DA5",
+      },
     ])
     .returning();
   const [confirmado, cancelado, falta] = await dbTeste
@@ -175,8 +185,50 @@ it("valida mês, ano e agenda no dashboard com o contrato Zod", () => {
     { agendaId: "1 2" },
     { agendaId: "9223372036854775808" },
     { campo: "agenda" },
+    { periodo: "todos", ano: "2026" },
   ]) {
     expect(filtroDashboardSchema.safeParse(filtro).success).toBe(false);
+  }
+});
+
+it("traz o histórico todo ou o mês com série diária, respeitando a cor e o filtro da agenda", async () => {
+  const { ctx, primeira, segunda, registrar, cancelado } =
+    await preparar("dsh-historico");
+  await registrar();
+  await registrar({
+    local: segunda.id,
+    inicio: "2025-08-05T03:00:00Z",
+    valor: "20.10",
+  });
+  await registrar({ estado: cancelado.id, inicio: "2025-08-06T03:00:00Z" });
+  const outro = await preparar("dsh-historico-outro");
+  await outro.registrar();
+  const filtro = filtroDashboardSchema.parse({ periodo: "todos" });
+  for (const consultar of [
+    consultarDashboardAgenda,
+    consultarDashboardAtendimento,
+  ]) {
+    expect(await consultar(ctx, filtro)).toMatchObject({
+      quantidade: 2,
+      porMes: [
+        { mes: "2025-08", quantidade: 1 },
+        { mes: "2026-11", quantidade: 1 },
+      ],
+      porAgenda: expect.arrayContaining([
+        {
+          id: segunda.id.toString(),
+          nome: "Agenda B",
+          cor: "#704DA5",
+          valor: "20.10",
+        },
+      ]),
+    });
+    expect(
+      await consultar(ctx, { ...filtro, agendaId: primeira.id.toString() }),
+    ).toMatchObject({ quantidade: 1 });
+    expect(await consultar(ctx, {})).toMatchObject({
+      porDia: [{ dia: "2026-11-01", quantidade: 1 }],
+    });
   }
 });
 
@@ -198,14 +250,25 @@ it("calcula os seis indicadores de Agendamento com mês de São Paulo, valores e
     quantidade: 3,
     totalBruto: "145.39",
     porAgenda: [
-      { nome: "Agenda B", valor: "35.20" },
-      { nome: "Agenda A", valor: "110.19" },
+      {
+        id: segunda.id.toString(),
+        nome: "Agenda B",
+        cor: "#704DA5",
+        valor: "35.20",
+      },
+      {
+        id: primeira.id.toString(),
+        nome: "Agenda A",
+        cor: "#146A63",
+        valor: "110.19",
+      },
     ],
     porProcedimento: [
       { nome: "Consulta", valor: "135.30" },
       { nome: "Retorno", valor: "10.09" },
     ],
     porMes: [{ mes: "2026-11", quantidade: 3 }],
+    porDia: [{ dia: "2026-11-01", quantidade: 3 }],
     porParceiro: [
       { nome: "Parceiro A", valor: "135.30" },
       { nome: "Parceiro B", valor: "10.09" },
@@ -258,14 +321,25 @@ it("calcula os indicadores de Atendimento com valor do registro, escopo, mês e 
     quantidade: 3,
     totalBruto: "145.39",
     porAgenda: [
-      { nome: "Agenda B", valor: "35.20" },
-      { nome: "Agenda A", valor: "110.19" },
+      {
+        id: segunda.id.toString(),
+        nome: "Agenda B",
+        cor: "#704DA5",
+        valor: "35.20",
+      },
+      {
+        id: primeira.id.toString(),
+        nome: "Agenda A",
+        cor: "#146A63",
+        valor: "110.19",
+      },
     ],
     porProcedimento: [
       { nome: "Consulta", valor: "135.30" },
       { nome: "Retorno", valor: "10.09" },
     ],
     porMes: [{ mes: "2026-11", quantidade: 3 }],
+    porDia: [{ dia: "2026-11-01", quantidade: 3 }],
   });
   await expect(
     consultarDashboardAtendimento(ctx, {

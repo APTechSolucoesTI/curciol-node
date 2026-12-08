@@ -16,7 +16,7 @@ import {
   escopoDosAgendamentos,
   estadoDoAgendamento,
   formatarDashboard,
-  mesDashboard,
+  faixaDashboard,
   periodoDashboard,
   prepararDashboard,
 } from "./dashboard-dados.ts";
@@ -34,8 +34,12 @@ export async function consultarDashboardAgenda(
         tx
           .select({
             id: agendamento.id,
+            agendaId: sql<bigint>`${agenda.id}`
+              .mapWith(agenda.id)
+              .as("agenda_id"),
+            agendaCor: sql<string | null>`${agenda.cor}`.as("agenda_cor"),
             agendaNome: sql<string>`${agenda.nome}`.as("agenda_nome"),
-            mes: mesDashboard(agendamento.dtInicial),
+            faixa: faixaDashboard(agendamento.dtInicial, escopo),
           })
           .from(agendamento)
           .innerJoin(agenda, agendaDoAgendamento(escritorioId))
@@ -55,10 +59,15 @@ export async function consultarDashboardAgenda(
       const [agendas, procedimentos, porMes, parceiros] = await Promise.all([
         tx
           .with(reservas)
-          .select({ nome: reservas.agendaNome, valor: acumulado })
+          .select({
+            id: reservas.agendaId,
+            cor: reservas.agendaCor,
+            nome: reservas.agendaNome,
+            valor: acumulado,
+          })
           .from(reservas)
           .leftJoin(agendamentoProcedimento, itemDaReserva)
-          .groupBy(reservas.agendaNome)
+          .groupBy(reservas.agendaId, reservas.agendaCor, reservas.agendaNome)
           .orderBy(
             asc(sql`coalesce(${acumulado}, 0)`),
             asc(reservas.agendaNome),
@@ -79,10 +88,10 @@ export async function consultarDashboardAgenda(
           .orderBy(desc(acumulado), asc(procedimento.nome)),
         tx
           .with(reservas)
-          .select({ mes: reservas.mes, quantidade: count() })
+          .select({ faixa: reservas.faixa, quantidade: count() })
           .from(reservas)
-          .groupBy(reservas.mes)
-          .orderBy(asc(reservas.mes)),
+          .groupBy(reservas.faixa)
+          .orderBy(asc(reservas.faixa)),
         tx
           .with(reservas)
           .select({ nome: parceiro.nome, valor: acumulado })

@@ -55,7 +55,7 @@ export async function opcoesDashboard(
 ) {
   exigir(ctx, "dashboard-" + painel + ":ver");
   return ctx.db
-    .select({ id: agenda.id, nome: agenda.nome })
+    .select({ id: agenda.id, nome: agenda.nome, cor: agenda.cor })
     .from(agenda)
     .where(eq(agenda.escritorioId, BigInt(ctx.escritorioId)))
     .orderBy(asc(agenda.nome), asc(agenda.id));

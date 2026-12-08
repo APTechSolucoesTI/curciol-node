@@ -145,8 +145,11 @@
 | 2026-12-07 | Revisão visual, barra superior | Correção da sobreposição da marca com os controles no celular. Passaram lint, typecheck, 33 testes de UI, build e quatro E2E do shell. | fix(ui): evitar sobreposição na barra superior móvel |
 | 2026-12-08 | Revisão visual, menu | Hierarquia e ícones do menu PHP aplicados às rotas correspondentes do Node, com Preferências e Sair no menu lateral. Passaram lint, typecheck, build, 736 testes por pacote e cinco E2E do shell. | fix(ui): alinhar o menu ao Curciol legado |
 | 2026-12-08 | Revisão visual, dashboards | Sete painéis com cards e filtros compartilhados, saldos de caixa separados e séries de baixas por categoria, mês e dia. Passaram lint, typecheck, build, 737 testes por pacote e três E2E com inspeção em desktop, tablet e celular. | feat(dashboards): padronizar painéis operacionais e financeiros |
+| 2026-12-08 | Revisão visual, redesign dos dashboards | Sete painéis reorganizados por objetivo, com histórico completo e cores de agenda. Passaram lint, typecheck, build, quatro E2E e 738 testes por pacote, incluindo repetição isolada de um timeout de quitação concorrente. | feat(dashboards): redesenhar painéis e ampliar filtros |
 
 ## Revisão visual pós-migração
+
+- Autorrevisão do redesign. O teste de histórico valida exclusões, escopo, cores e contagem diária. O teste financeiro reconcilia entradas, saídas e pendentes com e sem limite de datas, mantendo a semântica da compensação. Não foram criadas rotas, migrações nem dependências. Os serviços mantêm valores monetários em strings decimais, filtros parametrizados e escopo por escritório. Os verificadores confirmaram 50 regras do relatório 06 e 26 do relatório 10. Foram revisadas capturas dos três painéis-piloto com dados fictícios, além de navegação e filtros nas sete rotas.
 
 - Autorrevisão dos dashboards. O teste de RN-FIN-081 falhou sem as séries de baixas e conferiu valores exatos após a implementação, com entradas, saídas, pendentes e datas distintas por base. Nenhuma rota nova, migração, segredo ou dependência foi adicionada. As agregações preservam o escopo por escritório e usam parâmetros vinculados e strings monetárias. Os relatórios 06 e 10 mantêm 50 e 26 regras cobertas. A interface trata carregamento, vazio, erro e acesso restrito. A pendência do Chart está em PEND-119.
 

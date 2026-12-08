@@ -15,7 +15,7 @@ import {
   escopoDosAgendamentos,
   estadoDoAgendamento,
   formatarDashboard,
-  mesDashboard,
+  faixaDashboard,
   periodoDashboard,
   prepararDashboard,
 } from "./dashboard-dados.ts";
@@ -34,8 +34,12 @@ export async function consultarDashboardAtendimento(
           .select({
             id: atendimento.id,
             valorTotal: atendimento.valorTotal,
+            agendaId: sql<bigint>`${agenda.id}`
+              .mapWith(agenda.id)
+              .as("agenda_id"),
+            agendaCor: sql<string | null>`${agenda.cor}`.as("agenda_cor"),
             agendaNome: sql<string>`${agenda.nome}`.as("agenda_nome"),
-            mes: mesDashboard(atendimento.dtInicio),
+            faixa: faixaDashboard(atendimento.dtInicio, escopo),
           })
           .from(atendimento)
           .innerJoin(
@@ -60,9 +64,18 @@ export async function consultarDashboardAtendimento(
       const [agendas, procedimentos, porMes] = await Promise.all([
         tx
           .with(registros)
-          .select({ nome: registros.agendaNome, valor: porAgenda })
+          .select({
+            id: registros.agendaId,
+            cor: registros.agendaCor,
+            nome: registros.agendaNome,
+            valor: porAgenda,
+          })
           .from(registros)
-          .groupBy(registros.agendaNome)
+          .groupBy(
+            registros.agendaId,
+            registros.agendaCor,
+            registros.agendaNome,
+          )
           .orderBy(asc(porAgenda), asc(registros.agendaNome)),
         tx
           .with(registros)
@@ -86,10 +99,10 @@ export async function consultarDashboardAtendimento(
           .orderBy(desc(porProcedimento), asc(procedimento.nome)),
         tx
           .with(registros)
-          .select({ mes: registros.mes, quantidade: count() })
+          .select({ faixa: registros.faixa, quantidade: count() })
           .from(registros)
-          .groupBy(registros.mes)
-          .orderBy(asc(registros.mes)),
+          .groupBy(registros.faixa)
+          .orderBy(asc(registros.faixa)),
       ]);
       return formatarDashboard(escopo, agendas, procedimentos, porMes);
     },

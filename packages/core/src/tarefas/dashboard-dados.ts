@@ -15,9 +15,10 @@ export async function prepararDashboard(
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
   const [anoAtual, mesAtual] = dataISOEmSP(ctx.agora).split("-");
-  const ano = filtro.ano ?? anoAtual;
+  const ano = filtro.periodo === "todos" ? null : (filtro.ano ?? anoAtual);
   // PENDENCIA PEND-087: selecionar apenas o ano abrange todos os seus meses.
-  const mes = filtro.mes ?? (filtro.ano ? null : mesAtual);
+  const mes =
+    ano === null ? null : (filtro.mes ?? (filtro.ano ? null : mesAtual));
   const agendaId =
     filtro.agendaId === undefined ? null : BigInt(filtro.agendaId);
   if (agendaId !== null) {
@@ -69,21 +70,29 @@ export function periodoDashboard(
   data: PgColumn,
   { ano, mes }: EscopoDashboard,
 ) {
+  if (ano === null) return undefined;
   const dia = `${ano}-${mes ?? "01"}-01`;
   const duracao = mes ? "1 month" : "1 year";
   return sql`${data} >= timezone(${TZ}, ${dia}::date::timestamp)
     and ${data} < timezone(${TZ}, ${dia}::date + ${duracao}::interval)`;
 }
 
-export function mesDashboard(data: PgColumn) {
-  return sql<string>`to_char(timezone(${TZ}, ${data}), 'YYYY-MM')`.as("mes");
+export function faixaDashboard(data: PgColumn, { mes }: EscopoDashboard) {
+  return sql<string>`to_char(timezone(${TZ}, ${data}), ${mes ? "YYYY-MM-DD" : "YYYY-MM"})`.as(
+    "faixa",
+  );
 }
 
 export function formatarDashboard(
   { ano, mes, agendaId }: EscopoDashboard,
-  agendas: { nome: string; valor: string | null }[],
+  agendas: {
+    id: bigint;
+    nome: string;
+    cor: string | null;
+    valor: string | null;
+  }[],
   procedimentos: { nome: string; valor: string | null }[],
-  porMes: { mes: string; quantidade: number }[],
+  serie: { faixa: string; quantidade: number }[],
 ) {
   const valorMonetario = ({
     nome,
@@ -92,14 +101,26 @@ export function formatarDashboard(
     nome: string;
     valor: string | null;
   }) => ({ nome, valor: Money.of(valor ?? "0").toString() });
+  const meses = new Map<string, number>();
+  for (const { faixa, quantidade } of serie) {
+    const chave = faixa.slice(0, 7);
+    meses.set(chave, (meses.get(chave) ?? 0) + quantidade);
+  }
   return {
     filtro: { ano, mes, agendaId: agendaId?.toString() ?? null },
-    quantidade: porMes.reduce((total, item) => total + item.quantidade, 0),
+    quantidade: serie.reduce((total, item) => total + item.quantidade, 0),
     totalBruto: agendas
       .reduce((total, { valor }) => total.plus(valor ?? "0"), Money.of("0"))
       .toString(),
-    porAgenda: agendas.map(valorMonetario),
+    porAgenda: agendas.map((item) => ({
+      ...valorMonetario(item),
+      id: String(item.id),
+      cor: item.cor,
+    })),
     porProcedimento: procedimentos.map(valorMonetario),
-    porMes,
+    porMes: [...meses].map(([mes, quantidade]) => ({ mes, quantidade })),
+    porDia: mes
+      ? serie.map(({ faixa: dia, quantidade }) => ({ dia, quantidade }))
+      : [],
   };
 }
