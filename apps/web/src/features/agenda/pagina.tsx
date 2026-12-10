@@ -629,7 +629,12 @@ export function PaginaAgenda({
                   <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
                     Legenda
                   </summary>
-                  <LegendaAgenda estados={opcoesAtuais.estados} />
+                  <LegendaAgenda
+                    estados={opcoesAtuais.estados}
+                    corAgenda={
+                      selecionadas[0]?.cor ?? agendasVisiveis[0]?.agenda.cor
+                    }
+                  />
                 </details>
               )}
             </div>

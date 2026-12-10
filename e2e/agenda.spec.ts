@@ -58,6 +58,8 @@ test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", asy
     const relatorio = page.getByRole("dialog", { name: "2 bloqueios" });
     await expect(relatorio.getByRole("listitem")).toHaveCount(2);
     await expect(relatorio.getByText("Treinamento Agenda Verde")).toBeVisible();
+    await expect(relatorio).toHaveCSS("padding-top", "0px");
+    await expect(relatorio.getByRole("button", { name: "Abrir bloqueio" }).first()).toHaveCSS("border-top-width", "1px");
     await page.keyboard.press("Escape");
     await cadeado.press("Enter");
     await expect(relatorio.getByRole("list", { name: "Relatório de bloqueios" })).toBeFocused();
@@ -78,6 +80,11 @@ test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", asy
     const cards = dia.getByRole("button", { name: /Bloqueio · 13:15–14:45/ });
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toHaveCSS("height", "90px");
+    const grade = page.getByRole("region", { name: "Calendário da agenda" });
+    expect(await grade.evaluate((elemento) => elemento.scrollHeight - elemento.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(cards.first()).toHaveCSS("border-inline-start-width", "1px");
+    const fundos = await cards.evaluateAll((itens) => itens.map((item) => getComputedStyle(item).backgroundColor));
+    expect(new Set(fundos).size).toBe(2);
     const escala = page.getByLabel("Escala de horas");
     await expect(escala.getByText("13:00")).toBeVisible();
     await expect(escala.getByText("13:30")).toHaveCount(0);
@@ -90,6 +97,7 @@ test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", asy
     await expect(previa).toHaveCount(0);
     await cartao.hover();
     await expect(previa).toContainText("10/06/2030 13:15 às 14:45");
+    await expect(previa.getByText("Agenda", { exact: true })).toHaveCount(0);
   } finally {
     await db.$client.end({ timeout: 2 });
   }
@@ -378,7 +386,14 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     await page.getByLabel("Selecionar data final", { exact: true }).fill(dataISOEmSP(registro.dtInicial));
     const eventoCronologico = page.getByRole("region", { name: "Agenda cronológica" }).getByRole("button", { name: /Cliente de Agenda E2E/ });
     await expect(eventoCronologico).toBeVisible();
-    await expect(eventoCronologico).toHaveCSS("border-inline-start-color", "rgb(22, 134, 167)");
+    await expect(eventoCronologico).toHaveCSS("border-inline-start-width", "1px");
+    await eventoCronologico.hover();
+    const previaAgendamento = page.getByRole("tooltip");
+    await expect(previaAgendamento).toContainText("Confirmado");
+    await expect(previaAgendamento.locator("dt")).toHaveText(["Horário", "Estado do agendamento", "Atendimento", "Profissional", "Cliente"]);
+    const tituloDaPrevia = previaAgendamento.locator("p");
+    await expect(tituloDaPrevia).toHaveCSS("background-color", "rgb(22, 134, 167)");
+    await page.keyboard.press("Escape");
     await expect(page.getByLabel("Data inicial", { exact: true })).toHaveValue(diaAgendado);
     await expect(page.getByLabel("Data final", { exact: true })).toHaveValue(diaAgendado);
     if (process.env.CURCIOL_VISUAL_AGENDA === "1") {

@@ -19,9 +19,11 @@ import { CircleAlert, LockKeyhole } from "lucide-react";
 import type { CSSProperties } from "react";
 import { tituloPeriodo, type Calendario, type TipoPeriodo } from "../dados";
 import type { Visao } from "./dias";
-import { CorDaAgenda, corValida } from "./cor-da-agenda";
+import { corValida, textoSobreCor } from "./cor-da-agenda";
 import { guiasDeHora, posicionarFaixa } from "./horarios-grade";
 import { BloqueiosDoDia, horarioDoResumo, LinhaResumo } from "./resumo-evento";
+import estilos from "./cartoes.module.css";
+
 type Evento = {
   id: string;
   agendaId: string;
@@ -36,6 +38,7 @@ type Evento = {
   online?: boolean;
   cadastroIncompleto?: boolean;
   agenda?: string;
+  cliente?: string;
   profissional?: string;
   observacao?: string | null;
 };
@@ -59,9 +62,8 @@ function eventosDosDados(dados: Calendario): Evento[] {
       corAgenda: item.corAgenda,
       procedimentos: item.procedimentosCalendario,
       online: r.online,
-      agenda: item.agenda,
+      cliente: item.cliente,
       profissional: item.profissional,
-      observacao: r.observacao,
       cadastroIncompleto: item.cadastroIncompleto,
     };
     const convidados = dados.convidados
@@ -69,7 +71,6 @@ function eventosDosDados(dados: Calendario): Evento[] {
       .map(({ agendaId }) => ({
         ...evento,
         agendaId,
-        agenda: agendas.get(agendaId)?.nome ?? evento.agenda,
         corAgenda: agendas.get(agendaId)?.cor ?? evento.corAgenda,
         titulo: item.cliente + " · Convidado por " + item.profissional,
       }));
@@ -85,7 +86,6 @@ function eventosDosDados(dados: Calendario): Evento[] {
         fim: r.dtFinal,
         tipo: "compromisso",
         titulo: agendaId === r.agendaId ? tipo : `${tipo} · Agenda convidada`,
-        agenda: agendas.get(agendaId)?.nome,
         corAgenda: agendas.get(agendaId)?.cor,
         observacao: r.observacao,
       })),
@@ -108,22 +108,33 @@ function eventosDosDados(dados: Calendario): Evento[] {
       fim: r.dtFinal,
       tipo: "excecao",
       titulo: "Exceção",
-      agenda: agendas.get(r.agendaId)?.nome,
       corAgenda: agendas.get(r.agendaId)?.cor,
       observacao: r.observacao,
     })),
   ];
 }
 
-const listras =
-  "bg-[repeating-linear-gradient(135deg,transparent_0_5px,var(--border)_5px_6px)]";
 const estiloEvento = {
-  agendamento: "border-border bg-card text-card-foreground",
-  compromisso: "border-dashed border-primary bg-card text-card-foreground",
-  bloqueio: "border-border bg-muted text-muted-foreground " + listras,
-  excecao: "border-dotted border-success bg-success/10 text-foreground",
+  agendamento: estilos.evento,
+  compromisso: cn(estilos.evento, estilos.compromisso),
+  bloqueio: cn(estilos.evento, estilos.bloqueio),
+  excecao: cn(estilos.evento, estilos.excecao),
+  indisponivel: estilos.indisponivel,
+  incompleto: estilos.incompleto,
 };
 
+const tiposDaLegenda = [
+  ["agendamento", "Agendamento · cor da agenda"],
+  ["compromisso", "Compromisso · contorno tracejado"],
+  ["bloqueio", "Bloqueio · listras na cor da agenda"],
+  ["indisponivel", "Intervalo ou fora do expediente · listras cinza"],
+  ["excecao", "Exceção · contorno verde pontilhado"],
+  ["incompleto", "Cadastro incompleto · contorno vermelho"],
+] as const;
+
+function corDoCartao(cor?: string | null): CSSProperties {
+  return { "--agenda-cor": corValida(cor) } as CSSProperties;
+}
 function CorDoEstado({ cor }: { cor?: string }) {
   return (
     <span
@@ -136,7 +147,9 @@ function CorDoEstado({ cor }: { cor?: string }) {
 
 export function LegendaAgenda({
   estados,
+  corAgenda,
 }: {
+  corAgenda?: string | null;
   estados: { id: string; nome: string; cor?: string; codigo?: string }[];
 }) {
   return (
@@ -157,32 +170,19 @@ export function LegendaAgenda({
       <div>
         <h3 className="mb-2 font-semibold">Eventos e disponibilidade</h3>
         <ul className="flex flex-wrap gap-x-3 gap-y-2">
-          <li className="flex items-center gap-1">
-            <CorDaAgenda /> Cor cadastrada da agenda
-          </li>
-          {(["compromisso", "bloqueio", "excecao"] as const).map((tipo) => (
-            <li className="flex items-center gap-1" key={tipo}>
+          {tiposDaLegenda.map(([tipo, descricao]) => (
+            <li className="flex items-center gap-1.5" key={tipo}>
               <span
                 aria-hidden
-                className={cn("size-3 rounded-sm border", estiloEvento[tipo])}
+                className={cn(
+                  "h-3 w-5 shrink-0 rounded-sm border bg-card",
+                  estiloEvento[tipo],
+                )}
+                style={corDoCartao(corAgenda)}
               />
-              {tituloPeriodo(tipo)}
+              {descricao}
             </li>
           ))}
-          <li className="flex items-center gap-1">
-            <span
-              aria-hidden
-              className={cn(
-                "size-3 rounded-sm border border-dashed bg-muted",
-                listras,
-              )}
-            />{" "}
-            Intervalo e fora do expediente
-          </li>
-          <li className="flex items-center gap-1">
-            <CircleAlert size={14} className="text-destructive" aria-hidden />{" "}
-            Cadastro incompleto
-          </li>
           <li className="flex items-center gap-1">
             <LockKeyhole size={14} aria-hidden /> Bloqueio do dia sem filtro de
             agenda
@@ -196,22 +196,33 @@ export function LegendaAgenda({
 function Cartao({
   evento,
   abrir,
-  naGrade = false,
+  altura,
 }: {
   evento: Evento;
   abrir: (id: string, tipo: Evento["tipo"]) => void;
-  naGrade?: boolean;
+  altura?: number;
 }) {
+  const { tipo } = evento;
+  const agendamento = tipo === "agendamento";
+  const horario = horaEmSP(evento.inicio) + "–" + horaEmSP(evento.fim);
+  const atendimento = evento.online ? "Online" : "Presencial";
+  const procedimentos = evento.procedimentos?.join(", ");
+  const cor = corValida(evento.corAgenda);
+  const emGrade = altura !== undefined;
+  const linhaCompacta = emGrade && altura < 45;
+  const exibirDetalhes = !emGrade || altura >= 58;
+  const estado = evento.estado && (
+    <span className="inline-flex min-w-0 items-center gap-1 align-middle">
+      <CorDoEstado cor={evento.cor} />
+      <span className="truncate">{evento.estado}</span>
+    </span>
+  );
   const resumo = [
     evento.titulo,
-    horaEmSP(evento.inicio) + "–" + horaEmSP(evento.fim),
-    evento.online
-      ? "Online"
-      : evento.tipo === "agendamento"
-        ? "Presencial"
-        : null,
-    evento.procedimentos?.join(", "),
+    horario,
     evento.estado,
+    agendamento ? atendimento : null,
+    procedimentos,
     evento.cadastroIncompleto ? "Cadastro incompleto" : null,
   ]
     .filter(Boolean)
@@ -224,85 +235,84 @@ function Cartao({
           onClick={() => abrir(evento.id, evento.tipo)}
           aria-label={resumo}
           className={cn(
-            "w-full rounded border border-s-[3px] p-1 text-left text-xs leading-tight focus-visible:outline-2 focus-visible:outline-ring",
-            estiloEvento[evento.tipo],
-            evento.cadastroIncompleto && "border-destructive",
-            naGrade &&
-              "flex h-full min-h-0 flex-col overflow-hidden outline-offset-[-2px]",
+            "flex w-full flex-col items-stretch overflow-hidden rounded border px-1 text-left text-xs leading-[13px] focus-visible:outline-2 focus-visible:outline-ring",
+            estiloEvento[tipo],
+            evento.cadastroIncompleto && estilos.incompleto,
+            emGrade && "h-full min-h-0 outline-offset-[-2px]",
+            linhaCompacta ? (altura < 30 ? "py-0" : "py-px") : "py-0.5",
           )}
-          style={{
-            borderInlineStartColor: corValida(evento.corAgenda),
-          }}
+          style={corDoCartao(cor)}
         >
-          <span className="block max-w-full truncate font-semibold">
-            {evento.titulo}
+          <span className="flex min-w-0 shrink-0 items-center gap-1 font-semibold">
             {evento.cadastroIncompleto && (
-              <>
-                <CircleAlert
-                  className="ml-1 inline size-3 text-destructive"
-                  aria-hidden
-                />
-                <span className="sr-only"> · Cadastro incompleto</span>
-              </>
+              <CircleAlert
+                className="size-3 shrink-0 text-destructive"
+                aria-hidden
+              />
             )}
+            <span className="truncate">{evento.titulo}</span>
           </span>
-          <span className="block font-mono tabular-nums">
-            {horaEmSP(evento.inicio)}–{horaEmSP(evento.fim)}
-          </span>
-          {evento.estado && (
-            <span className="flex items-center gap-1 break-words">
-              {evento.tipo === "agendamento" && (
-                <CorDoEstado cor={evento.cor} />
-              )}
-              {evento.estado}
-              {evento.online ? " · Online" : ""}
+          <span
+            className={cn(
+              "flex min-w-0 shrink-0 gap-1",
+              linhaCompacta ? "items-center" : "flex-col gap-0",
+            )}
+          >
+            <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums">
+              {horario}
             </span>
-          )}
-          {Boolean(evento.procedimentos?.length) && (
-            <span className="block truncate text-muted-foreground">
-              {evento.procedimentos?.join(", ")}
+            {estado}
+          </span>
+          {exibirDetalhes && (procedimentos || evento.online) && (
+            <span className="block truncate text-[11px]">
+              {[procedimentos, evento.online ? atendimento : null]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </button>
       </TooltipTrigger>
       <TooltipContent
         side="right"
-        className="w-72 max-w-[calc(100vw-2rem)] overflow-hidden border-border p-0"
+        className={cn(
+          "w-72 max-w-[calc(100vw-2rem)] overflow-hidden border-border",
+          estilos.painel,
+        )}
       >
-        <p className="border-b border-border bg-muted px-3 py-2 font-semibold">
-          {evento.tipo === "agendamento"
-            ? "Agendamento"
-            : tituloPeriodo(evento.tipo)}
+        <p
+          className="border-b border-border bg-muted px-3 py-2 font-semibold"
+          style={
+            cor
+              ? { backgroundColor: cor, color: textoSobreCor(cor) }
+              : undefined
+          }
+        >
+          {agendamento ? "Agendamento" : tituloPeriodo(tipo)}
         </p>
-        <dl className="space-y-1.5 px-3 py-2">
+        <dl className="max-h-[min(60dvh,24rem)] space-y-1.5 overflow-auto px-3 py-2">
           <LinhaResumo
             titulo="Horário"
             valor={horarioDoResumo(evento.inicio, evento.fim)}
           />
-          <LinhaResumo
-            titulo={evento.tipo === "agendamento" ? "Cliente" : "Tipo"}
-            valor={evento.titulo}
-          />
-          <LinhaResumo titulo="Agenda" valor={evento.agenda} />
-          <LinhaResumo titulo="Profissional" valor={evento.profissional} />
-          {evento.tipo === "agendamento" && (
-            <LinhaResumo
-              titulo="Atendimento"
-              valor={evento.online ? "Online" : "Presencial"}
-            />
+          {agendamento ? (
+            <>
+              <LinhaResumo titulo="Estado do agendamento" valor={estado} />
+              <LinhaResumo titulo="Atendimento" valor={atendimento} />
+              <LinhaResumo titulo="Profissional" valor={evento.profissional} />
+              <LinhaResumo titulo="Cliente" valor={evento.cliente} />
+              <LinhaResumo titulo="Procedimento" valor={procedimentos} />
+            </>
+          ) : (
+            <>
+              <LinhaResumo titulo="Tipo" valor={evento.titulo} />
+              <LinhaResumo titulo="Observação" valor={evento.observacao} />
+            </>
           )}
-          <LinhaResumo
-            titulo="Procedimentos"
-            valor={evento.procedimentos?.join(", ")}
-          />
-          <LinhaResumo titulo="Estado" valor={evento.estado} />
-          <LinhaResumo titulo="Observação" valor={evento.observacao} />
         </dl>
       </TooltipContent>
     </Tooltip>
   );
 }
-
 function minutos(hora: string) {
   const [h, m] = hora.split(":").map(Number);
   return h * 60 + m;
@@ -466,8 +476,8 @@ function LinhaDoDia({
                 return (
                   <div
                     className={cn(
-                      "absolute inset-x-0 overflow-hidden border border-dashed border-border bg-muted px-1 text-xs text-muted-foreground",
-                      listras,
+                      "absolute inset-x-0 overflow-hidden border px-1 text-xs",
+                      estilos.indisponivel,
                     )}
                     style={posicao}
                     key={b.rotulo + faixa.inicio}
@@ -496,7 +506,11 @@ function LinhaDoDia({
                     width: 100 / total + "%",
                   }}
                 >
-                  <Cartao evento={item.evento} abrir={abrir} naGrade />
+                  <Cartao
+                    evento={item.evento}
+                    abrir={abrir}
+                    altura={posicao.height}
+                  />
                 </div>
               );
             })}
@@ -553,7 +567,7 @@ export function GradeAgenda({
       .filter(({ eventos }) => eventos.length);
     return grupos.length ? (
       <div
-        className="grid max-h-[65dvh] gap-3 overflow-auto rounded-lg border border-border bg-card p-3"
+        className="grid gap-3 rounded-lg border border-border bg-card p-3"
         role="region"
         aria-label="Agenda cronológica"
         tabIndex={0}
@@ -618,7 +632,7 @@ export function GradeAgenda({
   } as CSSProperties;
   return (
     <div
-      className="max-h-[65dvh] overflow-auto rounded-md border border-border bg-card"
+      className="min-w-0 overflow-x-auto rounded-md border border-border bg-card"
       role="region"
       aria-label="Calendário da agenda"
       tabIndex={0}
@@ -630,7 +644,7 @@ export function GradeAgenda({
             aria-label="Escala de horas"
           >
             <div
-              className="sticky top-0 h-11 border-b border-border bg-muted lg:h-9"
+              className="h-11 border-b border-border bg-muted lg:h-9"
               aria-hidden
             />
             {guiasDeHora(inicioVisivel, fimVisivel).map((hora) => (
@@ -687,7 +701,7 @@ export function GradeAgenda({
             >
               <h3
                 className={cn(
-                  "sticky top-0 z-[6] flex h-11 items-center gap-1 border-b border-border bg-muted px-2 text-xs font-semibold lg:h-9",
+                  "flex h-11 items-center gap-1 border-b border-border bg-muted px-2 text-xs font-semibold lg:h-9",
                   dia === hoje && "bg-accent text-accent-foreground",
                 )}
               >
@@ -722,7 +736,10 @@ export function GradeAgenda({
                   {fundos.map(({ id, rotulo, horas }) => (
                     <p
                       key={id + rotulo}
-                      className="rounded bg-muted p-1 text-xs text-muted-foreground"
+                      className={cn(
+                        "rounded border p-1 text-xs",
+                        estilos.indisponivel,
+                      )}
                     >
                       {rotulo} · {horas}
                     </p>

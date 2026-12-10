@@ -1,0 +1,70 @@
+.evento {
+  background-color: color-mix(
+    in srgb,
+    var(--agenda-cor, var(--primary)) 17%,
+    var(--card)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--agenda-cor, var(--primary)) 55%,
+    var(--border)
+  );
+  color: var(--card-foreground);
+}
+
+.compromisso {
+  border-style: dashed;
+  border-color: color-mix(
+    in srgb,
+    var(--agenda-cor, var(--primary)) 75%,
+    var(--foreground)
+  );
+}
+
+.bloqueio {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--agenda-cor, var(--primary)) 34%, transparent) 4px
+      7px
+  );
+}
+
+.indisponivel {
+  background-color: var(--muted);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--foreground) 15%, transparent) 3px 5px
+  );
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+
+.excecao {
+  border-style: dotted;
+  border-color: var(--success-foreground);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--success-foreground) 18%, transparent) 5px 6px
+  );
+}
+
+.incompleto {
+  border-color: var(--destructive);
+  border-style: solid;
+}
+
+.painel {
+  padding: 0;
+}
+
+.abrirBloqueio {
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+}
+
+.abrirBloqueio:hover {
+  background-color: color-mix(in srgb, var(--muted), var(--foreground) 10%);
+}

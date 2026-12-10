@@ -4,13 +4,15 @@ import { dataISOEmSP, formatarBR, horaEmSP } from "@curciol/shared/datas";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@curciol/ui";
 import { LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import estilos from "./cartoes.module.css";
 
 export function LinhaResumo({
   titulo,
   valor,
 }: {
   titulo: string;
-  valor?: string | null;
+  valor?: ReactNode;
 }) {
   if (!valor) return null;
   return (
@@ -100,7 +102,7 @@ export function BloqueiosDoDia({
       </PopoverTrigger>
       <PopoverContent
         aria-label={titulo}
-        className="w-80 overflow-hidden p-0 text-xs"
+        className={`w-80 overflow-hidden text-xs ${estilos.painel}`}
         side="right"
         onPointerEnter={cancelarFechamento}
         onPointerLeave={programarFechamento}
@@ -135,6 +137,7 @@ export function BloqueiosDoDia({
               <Button
                 size="sm"
                 variant="ghost"
+                className={estilos.abrirBloqueio}
                 onClick={() => {
                   gatilho.current?.focus();
                   fixo.current = false;
