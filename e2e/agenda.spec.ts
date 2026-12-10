@@ -6,6 +6,7 @@ import {
   agendamento,
   agendamentoHistorico,
   agendamentoProcedimentoHistorico,
+  bloqueio,
   bloqueioHistorico,
   compromissoHistorico,
   estadoAgenda,
@@ -25,6 +26,74 @@ import { urlBancoE2e } from "./ambiente.ts";
 import { prepararConta } from "./fixtures-acesso.ts";
 
 test.use({ locale: "pt-BR" });
+
+test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", async ({ page }, info) => {
+  const { unidade, conta } = await prepararConta(page);
+  const db = criarDb(urlBancoE2e());
+  try {
+    const escritorioId = unidade.id;
+    const profissional = await criarProfissional(db, escritorioId);
+    await db.update(usuario).set({ pessoaId: profissional.id }).where(eq(usuario.id, conta.id));
+    const agendas = await db.insert(agenda).values([
+      { escritorioId, profissionalId: profissional.id, nome: "Agenda Azul", cor: "#1686A7" },
+      { escritorioId, profissionalId: profissional.id, nome: "Agenda Verde", cor: "#166534" },
+    ]).returning();
+    await db.insert(bloqueio).values(agendas.map(({ id, nome }) => ({
+      escritorioId, agendaId: id, dtInicio: new Date("2030-06-10T13:15:00-03:00"), dtFinal: new Date("2030-06-10T14:45:00-03:00"), observacao: `Treinamento ${nome}`,
+    })));
+    await page.goto("/agendamentos/agenda");
+    await expect(page.getByText("Filtros avançados")).toHaveCount(0);
+    await page.getByText("Legenda", { exact: true }).click();
+    await expect(page.getByText("Eventos e disponibilidade")).toBeVisible();
+    await page.getByLabel("Data inicial", { exact: true }).fill("09/06/2030");
+    await page.getByLabel("Data final", { exact: true }).fill("15/06/2030");
+    const filtro = page.getByRole("button", { name: "Filtrar agendas" });
+    await filtro.click();
+    await page.getByRole("button", { name: "Limpar seleção" }).click();
+    await page.keyboard.press("Escape");
+    const dia = page.getByRole("region", { name: "10/06/2030", exact: true });
+    const cadeado = dia.getByRole("button", { name: "2 bloqueios em 10/06/2030" });
+    await expect(dia.getByRole("heading").getByRole("button")).toHaveCount(1);
+    await cadeado.hover();
+    const relatorio = page.getByRole("dialog", { name: "2 bloqueios" });
+    await expect(relatorio.getByRole("listitem")).toHaveCount(2);
+    await expect(relatorio.getByText("Treinamento Agenda Verde")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await cadeado.press("Enter");
+    await expect(relatorio.getByRole("list", { name: "Relatório de bloqueios" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cadeado).toBeFocused();
+    if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await filtro.hover();
+      await cadeado.hover();
+      await expect(relatorio).toBeVisible();
+      await page.screenshot({ path: info.outputPath("semana-relatorio-bloqueios.png") });
+    }
+    await filtro.click();
+    await page.getByRole("checkbox", { name: "Todas as agendas" }).check();
+    await page.keyboard.press("Escape");
+    await expect(cadeado).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Seleção de agendas" }).getByRole("listitem")).toHaveCount(2);
+    const cards = dia.getByRole("button", { name: /Bloqueio · 13:15–14:45/ });
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveCSS("height", "90px");
+    const escala = page.getByLabel("Escala de horas");
+    await expect(escala.getByText("13:00")).toBeVisible();
+    await expect(escala.getByText("13:30")).toHaveCount(0);
+    const cartao = cards.first();
+    await cartao.scrollIntoViewIfNeeded();
+    const previa = page.getByRole("tooltip");
+    await cartao.focus();
+    await expect(previa).toContainText("Treinamento Agenda Azul");
+    await page.keyboard.press("Escape");
+    await expect(previa).toHaveCount(0);
+    await cartao.hover();
+    await expect(previa).toContainText("10/06/2030 13:15 às 14:45");
+  } finally {
+    await db.$client.end({ timeout: 2 });
+  }
+});
 
 test("02/RN-AG-008: mostra o compromisso legado fora da grade operacional", async ({ page }, info) => {
   const { unidade, conta } = await prepararConta(page);
@@ -313,7 +382,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     await expect(page.getByLabel("Data inicial", { exact: true })).toHaveValue(diaAgendado);
     await expect(page.getByLabel("Data final", { exact: true })).toHaveValue(diaAgendado);
     if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
-      await page.getByRole("button", { name: "Expandir legenda" }).click();
+      await page.getByText("Legenda", { exact: true }).click();
       for (const [nome, width, height] of [["desktop", 1440, 900], ["tablet", 820, 900], ["celular", 390, 844]] as const) {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ colorScheme: nome === "tablet" ? "dark" : "light", reducedMotion: "reduce" });

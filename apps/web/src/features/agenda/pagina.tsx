@@ -46,7 +46,8 @@ import {
   type Visao,
 } from "./calendario/dias";
 import { CampoDataAgenda } from "./calendario/campo-data";
-import { CorDaAgenda, GradeAgenda, LegendaAgenda } from "./calendario/grade";
+import { GradeAgenda, LegendaAgenda } from "./calendario/grade";
+import { CorDaAgenda } from "./calendario/cor-da-agenda";
 import { FiltroSelecao } from "./filtro-selecao";
 import {
   classeSelect,
@@ -80,7 +81,6 @@ type Filtros = {
   fim?: string;
   horaInicio?: string;
   horaFim?: string;
-  estadoId?: string;
   profissionalId?: string;
 };
 const visoes: Record<Visao, string> = {
@@ -544,11 +544,10 @@ export function PaginaAgenda({
                   {filtroAgenda}
                 </>
               )}
-              <fieldset
+              <div
                 key={buscaVersao}
                 className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2"
               >
-                <legend className="mb-1 text-xs font-semibold">Período</legend>
                 <CampoDataAgenda
                   rotulo="Data inicial"
                   valor={filtros.inicio}
@@ -559,82 +558,80 @@ export function PaginaAgenda({
                   valor={filtros.fim}
                   alterar={(valor) => atualizarFiltro("fim", valor)}
                 />
-              </fieldset>
+              </div>
               {listagem && filtroAgenda}
-              <details className="sm:col-span-2 xl:col-span-4">
-                <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
-                  Filtros avançados
-                </summary>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {!listagem ? (
+              {listagem ? (
+                <details className="sm:col-span-2 xl:col-span-4">
+                  <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                    Filtros avançados
+                  </summary>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <Label className="grid gap-1">
-                      Estado
+                      Hora inicial
+                      <Input
+                        type="time"
+                        value={filtros.horaInicio ?? ""}
+                        onChange={(e) =>
+                          atualizarFiltro("horaInicio", e.target.value)
+                        }
+                      />
+                    </Label>
+                    <Label className="grid gap-1">
+                      Hora final
+                      <Input
+                        type="time"
+                        value={filtros.horaFim ?? ""}
+                        onChange={(e) =>
+                          atualizarFiltro("horaFim", e.target.value)
+                        }
+                      />
+                    </Label>
+
+                    <Label className="grid gap-1">
+                      Profissional
                       <select
                         className={classeSelect}
-                        value={filtros.estadoId ?? ""}
+                        value={filtros.profissionalId ?? ""}
                         onChange={(e) =>
-                          atualizarFiltro("estadoId", e.target.value)
+                          atualizarFiltro("profissionalId", e.target.value)
                         }
                       >
                         <option value="">Todos</option>
-                        {opcoesAtuais.estados.map((e) => (
-                          <option key={e.id} value={e.id}>
-                            {e.nome}
+                        {[
+                          ...new Map(
+                            opcoesAtuais.agendas.map((a) => [
+                              a.agenda.profissionalId,
+                              a.profissional,
+                            ]),
+                          ).entries(),
+                        ].map(([id, nome]) => (
+                          <option key={id} value={id}>
+                            {nome}
                           </option>
                         ))}
                       </select>
                     </Label>
-                  ) : (
-                    <>
-                      <Label className="grid gap-1">
-                        Hora inicial
-                        <Input
-                          type="time"
-                          value={filtros.horaInicio ?? ""}
-                          onChange={(e) =>
-                            atualizarFiltro("horaInicio", e.target.value)
-                          }
-                        />
-                      </Label>
-                      <Label className="grid gap-1">
-                        Hora final
-                        <Input
-                          type="time"
-                          value={filtros.horaFim ?? ""}
-                          onChange={(e) =>
-                            atualizarFiltro("horaFim", e.target.value)
-                          }
-                        />
-                      </Label>
-
-                      <Label className="grid gap-1">
-                        Profissional
-                        <select
-                          className={classeSelect}
-                          value={filtros.profissionalId ?? ""}
-                          onChange={(e) =>
-                            atualizarFiltro("profissionalId", e.target.value)
-                          }
-                        >
-                          <option value="">Todos</option>
-                          {[
-                            ...new Map(
-                              opcoesAtuais.agendas.map((a) => [
-                                a.agenda.profissionalId,
-                                a.profissional,
-                              ]),
-                            ).entries(),
-                          ].map(([id, nome]) => (
-                            <option key={id} value={id}>
-                              {nome}
-                            </option>
-                          ))}
-                        </select>
-                      </Label>
-                    </>
-                  )}
-                </div>
-              </details>
+                  </div>
+                </details>
+              ) : (
+                <details
+                  className="sm:col-span-2 xl:col-span-4"
+                  open={legenda}
+                  onToggle={(evento) => {
+                    const aberta = evento.currentTarget.open;
+                    setLegenda(aberta);
+                    localStorage.setItem(
+                      "curciol_agenda_legenda",
+                      String(aberta),
+                    );
+                  }}
+                >
+                  <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                    Legenda
+                  </summary>
+                  <LegendaAgenda estados={opcoesAtuais.estados} />
+                </details>
+              )}
             </div>
             {listagem ? (
               <EstadoAgenda consulta={consultaLista}>
@@ -679,26 +676,6 @@ export function PaginaAgenda({
               </EstadoAgenda>
             ) : (
               <>
-                <div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={legenda}
-                    aria-controls="agenda-legenda"
-                    onClick={() => {
-                      setLegenda(!legenda);
-                      localStorage.setItem(
-                        "curciol_agenda_legenda",
-                        String(!legenda),
-                      );
-                    }}
-                  >
-                    {legenda ? "Recolher legenda" : "Expandir legenda"}
-                  </Button>
-                  <div id="agenda-legenda" hidden={!legenda}>
-                    <LegendaAgenda estados={opcoesAtuais.estados} />
-                  </div>
-                </div>
                 <nav
                   className="grid items-center gap-2 rounded-lg border border-border bg-card p-2 xl:grid-cols-[1fr_auto_1fr]"
                   aria-label="Controles do calendário"

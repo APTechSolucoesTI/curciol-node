@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  guiasDeHora,
+  posicionarFaixa,
+} from "../src/features/agenda/calendario/horarios-grade";
+import {
   diasDaGrade,
   converterDataDoFiltro,
   periodoDaGrade,
@@ -7,6 +11,21 @@ import {
 } from "../src/features/agenda/calendario/dias";
 
 describe("períodos da agenda", () => {
+  it("marca só horas cheias e mantém a posição proporcional de cada minuto", () => {
+    expect(guiasDeHora(480, 660)).toEqual([480, 540, 600]);
+    expect(posicionarFaixa({ inicio: 510, fim: 570 }, 480, 660)).toEqual({
+      top: 30,
+      height: 60,
+    });
+    expect(posicionarFaixa({ inicio: 553, fim: 568 }, 480, 660)).toEqual({
+      top: 73,
+      height: 15,
+    });
+    expect(posicionarFaixa({ inicio: 460, fim: 510 }, 480, 660)).toEqual({
+      top: 0,
+      height: 30,
+    });
+  });
   it("interpreta dia antes de mês e rejeita datas que não existem", () => {
     expect(converterDataDoFiltro("09/12/2026")).toBe("2026-12-09");
     expect(converterDataDoFiltro("29/02/2028")).toBe("2028-02-29");

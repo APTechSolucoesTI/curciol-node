@@ -8,11 +8,20 @@ import {
   inicioDoDiaSP,
   somarDiasEmSP,
 } from "@curciol/shared/datas";
-import { EmptyState, cn } from "@curciol/ui";
+import {
+  EmptyState,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  cn,
+} from "@curciol/ui";
 import { CircleAlert, LockKeyhole } from "lucide-react";
 import type { CSSProperties } from "react";
 import { tituloPeriodo, type Calendario, type TipoPeriodo } from "../dados";
 import type { Visao } from "./dias";
+import { CorDaAgenda, corValida } from "./cor-da-agenda";
+import { guiasDeHora, posicionarFaixa } from "./horarios-grade";
+import { BloqueiosDoDia, horarioDoResumo, LinhaResumo } from "./resumo-evento";
 type Evento = {
   id: string;
   agendaId: string;
@@ -26,10 +35,16 @@ type Evento = {
   procedimentos?: string[];
   online?: boolean;
   cadastroIncompleto?: boolean;
+  agenda?: string;
+  profissional?: string;
+  observacao?: string | null;
 };
 type Faixa = { inicio: number; fim: number };
 
 function eventosDosDados(dados: Calendario): Evento[] {
+  const agendas = new Map(
+    dados.agendas.map(({ agenda }) => [agenda.id, agenda]),
+  );
   const agendamentos = dados.itens.flatMap((item) => {
     const r = item.registro;
     const evento: Evento = {
@@ -44,6 +59,9 @@ function eventosDosDados(dados: Calendario): Evento[] {
       corAgenda: item.corAgenda,
       procedimentos: item.procedimentosCalendario,
       online: r.online,
+      agenda: item.agenda,
+      profissional: item.profissional,
+      observacao: r.observacao,
       cadastroIncompleto: item.cadastroIncompleto,
     };
     const convidados = dados.convidados
@@ -51,6 +69,8 @@ function eventosDosDados(dados: Calendario): Evento[] {
       .map(({ agendaId }) => ({
         ...evento,
         agendaId,
+        agenda: agendas.get(agendaId)?.nome ?? evento.agenda,
+        corAgenda: agendas.get(agendaId)?.cor ?? evento.corAgenda,
         titulo: item.cliente + " · Convidado por " + item.profissional,
       }));
     return [evento, ...convidados];
@@ -65,7 +85,9 @@ function eventosDosDados(dados: Calendario): Evento[] {
         fim: r.dtFinal,
         tipo: "compromisso",
         titulo: agendaId === r.agendaId ? tipo : `${tipo} · Agenda convidada`,
-        estado: r.observacao ?? undefined,
+        agenda: agendas.get(agendaId)?.nome,
+        corAgenda: agendas.get(agendaId)?.cor,
+        observacao: r.observacao,
       })),
     ),
     ...dados.bloqueios.map((r): Evento => ({
@@ -75,7 +97,9 @@ function eventosDosDados(dados: Calendario): Evento[] {
       fim: r.dtFinal,
       tipo: "bloqueio",
       titulo: "Bloqueio",
-      estado: r.observacao ?? undefined,
+      agenda: agendas.get(r.agendaId)?.nome,
+      corAgenda: agendas.get(r.agendaId)?.cor,
+      observacao: r.observacao,
     })),
     ...dados.excecoes.map((r): Evento => ({
       id: r.id,
@@ -84,7 +108,9 @@ function eventosDosDados(dados: Calendario): Evento[] {
       fim: r.dtFinal,
       tipo: "excecao",
       titulo: "Exceção",
-      estado: r.observacao ?? undefined,
+      agenda: agendas.get(r.agendaId)?.nome,
+      corAgenda: agendas.get(r.agendaId)?.cor,
+      observacao: r.observacao,
     })),
   ];
 }
@@ -97,19 +123,6 @@ const estiloEvento = {
   bloqueio: "border-border bg-muted text-muted-foreground " + listras,
   excecao: "border-dotted border-success bg-success/10 text-foreground",
 };
-
-const corValida = (cor?: string | null) =>
-  cor && /^#[0-9a-f]{6}$/i.test(cor) ? cor : undefined;
-
-export function CorDaAgenda({ cor }: { cor?: string | null }) {
-  return (
-    <span
-      aria-hidden
-      className="inline-block size-2.5 shrink-0 rounded-sm border border-foreground/40 bg-primary"
-      style={{ backgroundColor: corValida(cor) }}
-    />
-  );
-}
 
 function CorDoEstado({ cor }: { cor?: string }) {
   return (
@@ -127,7 +140,7 @@ export function LegendaAgenda({
   estados: { id: string; nome: string; cor?: string; codigo?: string }[];
 }) {
   return (
-    <div className="grid gap-3 rounded-lg border border-border bg-card p-3 text-xs lg:grid-cols-2">
+    <div className="mt-2 grid gap-3 border-t border-border px-2 pt-3 text-xs lg:grid-cols-2">
       <div>
         <h3 className="mb-2 font-semibold">Estados do agendamento</h3>
         <ul className="flex flex-wrap gap-x-3 gap-y-2">
@@ -183,11 +196,11 @@ export function LegendaAgenda({
 function Cartao({
   evento,
   abrir,
-  cor,
+  naGrade = false,
 }: {
   evento: Evento;
   abrir: (id: string, tipo: Evento["tipo"]) => void;
-  cor?: string | null;
+  naGrade?: boolean;
 }) {
   const resumo = [
     evento.titulo,
@@ -204,48 +217,89 @@ function Cartao({
     .filter(Boolean)
     .join(" · ");
   return (
-    <button
-      type="button"
-      onClick={() => abrir(evento.id, evento.tipo)}
-      title={resumo}
-      aria-label={resumo}
-      className={cn(
-        "w-full rounded border border-s-[3px] p-1 text-left text-xs leading-tight focus-visible:outline-2 focus-visible:outline-ring",
-        estiloEvento[evento.tipo],
-        evento.cadastroIncompleto && "border-destructive",
-      )}
-      style={{
-        borderInlineStartColor: corValida(cor ?? evento.corAgenda),
-      }}
-    >
-      <span className="block break-words font-semibold">
-        {evento.titulo}
-        {evento.cadastroIncompleto && (
-          <>
-            <CircleAlert
-              className="ml-1 inline size-3 text-destructive"
-              aria-hidden
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => abrir(evento.id, evento.tipo)}
+          aria-label={resumo}
+          className={cn(
+            "w-full rounded border border-s-[3px] p-1 text-left text-xs leading-tight focus-visible:outline-2 focus-visible:outline-ring",
+            estiloEvento[evento.tipo],
+            evento.cadastroIncompleto && "border-destructive",
+            naGrade &&
+              "flex h-full min-h-0 flex-col overflow-hidden outline-offset-[-2px]",
+          )}
+          style={{
+            borderInlineStartColor: corValida(evento.corAgenda),
+          }}
+        >
+          <span className="block max-w-full truncate font-semibold">
+            {evento.titulo}
+            {evento.cadastroIncompleto && (
+              <>
+                <CircleAlert
+                  className="ml-1 inline size-3 text-destructive"
+                  aria-hidden
+                />
+                <span className="sr-only"> · Cadastro incompleto</span>
+              </>
+            )}
+          </span>
+          <span className="block font-mono tabular-nums">
+            {horaEmSP(evento.inicio)}–{horaEmSP(evento.fim)}
+          </span>
+          {evento.estado && (
+            <span className="flex items-center gap-1 break-words">
+              {evento.tipo === "agendamento" && (
+                <CorDoEstado cor={evento.cor} />
+              )}
+              {evento.estado}
+              {evento.online ? " · Online" : ""}
+            </span>
+          )}
+          {Boolean(evento.procedimentos?.length) && (
+            <span className="block truncate text-muted-foreground">
+              {evento.procedimentos?.join(", ")}
+            </span>
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="right"
+        className="w-72 max-w-[calc(100vw-2rem)] overflow-hidden border-border p-0"
+      >
+        <p className="border-b border-border bg-muted px-3 py-2 font-semibold">
+          {evento.tipo === "agendamento"
+            ? "Agendamento"
+            : tituloPeriodo(evento.tipo)}
+        </p>
+        <dl className="space-y-1.5 px-3 py-2">
+          <LinhaResumo
+            titulo="Horário"
+            valor={horarioDoResumo(evento.inicio, evento.fim)}
+          />
+          <LinhaResumo
+            titulo={evento.tipo === "agendamento" ? "Cliente" : "Tipo"}
+            valor={evento.titulo}
+          />
+          <LinhaResumo titulo="Agenda" valor={evento.agenda} />
+          <LinhaResumo titulo="Profissional" valor={evento.profissional} />
+          {evento.tipo === "agendamento" && (
+            <LinhaResumo
+              titulo="Atendimento"
+              valor={evento.online ? "Online" : "Presencial"}
             />
-            <span className="sr-only"> · Cadastro incompleto</span>
-          </>
-        )}
-      </span>
-      <span className="block font-mono tabular-nums">
-        {horaEmSP(evento.inicio)}–{horaEmSP(evento.fim)}
-      </span>
-      {evento.estado && (
-        <span className="flex items-center gap-1 break-words">
-          {evento.tipo === "agendamento" && <CorDoEstado cor={evento.cor} />}
-          {evento.estado}
-          {evento.online ? " · Online" : ""}
-        </span>
-      )}
-      {Boolean(evento.procedimentos?.length) && (
-        <span className="block truncate text-muted-foreground">
-          {evento.procedimentos?.join(", ")}
-        </span>
-      )}
-    </button>
+          )}
+          <LinhaResumo
+            titulo="Procedimentos"
+            valor={evento.procedimentos?.join(", ")}
+          />
+          <LinhaResumo titulo="Estado" valor={evento.estado} />
+          <LinhaResumo titulo="Observação" valor={evento.observacao} />
+        </dl>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -325,16 +379,12 @@ function recortar(faixa: Faixa, cortes: Faixa[]) {
   );
 }
 
-const prioridade = { agendamento: 1, compromisso: 2, bloqueio: 3, excecao: 5 };
-const alturaHorario = 56;
-
 function LinhaDoDia({
   eventos,
   agendas,
   dia,
   inicio,
   fim,
-  passo,
   abrir,
 }: {
   eventos: Evento[];
@@ -342,57 +392,27 @@ function LinhaDoDia({
   dia: string;
   inicio: number;
   fim: number;
-  passo: number;
   abrir: (id: string, tipo: Evento["tipo"]) => void;
 }) {
   const primeiro = inicioDoDiaSP(dia);
   const final = somarDiasEmSP(primeiro, 1);
-  const altura = Math.ceil((fim - inicio) / passo) * alturaHorario;
-  const encaixe = (faixa: Faixa) => {
-    const topo = Math.max(inicio, faixa.inicio);
-    const base = Math.min(fim, faixa.fim);
-    if (base <= topo) return null;
-    return {
-      top: ((topo - inicio) / passo) * alturaHorario,
-      height: ((base - topo) / passo) * alturaHorario,
-    };
-  };
-  const guias = Array.from(
-    { length: Math.ceil((fim - inicio) / passo) },
-    (_, i) => inicio + i * passo,
-  );
+  const altura = fim - inicio;
+  const encaixe = (faixa: Faixa) => posicionarFaixa(faixa, inicio, fim);
+  const guias = guiasDeHora(inicio, fim);
   const faixas = agendas.length ? agendas : [undefined];
   return (
     <div
       className="grid"
       style={{
-        gridTemplateColumns: `3.2rem repeat(${faixas.length}, minmax(0, 1fr))`,
+        gridTemplateColumns: "repeat(" + faixas.length + ", minmax(0, 1fr))",
       }}
     >
-      <div
-        aria-hidden
-        className="border-r border-border bg-muted/30 text-right text-[11px] tabular-nums text-muted-foreground"
-      >
-        {guias.map((valor) => (
-          <div
-            className="border-b border-border/60 pr-1"
-            style={{ height: alturaHorario }}
-            key={valor}
-          >
-            {rotuloMinutos(valor)}
-          </div>
-        ))}
-      </div>
       {faixas.map((a) => {
         const config = a?.agenda;
         const itens = eventos
-          .filter(
-            (item) =>
-              (!config || item.agendaId === config.id) &&
-              !(item.tipo === "bloqueio" && !config),
-          )
+          .filter((item) => !config || item.agendaId === config.id)
           .map((item) => ({
-            ...item,
+            evento: item,
             ...faixaDoEvento(item, primeiro, final),
           }));
         const diaSemana = diaDaSemanaEmSP(dia).numero;
@@ -419,7 +439,9 @@ function LinhaDoDia({
                 },
               ]
             : [];
-        const excecoes = itens.filter((item) => item.tipo === "excecao");
+        const excecoes = itens.filter(
+          ({ evento }) => evento.tipo === "excecao",
+        );
         return (
           <div
             className="relative min-w-0 border-r border-border/60"
@@ -430,10 +452,11 @@ function LinhaDoDia({
             <div className="absolute inset-0" aria-hidden>
               {guias.map((valor) => (
                 <div
-                  className="border-b border-border/50"
-                  style={{ height: alturaHorario }}
+                  className="relative h-[60px] border-b border-border/70"
                   key={valor}
-                />
+                >
+                  <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-border/60" />
+                </div>
               ))}
             </div>
             {[...semAtendimento, ...pausa].flatMap((b) =>
@@ -443,7 +466,7 @@ function LinhaDoDia({
                 return (
                   <div
                     className={cn(
-                      "absolute inset-x-0 z-[4] overflow-hidden border border-dashed border-border bg-muted px-1 text-xs text-muted-foreground",
+                      "absolute inset-x-0 overflow-hidden border border-dashed border-border bg-muted px-1 text-xs text-muted-foreground",
                       listras,
                     )}
                     style={posicao}
@@ -454,64 +477,29 @@ function LinhaDoDia({
                 );
               }),
             )}
-            {colunasSimultaneas(
-              itens.filter(({ tipo }) => tipo === "agendamento"),
-            )
-              .concat(
-                itens
-                  .filter(({ tipo }) => tipo !== "agendamento")
-                  .map((item) => ({ item, coluna: 0, total: 1 })),
-              )
-              .flatMap(({ item, coluna, total }) => {
-                const cortes = itens.filter(
-                  (outro) =>
-                    outro.agendaId === item.agendaId &&
-                    prioridade[outro.tipo] > prioridade[item.tipo] &&
-                    (outro.tipo !== "excecao" || item.tipo === "bloqueio"),
-                );
-                const fundos =
-                  item.tipo === "excecao"
-                    ? []
-                    : [...semAtendimento, ...pausa].flatMap((b) =>
-                        recortar(b, excecoes),
-                      );
-                return recortar(item, [...cortes, ...fundos]).map((faixa) => {
-                  const posicao = encaixe(faixa);
-                  if (!posicao) return null;
-                  const original = eventos.find(
-                    (e) =>
-                      e.tipo === item.tipo &&
-                      e.id === item.id &&
-                      e.agendaId === item.agendaId,
-                  )!;
-                  return (
-                    <div
-                      key={
-                        item.tipo +
-                        "-" +
-                        item.id +
-                        "-" +
-                        item.agendaId +
-                        "-" +
-                        faixa.inicio
-                      }
-                      className="absolute min-h-6 overflow-hidden px-0.5 focus-within:z-10"
-                      style={{
-                        ...posicao,
-                        zIndex: prioridade[item.tipo],
-                        insetInlineStart: `${(coluna * 100) / total}%`,
-                        width: `${100 / total}%`,
-                      }}
-                    >
-                      <Cartao
-                        evento={original}
-                        abrir={abrir}
-                        cor={config?.cor}
-                      />
-                    </div>
-                  );
-                });
-              })}
+            {colunasSimultaneas(itens).map(({ item, coluna, total }) => {
+              const posicao = encaixe(item);
+              if (!posicao) return null;
+              return (
+                <div
+                  key={
+                    item.evento.tipo +
+                    "-" +
+                    item.evento.id +
+                    "-" +
+                    item.evento.agendaId
+                  }
+                  className="absolute z-[2] overflow-hidden px-0.5 focus-within:z-[3]"
+                  style={{
+                    ...posicao,
+                    insetInlineStart: (coluna * 100) / total + "%",
+                    width: 100 / total + "%",
+                  }}
+                >
+                  <Cartao evento={item.evento} abrir={abrir} naGrade />
+                </div>
+              );
+            })}
           </div>
         );
       })}
@@ -535,18 +523,32 @@ export function GradeAgenda({
   if (!dados.agendas.length)
     return <EmptyState title="Nenhuma agenda disponível" />;
   const eventos = eventosDosDados(dados);
-  const cores = new Map(
-    dados.agendas.map(({ agenda }) => [agenda.id, agenda.cor]),
-  );
   const selecionadas = new Set(dados.selecionadas);
   const hoje = dataISOEmSP(new Date());
+  function eventosVisiveis(dia: string) {
+    return eventosDoDia(eventos, dia).filter(
+      (evento) => !selecionadas.size || selecionadas.has(evento.agendaId),
+    );
+  }
+  function resumoBloqueios(listados: Evento[], dia: string) {
+    const bloqueios = !selecionadas.size
+      ? listados.filter(({ tipo }) => tipo === "bloqueio")
+      : [];
+    return bloqueios.length ? (
+      <BloqueiosDoDia
+        bloqueios={bloqueios}
+        dia={dia}
+        abrir={(id) => abrir(id, "bloqueio")}
+      />
+    ) : null;
+  }
+  const exibirCartao = ({ tipo }: Evento) =>
+    tipo !== "bloqueio" || selecionadas.size > 0;
   if (visao === "agenda") {
     const grupos = dias
       .map((dia) => ({
         dia,
-        eventos: eventosDoDia(eventos, dia).filter(
-          (evento) => !selecionadas.size || selecionadas.has(evento.agendaId),
-        ),
+        eventos: eventosVisiveis(dia),
       }))
       .filter(({ eventos }) => eventos.length);
     return grupos.length ? (
@@ -558,17 +560,14 @@ export function GradeAgenda({
       >
         {grupos.map(({ dia, eventos }) => (
           <section key={dia} aria-label={formatarBR(dia)}>
-            <h3 className="mb-2 border-b border-border pb-1 text-sm font-semibold capitalize">
+            <h3 className="mb-2 flex items-center gap-2 border-b border-border pb-1 text-sm font-semibold capitalize">
               {diaDaSemanaEmSP(dia).nome} · {formatarBR(dia)}
+              {resumoBloqueios(eventos, dia)}
             </h3>
             <ul className="grid gap-1">
-              {eventos.map((evento) => (
+              {eventos.filter(exibirCartao).map((evento) => (
                 <li key={`${evento.tipo}-${evento.id}-${evento.agendaId}`}>
-                  <Cartao
-                    evento={evento}
-                    abrir={abrir}
-                    cor={cores.get(evento.agendaId)}
-                  />
+                  <Cartao evento={evento} abrir={abrir} />
                 </li>
               ))}
             </ul>
@@ -582,10 +581,6 @@ export function GradeAgenda({
   const agendasFiltradas = dados.agendas.filter(({ agenda }) =>
     selecionadas.has(agenda.id),
   );
-  const passo =
-    agendasFiltradas.length === 1
-      ? Math.min(30, Math.max(5, agendasFiltradas[0].agenda.duracao))
-      : 30;
   let inicioVisivel = agendasFiltradas.length
     ? Math.min(
         ...agendasFiltradas.map(({ agenda }) => minutos(agenda.horarioInicial)),
@@ -596,7 +591,7 @@ export function GradeAgenda({
         ...agendasFiltradas.map(({ agenda }) => minutos(agenda.horarioFinal)),
       )
     : 1380;
-  for (const evento of eventos) {
+  for (const evento of eventos.filter(exibirCartao)) {
     inicioVisivel = Math.min(
       inicioVisivel,
       dataISOEmSP(evento.inicio) === dataISOEmSP(evento.fim)
@@ -610,14 +605,16 @@ export function GradeAgenda({
         : 1440,
     );
   }
-  inicioVisivel = Math.floor(inicioVisivel / passo) * passo;
-  fimVisivel = Math.min(1440, Math.ceil(fimVisivel / passo) * passo);
+  inicioVisivel = Math.floor(inicioVisivel / 60) * 60;
+  fimVisivel = Math.min(1440, Math.ceil(fimVisivel / 60) * 60);
   const colunas = visao === "dia" ? 1 : Math.min(dias.length, 7);
   const largura =
     visao === "mes" ? 8 : 9 + 6 * Math.max(0, agendasFiltradas.length - 1);
   const grade = {
     "--dias": colunas,
-    gridTemplateColumns: `repeat(var(--dias), minmax(${largura}rem, 1fr))`,
+    gridTemplateColumns:
+      (visao === "mes" ? "" : "3.25rem ") +
+      `repeat(var(--dias), minmax(${largura}rem, 1fr))`,
   } as CSSProperties;
   return (
     <div
@@ -626,86 +623,93 @@ export function GradeAgenda({
       aria-label="Calendário da agenda"
       tabIndex={0}
     >
-      <div className="grid divide-x divide-y divide-border" style={grade}>
+      <div className="grid" style={grade}>
+        {visao !== "mes" && (
+          <div
+            className="sticky left-0 z-[7] border-r border-border bg-card"
+            aria-label="Escala de horas"
+          >
+            <div
+              className="sticky top-0 h-11 border-b border-border bg-muted lg:h-9"
+              aria-hidden
+            />
+            {guiasDeHora(inicioVisivel, fimVisivel).map((hora) => (
+              <div
+                key={hora}
+                className="h-[60px] border-b border-border/70 pr-1 text-right text-xs tabular-nums text-muted-foreground"
+              >
+                {rotuloMinutos(hora)}
+              </div>
+            ))}
+          </div>
+        )}
         {dias.map((dia) => {
-          const listados = eventosDoDia(eventos, dia).filter(
-            (evento) => !selecionadas.size || selecionadas.has(evento.agendaId),
-          );
-          const faixa = dados.agendas.filter(({ agenda }) =>
-            selecionadas.has(agenda.id),
-          );
-          const numero = diaDaSemanaEmSP(dia).numero;
-          const fundos = faixa.flatMap(({ agenda }) => {
-            if (agenda.dias.length && !agenda.dias.includes(numero))
-              return [
-                {
-                  id: agenda.id,
-                  rotulo: "Não atende",
-                  horas:
-                    agenda.horarioInicial.slice(0, 5) +
-                    "–" +
-                    agenda.horarioFinal.slice(0, 5),
-                },
-              ];
-            return agenda.horarioInicioIntervalo && agenda.horarioFimIntervalo
-              ? [
-                  {
-                    id: agenda.id,
-                    rotulo: "Intervalo",
-                    horas:
-                      agenda.horarioInicioIntervalo.slice(0, 5) +
-                      "–" +
-                      agenda.horarioFimIntervalo.slice(0, 5),
-                  },
-                ]
+          const listados = eventosVisiveis(dia);
+          const cartoes = listados.filter(exibirCartao);
+          const { numero, nome } = diaDaSemanaEmSP(dia);
+          const fundos =
+            visao === "mes"
+              ? agendasFiltradas.flatMap(({ agenda }) => {
+                  if (agenda.dias.length && !agenda.dias.includes(numero))
+                    return [
+                      {
+                        id: agenda.id,
+                        rotulo: "Não atende",
+                        horas:
+                          agenda.horarioInicial.slice(0, 5) +
+                          "–" +
+                          agenda.horarioFinal.slice(0, 5),
+                      },
+                    ];
+                  return agenda.horarioInicioIntervalo &&
+                    agenda.horarioFimIntervalo
+                    ? [
+                        {
+                          id: agenda.id,
+                          rotulo: "Intervalo",
+                          horas:
+                            agenda.horarioInicioIntervalo.slice(0, 5) +
+                            "–" +
+                            agenda.horarioFimIntervalo.slice(0, 5),
+                        },
+                      ]
+                    : [];
+                })
               : [];
-          });
           return (
             <section
               key={dia}
               aria-label={formatarBR(dia)}
               className={cn(
-                "min-w-0",
+                "min-w-0 border-r border-border",
                 visao === "mes" ? "min-h-32" : "min-h-44",
               )}
             >
               <h3
                 className={cn(
-                  "sticky top-0 z-[6] border-b border-border bg-muted px-2 py-2 text-xs font-semibold",
+                  "sticky top-0 z-[6] flex h-11 items-center gap-1 border-b border-border bg-muted px-2 text-xs font-semibold lg:h-9",
                   dia === hoje && "bg-accent text-accent-foreground",
                 )}
               >
-                <span className="capitalize">{diaDaSemanaEmSP(dia).nome}</span>{" "}
+                <span className="capitalize">
+                  {visao === "dia" ? nome : `${nome.slice(0, 3)}.`}
+                </span>{" "}
                 <time
                   dateTime={dia}
                   aria-current={dia === hoje ? "date" : undefined}
                 >
                   {formatarBR(dia).slice(0, 5)}
                 </time>
+                {resumoBloqueios(listados, dia)}
               </h3>
               {visao !== "mes" && (
                 <>
-                  {!selecionadas.size &&
-                    listados
-                      .filter((evento) => evento.tipo === "bloqueio")
-                      .map((evento) => (
-                        <button
-                          key={evento.id}
-                          type="button"
-                          onClick={() => abrir(evento.id, "bloqueio")}
-                          aria-label={"Bloqueio " + horaEmSP(evento.inicio)}
-                          className="p-2 focus-visible:outline-2 focus-visible:outline-ring"
-                        >
-                          <LockKeyhole size={16} aria-hidden />
-                        </button>
-                      ))}
                   <LinhaDoDia
-                    eventos={listados}
+                    eventos={cartoes}
                     agendas={agendasFiltradas}
                     dia={dia}
                     inicio={inicioVisivel}
                     fim={fimVisivel}
-                    passo={passo}
                     abrir={abrir}
                   />
                 </>
@@ -723,40 +727,23 @@ export function GradeAgenda({
                       {rotulo} · {horas}
                     </p>
                   ))}
-                  {listados.slice(0, 3).map((evento) =>
-                    evento.tipo === "bloqueio" && !selecionadas.size ? (
-                      <button
-                        type="button"
-                        key={evento.tipo + evento.id}
-                        onClick={() => abrir(evento.id, "bloqueio")}
-                        aria-label={
-                          tituloPeriodo("bloqueio") +
-                          " " +
-                          horaEmSP(evento.inicio)
-                        }
-                        className="min-h-8 justify-self-start rounded p-1 focus-visible:ring-ring"
-                      >
-                        <LockKeyhole size={16} aria-hidden />
-                      </button>
-                    ) : (
-                      <Cartao
-                        key={
-                          evento.tipo + "-" + evento.id + "-" + evento.agendaId
-                        }
-                        evento={evento}
-                        abrir={abrir}
-                        cor={cores.get(evento.agendaId)}
-                      />
-                    ),
-                  )}
-                  {listados.length > 3 && (
+                  {cartoes.slice(0, 3).map((evento) => (
+                    <Cartao
+                      key={
+                        evento.tipo + "-" + evento.id + "-" + evento.agendaId
+                      }
+                      evento={evento}
+                      abrir={abrir}
+                    />
+                  ))}
+                  {cartoes.length > 3 && (
                     <button
                       type="button"
                       onClick={() => abrirDia(dia)}
                       className="min-h-11 rounded px-1 text-left text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8"
-                      aria-label={`Ver mais ${listados.length - 3} eventos de ${formatarBR(dia)}`}
+                      aria-label={`Ver mais ${cartoes.length - 3} eventos de ${formatarBR(dia)}`}
                     >
-                      +{listados.length - 3} eventos
+                      +{cartoes.length - 3} eventos
                     </button>
                   )}
                 </div>

@@ -12,6 +12,9 @@ import {
 import { ChevronDown, X } from "lucide-react";
 import { useState } from "react";
 import { EstadoAgenda, useAgenda, type Opcao, type Opcoes } from "./dados";
+import { CorDaAgenda } from "./calendario/cor-da-agenda";
+
+type OpcaoFiltro = Opcao & { cor?: string | null };
 
 const normalizar = (texto: string) =>
   texto
@@ -27,9 +30,9 @@ export function FiltroSelecao({
   versao,
 }: {
   rotulo: string;
-  selecionados: Opcao[];
-  alterar: (opcoes: Opcao[]) => void;
-  opcoes?: Opcao[];
+  selecionados: OpcaoFiltro[];
+  alterar: (opcoes: OpcaoFiltro[]) => void;
+  opcoes?: OpcaoFiltro[];
   versao: number;
 }) {
   const [busca, setBusca] = useState("");
@@ -46,7 +49,11 @@ export function FiltroSelecao({
     else if (opcoes || selecionados.length < 50)
       alterar([...selecionados, opcao]);
   }
-  function resultados(itens: Opcao[]) {
+  const todas = Boolean(
+    opcoes?.length &&
+    opcoes.every(({ id }) => selecionados.some((opcao) => opcao.id === id)),
+  );
+  function resultados(itens: OpcaoFiltro[]) {
     return itens.length ? (
       <div className="max-h-56 overflow-auto">
         {itens.map((opcao) => {
@@ -61,6 +68,7 @@ export function FiltroSelecao({
                 onCheckedChange={() => alternar(opcao)}
                 disabled={!opcoes && !marcada && selecionados.length >= 50}
               />
+              {opcoes && <CorDaAgenda cor={opcao.cor} />}
               <span>{opcao.nome}</span>
             </Label>
           );
@@ -71,7 +79,8 @@ export function FiltroSelecao({
     );
   }
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 space-y-1">
+      <p className="text-sm font-medium">{rotulo}</p>
       <Popover
         open={aberto}
         onOpenChange={(valor) => {
@@ -86,7 +95,10 @@ export function FiltroSelecao({
             aria-label={`Filtrar ${rotulo.toLowerCase()}`}
           >
             <span>
-              {rotulo} · {selecionados.length || "Todos"}
+              {selecionados.length
+                ? selecionados.length +
+                  (selecionados.length === 1 ? " selecionado" : " selecionados")
+                : "Selecionar"}
             </span>
             <ChevronDown aria-hidden />
           </Button>
@@ -102,6 +114,18 @@ export function FiltroSelecao({
             placeholder={`Buscar ${rotulo.toLowerCase()}…`}
             delay={opcoes ? 0 : 350}
           />
+          {opcoes && (
+            <Label className="flex min-h-11 items-center gap-2 border-b border-border px-2 font-semibold lg:min-h-8">
+              <Checkbox
+                checked={
+                  todas ? true : selecionados.length ? "indeterminate" : false
+                }
+                disabled={!opcoes.length}
+                onCheckedChange={(marcado) => alterar(marcado ? opcoes : [])}
+              />
+              Todas as agendas
+            </Label>
+          )}
           {opcoes ? (
             resultados(
               opcoes.filter(({ nome }) =>
@@ -126,7 +150,7 @@ export function FiltroSelecao({
       </Popover>
       {selecionados.length > 0 && (
         <ul
-          className="flex flex-wrap gap-1"
+          className="grid gap-1"
           aria-label={`Seleção de ${rotulo.toLowerCase()}`}
         >
           {selecionados.map((opcao) => (
@@ -134,13 +158,16 @@ export function FiltroSelecao({
               <Button
                 size="sm"
                 variant="secondary"
-                className="min-h-11 max-w-full lg:min-h-7"
+                className="min-h-11 w-full min-w-0 justify-start lg:min-h-7"
                 onClick={() => alternar(opcao)}
                 aria-label={`Remover ${opcao.nome}`}
                 title={opcao.nome}
               >
-                <span className="truncate">{opcao.nome}</span>
-                <X aria-hidden />
+                {opcoes && <CorDaAgenda cor={opcao.cor} />}
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {opcao.nome}
+                </span>
+                <X className="shrink-0" aria-hidden />
               </Button>
             </li>
           ))}
