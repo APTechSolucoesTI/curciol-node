@@ -7,11 +7,6 @@ import type {
 import {
   Button,
   ConfigurableTable,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -24,6 +19,11 @@ import {
   TooltipTrigger,
   type ColunaDef,
   type TableQuery,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from "@curciol/ui";
 import { Eye, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,13 +46,17 @@ function semAcesso(erro: unknown) {
   );
 }
 
-export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigurarApchat?: boolean }) {
+export function EscritoriosLista({
+  podeConfigurarApchat = false,
+}: {
+  podeConfigurarApchat?: boolean;
+}) {
   const [dados, setDados] = useState<Listagem>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(true);
   const [consulta, setConsulta] = useState<TableQuery>({
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   });
   const [busca, setBusca] = useState("");
   const [versao, setVersao] = useState(0);
@@ -70,6 +74,8 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
       pageSize: String(pageSize),
     });
     if (busca.trim()) query.set("q", busca.trim());
+    for (const [chave, valor] of Object.entries(consulta.filters ?? {}))
+      query.set(chave, valor);
     if (sort && dir) {
       query.set("sort", sort);
       query.set("dir", dir);
@@ -104,6 +110,7 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
       {
         id: "nome",
         header: "Nome",
+        filtro: { tipo: "texto" },
         accessorKey: "nome",
         identificadora: true,
         cell: ({ row }) => (
@@ -121,6 +128,7 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
       {
         id: "cnpj",
         header: "CNPJ",
+        filtro: { tipo: "texto" },
         accessorKey: "cnpj",
         cell: ({ row }) => (
           <span className="whitespace-nowrap font-mono">
@@ -128,8 +136,18 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
           </span>
         ),
       },
-      { id: "codigo", header: "Código", accessorKey: "codigo" },
-      { id: "email", header: "E-mail", accessorKey: "email" },
+      {
+        id: "codigo",
+        header: "Código",
+        accessorKey: "codigo",
+        filtro: { tipo: "texto" },
+      },
+      {
+        id: "email",
+        header: "E-mail",
+        accessorKey: "email",
+        filtro: { tipo: "texto" },
+      },
       {
         id: "acoes",
         header: "Ações",
@@ -224,13 +242,13 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
           }
         />
       )}
-      <Dialog
+      <Sheet
         open={Boolean(selecao)}
         onOpenChange={(aberto) => {
           if (!aberto && !mutacao) setSelecao(undefined);
         }}
       >
-        <DialogContent
+        <SheetContent
           className="max-w-3xl"
           aria-busy={mutacao || undefined}
           onCloseAutoFocus={(evento) => {
@@ -241,20 +259,20 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
             )?.focus();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>
+          <SheetHeader>
+            <SheetTitle>
               {selecao === "novo"
                 ? "Novo escritório"
                 : podeEditar
                   ? "Editar escritório"
                   : "Visualizar escritório"}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               {selecao === "novo"
                 ? "Preencha os dados do novo escritório."
                 : "Dados cadastrais e integrações do escritório ativo."}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {selecao && (
             <Detalhe
               key={selecao}
@@ -271,8 +289,8 @@ export function EscritoriosLista({ podeConfigurarApchat = false }: { podeConfigu
               }}
             />
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

@@ -13,15 +13,15 @@ import {
 } from "@curciol/shared/processos";
 import {
   Badge,
+  StatusBadge,
   Button,
   EmptyState,
   Input,
-  Label,
   type ColunaDef,
 } from "@curciol/ui";
 import { Eye } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useState } from "react";
 import { SincronizacaoPublicacoes } from "../publicacoes/sincronizacao";
 import { FormularioTarefa } from "../tarefas/formulario";
 import { TarefasLista } from "../tarefas/lista";
@@ -32,7 +32,6 @@ import {
   dataVisivel,
   enviar,
   EstadoConsulta,
-  Filtro,
   Formulario,
   Painel,
   TabelaProcessual,
@@ -40,6 +39,7 @@ import {
   usarConsulta,
   usarDados,
   usarVersao,
+  type Opcao,
   type Json,
 } from "./comum";
 import { FormularioProcesso } from "./registro";
@@ -74,6 +74,29 @@ const tratamentos = [
   { id: "expirados", nome: "Prazo expirado" },
   { id: "a-expirar", nome: "Prazo a expirar" },
 ];
+const situacoesPublicacao = [
+  { valor: "concluida", rotulo: "Tarefa concluída" },
+  { valor: "andamento", rotulo: "Em andamento" },
+  { valor: "sem-prazo", rotulo: "Sem prazo" },
+  { valor: "nao-tratado", rotulo: "Não tratado" },
+  { valor: "adicionar", rotulo: "Adicionar tarefa" },
+];
+const filtrosColunas = {
+  numero: "numero",
+  titulo: "titulo",
+  etapa: "etapas",
+  jornal: "jornais",
+  responsavel: "responsavel",
+  status: "situacoes",
+  data: (valor: string) => {
+    const [de, ate] = valor.split(",");
+    return { de, ate };
+  },
+  prazo: (valor: string) => {
+    const [prazoDe, prazoAte] = valor.split(",");
+    return { prazoDe, prazoAte };
+  },
+};
 const niveis = [
   { id: "PROCESSO", nome: "Processo" },
   { id: "PRINCIPAL", nome: "Processo principal" },
@@ -103,14 +126,14 @@ export function Publicacoes({
   const [selecionada, selecionar] = useState(inicial);
   const [filtros, filtrar] = useState<Record<string, string>>({});
   const [versao, atualizar] = usarVersao();
-  const fonte = usarConsulta("publicacoes", filtros, true);
+  const fonte = usarConsulta("publicacoes", filtros, true, filtrosColunas);
   const lista = usarDados<Lista>(fonte.endereco, versao, true);
   const detalhe = usarDados<Ficha>(
     selecionada ? api + "publicacoes/" + selecionada : undefined,
     versao,
   );
-  const dataInicial = useId();
-  const dataFinal = useId();
+  const etapas = usarDados<(Opcao & { cor?: string | null })[]>(opcoesPublicacao + "etapas-de-andamentos", versao);
+  const jornais = usarDados<Opcao[]>(opcoesPublicacao + "jornais", versao);
   const colunas: ColunaDef<Lista["itens"][number]>[] = [
     {
       id: "acoes",
@@ -131,7 +154,8 @@ export function Publicacoes({
       id: "numero",
       rotulo: "Processo",
       identificadora: true,
-      enableSorting: false,
+      accessorKey: "numero",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <span className="whitespace-nowrap font-mono">
           {row.original.numero ?? "—"}
@@ -142,42 +166,48 @@ export function Publicacoes({
       id: "titulo",
       rotulo: "Publicação",
       accessorKey: "titulo",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "data",
       rotulo: "Disponibilização",
-      enableSorting: false,
+      accessorKey: "data",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.data),
     },
     {
       id: "prazo",
       rotulo: "Prazo",
-      enableSorting: false,
+      accessorKey: "prazo",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.prazo),
     },
     {
       id: "etapa",
       rotulo: "Etapa",
       accessorKey: "etapa",
-      enableSorting: false,
+      filtro: { tipo: "opcoes", opcoes: (etapas.dados ?? []).map(({ id, nome, cor }) => ({ valor: id, rotulo: nome, cor })) },
+      cell: ({ row }) => row.original.etapa
+        ? <StatusBadge label={row.original.etapa} cor={row.original.etapaCor} />
+        : "—",
     },
     {
       id: "jornal",
       rotulo: "Jornal",
       accessorKey: "jornal",
-      enableSorting: false,
+      filtro: { tipo: "opcoes", opcoes: (jornais.dados ?? []).map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
     },
     {
       id: "responsavel",
       rotulo: "Responsável",
       accessorKey: "responsavel",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "status",
       rotulo: "Situação",
-      enableSorting: false,
+      accessorKey: "status",
+      filtro: { tipo: "opcoes", opcoes: situacoesPublicacao },
       cell: ({ row }) => (
         <div className="flex flex-wrap gap-1">
           <Badge>{row.original.status}</Badge>
@@ -243,45 +273,6 @@ export function Publicacoes({
         cursor
         limpar={
           Object.values(filtros).some(Boolean) ? () => filtrar({}) : undefined
-        }
-        ferramentas={
-          <>
-            <Filtro
-              rotulo="Situação"
-              opcoes={tratamentos}
-              {...filtro("tratamento")}
-            />
-            <Filtro
-              rotulo="Etapa"
-              url={opcoesPublicacao + "etapas-de-andamentos"}
-              {...filtro("etapa")}
-            />
-            <Filtro
-              rotulo="Jornal"
-              url={opcoesPublicacao + "jornais"}
-              {...filtro("jornal")}
-            />
-            <div className="grid gap-1">
-              <Label htmlFor={dataInicial}>Disponível de</Label>
-              <Input
-                id={dataInicial}
-                type="date"
-                lang="pt-BR"
-                value={filtro("de").valor}
-                onChange={(e) => filtro("de").mudar(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor={dataFinal}>Disponível até</Label>
-              <Input
-                id={dataFinal}
-                type="date"
-                lang="pt-BR"
-                value={filtro("ate").valor}
-                onChange={(e) => filtro("ate").mudar(e.target.value)}
-              />
-            </div>
-          </>
         }
       />
       <Painel

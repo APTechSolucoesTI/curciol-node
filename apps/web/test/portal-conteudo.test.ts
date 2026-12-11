@@ -451,7 +451,7 @@ it("11/RN-POR-006 11/RN-POR-007 11/RN-POR-008 13/RN-SEG-012 13/RN-SEG-017: valid
     expect(processos).toMatchObject({
       total: 1,
       page: 1,
-      pageSize: 10,
+      pageSize: 20,
       itens: [
         { id: String(local.topo), etapaAtual: { id: String(avancada.id) } },
       ],
@@ -483,12 +483,18 @@ it("11/RN-POR-006 11/RN-POR-007 11/RN-POR-008 13/RN-SEG-012 13/RN-SEG-017: valid
       itens: [],
     });
     expect((await executar("processos?sort=clienteId")).status).toBe(400);
+    expect(await sucesso("processos?f_numero=2026.04")).toMatchObject({ total: 0, itens: [] });
+    expect(await sucesso("processos?sort=etapa&f_etapa=decisao")).toMatchObject({ total: 1, itens: [{ id: String(local.topo) }] });
     expect(
       await sucesso("agendamentos?pessoa_id=" + local.outro.id),
     ).toMatchObject({
       total: 1,
       itens: [{ id: String(local.compromissos[0].id) }],
     });
+    expect(await sucesso("agendamentos?sort=inicio&f_agenda=" + local.compromissos[0].agendaId))
+      .toMatchObject({ total: 1, agendas: [{ id: String(local.compromissos[0].agendaId) }] });
+    expect(await sucesso("agendamentos?f_agenda=" + remoto.compromissos[0].agendaId))
+      .toMatchObject({ total: 0, itens: [] });
     expect(
       await sucesso("agendamentos/" + local.compromissos[0].id),
     ).not.toHaveProperty("observacao");
@@ -496,6 +502,7 @@ it("11/RN-POR-006 11/RN-POR-007 11/RN-POR-008 13/RN-SEG-012 13/RN-SEG-017: valid
       total: 1,
       itens: [{ id: String(local.docs[0].id) }],
     });
+    expect(await sucesso("documentos?sort=emitido&f_nome=sem-registro")).toMatchObject({ total: 0, itens: [] });
     const resposta = await executar(
       "documentos/" + local.docs[0].id + "/download",
     );

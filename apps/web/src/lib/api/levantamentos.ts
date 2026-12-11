@@ -115,8 +115,11 @@ const parceria = z.strictObject({
 const pesquisaParcerias = paginacao(
   z.object({
     tipo: z.enum(["FIXA", "TEMPORAL"]).optional(),
+    nome: z.string().trim().max(120).optional(),
+    ativo: z.enum(["sim", "nao"]).optional(),
+    participantes: z.string().regex(/^\d{1,9}$/u).transform(Number).optional(),
   }),
-  ["id", "nome", "tipo", "ativo"],
+  ["id", "nome", "tipo", "ativo", "participantes"],
 );
 const pesquisaRepasses = paginacao(
   z.object({
@@ -128,9 +131,27 @@ const pesquisaRepasses = paginacao(
     de: data.optional(),
     ate: data.optional(),
     origem: z.string().trim().max(200).optional(),
+    pessoaNome: z.string().trim().max(200).optional(),
+    recebimentoDe: data.optional(),
+    recebimentoAte: data.optional(),
+    vencimentoDe: data.optional(),
+    vencimentoAte: data.optional(),
+    pagamentoDe: data.optional(),
+    pagamentoAte: data.optional(),
     valor: moeda.optional(),
   }),
-  ["pessoaNome", "recebimento", "vencimento", "pagamento", "valor"],
+  [
+    "pessoaNome",
+    "recebimento",
+    "vencimento",
+    "pagamento",
+    "valor",
+    "origem",
+    "processo",
+    "contrato",
+    "situacao",
+    "dataPagamento",
+  ],
 );
 const confirmado = z.strictObject({ confirmado: z.literal(true) });
 const motivo = z.strictObject({ motivo: z.string().trim().min(1).max(500) });
@@ -458,7 +479,9 @@ function rotaDePagamento(
         return { desfeito: true };
       })(request);
   }
-  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(
+    request,
+  );
 }
 
 function rotaDeParceria(
@@ -556,7 +579,9 @@ function rotaDeParceria(
         return { excluida: true };
       },
     )(request);
-  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(
+    request,
+  );
 }
 
 function rotaDeRepasse(
@@ -606,7 +631,9 @@ function rotaDeRepasse(
       },
       (ctx, dados) => gerarRelatorioRepasses(ctx, formato, dados),
     )(request);
-  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
+  return rota({ permissao: null, resolverSessao }, async () => desconhecido())(
+    request,
+  );
 }
 
 export function criarApiLevantamentos(resolverSessao?: ResolverSessao) {
@@ -619,7 +646,9 @@ export function criarApiLevantamentos(resolverSessao?: ResolverSessao) {
         return rotaDeParceria(metodo, caminho, request, resolverSessao);
       if (recurso === "repasses")
         return rotaDeRepasse(metodo, caminho, request, resolverSessao);
-      return rota({ permissao: null, resolverSessao }, async () => desconhecido())(request);
+      return rota({ permissao: null, resolverSessao }, async () =>
+        desconhecido(),
+      )(request);
     };
   return { GET: atender("GET"), POST: atender("POST") };
 }

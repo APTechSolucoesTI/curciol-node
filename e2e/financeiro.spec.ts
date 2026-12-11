@@ -64,11 +64,7 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   const listaInicial = aguardarConsulta(caminhoLista);
   await page.goto("/financeiro/contas-a-receber");
   await listaInicial;
-  const opcoes = aguardarConsulta(
-    /^\/api\/financeiro\/contas-a-receber\/opcoes$/,
-  );
   await page.getByRole("button", { name: "Nova conta" }).click();
-  await opcoes;
   const painel = page.getByRole("dialog", { name: "Nova conta", exact: true });
   await painel
     .getByLabel("Descrição", { exact: true })
@@ -135,6 +131,11 @@ test("cria uma conta a receber em três parcelas e vê baixa parcial no extrato 
   await page.goto("/financeiro/extrato");
   await extrato;
   await expect(page.getByText(/VALOR PAGO: R\$ 30,00/)).toBeVisible();
+  const listaExtrato = await page.request.get(
+    "/api/financeiro/extrato?estados=compensado&estados=pendente&sort=entrada&dir=asc",
+  );
+  expect(listaExtrato.ok()).toBe(true);
+  expect(await listaExtrato.json()).toMatchObject({ total: 1, pageSize: 20 });
   for (const [extensao, assinatura] of [
     ["pdf", "%PDF"],
     ["xlsx", "PK"],

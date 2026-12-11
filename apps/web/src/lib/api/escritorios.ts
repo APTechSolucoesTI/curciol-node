@@ -20,7 +20,13 @@ export type RotaEscritorio = (
   request: Request,
   recursos: { params: Promise<Params> },
 ) => Promise<Response>;
-const consulta = paginacao(z.object({}), [
+const textoColuna = z.string().trim().max(120).optional();
+const consulta = paginacao(z.object({
+  nome: textoColuna,
+  cnpj: textoColuna,
+  codigo: textoColuna,
+  email: textoColuna,
+}), [
   "nome",
   "cnpj",
   "codigo",

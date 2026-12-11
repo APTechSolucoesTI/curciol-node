@@ -5,13 +5,13 @@ import {
   Button,
   ConfigurableTable,
   EmptyState,
-  Input,
-  Label,
+  SearchInput,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
+import { ExternalLink, Mail, MailOpen } from "lucide-react";
 import {
   dataVisivel,
   usarAcao,
@@ -27,16 +27,22 @@ type Item = Resultado["itens"][number];
 
 export function Notificacoes() {
   const router = useRouter();
-  const id = useId();
   const [versao, atualizar] = usarVersao();
-  const [filtro, filtrar] = useState({ titulo: "", mensagem: "" });
-  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [busca, buscar] = useState("");
+  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
+  const { criadoEm = "", ...filtros } = consulta.filters ?? {};
+  const [inicio, fim] = criadoEm.split(",");
   const acao = usarAcao();
   const resultado = usarDados<Resultado>(
     apiTarefas +
       "notificacoes?" +
       parametrosTarefas({
-        ...filtro,
+        ...filtros,
+        q: busca,
+        inicio,
+        fim,
+        sort: consulta.sort,
+        dir: consulta.dir,
         page: String(consulta.page),
         pageSize: String(consulta.pageSize),
       }),
@@ -49,32 +55,35 @@ export function Notificacoes() {
       header: "Assunto",
       accessorKey: "titulo",
       identificadora: true,
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "mensagem",
       header: "Mensagem",
-      enableSorting: false,
+      accessorKey: "mensagem",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <p className="max-w-96 whitespace-normal">{row.original.mensagem}</p>
       ),
     },
     {
       id: "remetente",
-      header: "De",
+      header: "Remetente",
       accessorKey: "remetente",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "criadoEm",
       header: "Data",
-      enableSorting: false,
+      accessorKey: "criadoEm",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.criadoEm),
     },
     {
       id: "lida",
       header: "Leitura",
-      enableSorting: false,
+      accessorKey: "lidaEm",
+      filtro: { tipo: "opcoes", opcoes: [{ valor: "sim", rotulo: "Lida" }, { valor: "nao", rotulo: "Não lida" }] },
       cell: ({ row }) => (row.original.lidaEm ? "Lida" : "Não lida"),
     },
     {
@@ -95,7 +104,7 @@ export function Notificacoes() {
                 }, "")
               }
             >
-              Abrir
+              <ExternalLink aria-hidden /> Abrir
             </Button>
           )}
           <Button
@@ -111,6 +120,7 @@ export function Notificacoes() {
               }, "")
             }
           >
+            {item.lidaEm ? <Mail aria-hidden /> : <MailOpen aria-hidden />}
             {item.lidaEm ? "Marcar como não lida" : "Marcar como lida"}
           </Button>
         </div>
@@ -133,25 +143,14 @@ export function Notificacoes() {
         error={resultado.erro}
         onChange={mudar}
         onRetry={atualizar}
-        toolbar={(
-          [
-            ["titulo", "Assunto"],
-            ["mensagem", "Mensagem"],
-          ] as const
-        ).map(([chave, rotulo]) => (
-          <div key={chave} className="grid gap-1">
-            <Label htmlFor={id + chave}>{rotulo}</Label>
-            <Input
-              id={id + chave}
-              value={filtro[chave]}
-              maxLength={255}
-              onChange={(e) => {
-                filtrar({ ...filtro, [chave]: e.target.value });
-                mudar((anterior) => ({ ...anterior, page: 1 }));
-              }}
-            />
-          </div>
-        ))}
+        toolbar={<SearchInput
+          label="Buscar notificações"
+          placeholder="Buscar assunto, mensagem ou remetente…"
+          onSearch={(valor) => {
+            buscar(valor);
+            mudar((anterior) => ({ ...anterior, page: 1 }));
+          }}
+        />}
         empty={<EmptyState title="Nenhuma notificação encontrada" />}
       />
     </div>

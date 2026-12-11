@@ -109,6 +109,7 @@ export function usarListaLevantamentos<T>(
   filtros: Record<string, string>,
   busca: string,
   versao = 0,
+  filtrosDaTabela?: (filtros: Record<string, string>) => Record<string, string>,
 ) {
   const [q, mudarBusca] = useState(busca);
   useEffect(() => {
@@ -118,14 +119,20 @@ export function usarListaLevantamentos<T>(
   const assinatura = JSON.stringify([filtros, q]);
   const [estado, mudar] = useState<{ assinatura: string; query: TableQuery }>({
     assinatura,
-    query: { page: 1, pageSize: 10 },
+    query: { page: 1, pageSize: 20 },
   });
   const query =
     estado.assinatura === assinatura
       ? estado.query
       : { ...estado.query, page: 1 };
   const parametros = new URLSearchParams();
-  for (const [campo, valor] of Object.entries({ ...filtros, ...query, q }))
+  const { filters, ...paginacao } = query;
+  for (const [campo, valor] of Object.entries({
+    ...filtros,
+    ...filtrosDaTabela?.(filters ?? {}),
+    ...paginacao,
+    q,
+  }))
     if (valor) parametros.set(campo, String(valor));
   const consulta = usarDados<{
     itens: T[];

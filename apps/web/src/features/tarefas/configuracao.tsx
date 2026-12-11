@@ -8,6 +8,7 @@ import {
 import {
   Button,
   ConfigurableTable,
+  consultarTabelaLocal,
   EmptyState,
   SearchInput,
   type ColunaDef,
@@ -151,20 +152,34 @@ export function ListaStatusTarefa({
   const consulta = usarDados<OpcoesTarefa>(apiTarefas + "opcoes", versao);
   const [painel, abrir] = useState<StatusTarefa | "novo">();
   const [busca, buscar] = useState("");
-  const [query, mudar] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [query, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
   const colunas: ColunaDef<StatusTarefa>[] = [
     {
       id: "nome",
       header: "Nome",
+      filtro: { tipo: "texto" },
       accessorKey: "nome",
       identificadora: true,
       cell: ({ row }) => <StatusDaTarefa status={row.original} />,
     },
-    { id: "kanban", header: "Kanban", accessorKey: "kanban", numerica: true },
+    {
+      id: "kanban",
+      header: "Kanban",
+      accessorKey: "kanban",
+      filtro: { tipo: "texto" },
+      numerica: true,
+    },
     ...(["inicial", "fim", "cancelado"] as const).map((id) => ({
       id,
       header: { inicial: "Inicial", fim: "Final", cancelado: "Cancelado" }[id],
-      enableSorting: false,
+      accessorFn: (row: StatusTarefa) => String(row[id]),
+      filtro: {
+        tipo: "opcoes" as const,
+        opcoes: [
+          { valor: "true", rotulo: "Sim" },
+          { valor: "false", rotulo: "Não" },
+        ],
+      },
       cell: ({ row }: { row: { original: StatusTarefa } }) =>
         row.original[id] ? "Sim" : "Não",
     })),
@@ -184,22 +199,10 @@ export function ListaStatusTarefa({
     <EstadoConsulta consulta={consulta} carregar={atualizar}>
       {({ colunas: status }) => {
         const termo = busca.toLocaleLowerCase("pt-BR");
-        const itens = status
-          .filter(
-            ({ nome, kanban }) =>
-              nome.toLocaleLowerCase("pt-BR").includes(termo) ||
-              String(kanban) === busca,
-          )
-          .sort(
-            (a, b) =>
-              (query.dir === "desc" ? -1 : 1) *
-              (query.sort === "kanban"
-                ? a.kanban - b.kanban
-                : a.nome.localeCompare(b.nome, "pt-BR")),
-          );
-        const page = Math.min(
-          query.page,
-          Math.max(1, Math.ceil(itens.length / query.pageSize)),
+        const itens = status.filter(
+          ({ nome, kanban }) =>
+            nome.toLocaleLowerCase("pt-BR").includes(termo) ||
+            String(kanban) === busca,
         );
         function inicial() {
           if (!painel || painel === "novo") return novoStatus;
@@ -213,15 +216,7 @@ export function ListaStatusTarefa({
               columns={colunas}
               getRowId={({ id }) => id}
               onChange={mudar}
-              data={{
-                ...query,
-                page,
-                total: itens.length,
-                itens: itens.slice(
-                  (page - 1) * query.pageSize,
-                  page * query.pageSize,
-                ),
-              }}
+              data={consultarTabelaLocal(itens, colunas, query)}
               empty={
                 <EmptyState
                   title={

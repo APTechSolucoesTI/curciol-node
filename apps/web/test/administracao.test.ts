@@ -106,6 +106,13 @@ it("13/RN-SEG-001: autentica as rotas e mantém dados administrativos no escrit�
   ).json();
   expect(logs.itens).toMatchObject([{ entidade: "do_proprio" }]);
   expect(logs.itens).toHaveLength(1);
+  const filtros = (valores: Record<string, string>) =>
+    "?" + new URLSearchParams(Object.entries(valores).map(([chave, valor]) => ["f_" + chave, valor]));
+  expect(await (await api.listar(get(filtros({ acao: "criar,alterar", entidade: "próprio" })), params("logs-de-alteracao"))).json())
+    .toMatchObject({ total: 1, pageSize: 20 });
+  expect(await (await api.listar(get(filtros({ entidade: "externo" })), params("logs-de-alteracao"))).json())
+    .toMatchObject({ total: 0, itens: [] });
+  expect((await api.listar(get(filtros({ acao: "criar" })), params("usuarios"))).status).toBe(400);
 });
 
 it("11/RN-ACE-023: mutações verificam origem e escopo e salvam a matriz do grupo", async () => {

@@ -14,6 +14,7 @@ import {
   schemaAdministracao,
   schemaPerfil,
   schemaTrocarSenha,
+  filtrosColunaAdmin,
   secaoAdmin,
   secoesAdmin,
 } from "@curciol/shared/administracao";
@@ -23,6 +24,9 @@ import { paginacao, rota } from "./rota";
 
 const consulta = paginacao(
   z.object({
+    ...Object.fromEntries(
+      Object.entries(filtrosColunaAdmin.shape).map(([coluna, schema]) => ["f_" + coluna, schema]),
+    ),
     entidade: z.string().max(160).optional(),
     usuarioId: z
       .string()
@@ -60,7 +64,20 @@ export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
             "Coluna indisponível",
             400,
           );
-        return listarAdministracao(ctx, secao, q);
+        const filtros = filtrosColunaAdmin.parse(Object.fromEntries(
+          Object.entries(q).filter(([chave]) => chave.startsWith("f_"))
+            .map(([chave, valor]) => [chave.slice(2), valor]),
+        ));
+        if (
+          Object.keys(filtros).some(
+            (coluna) =>
+              !(secoesAdmin[secao].colunas as readonly string[]).includes(
+                coluna,
+              ),
+          )
+        )
+          throw new ErroNegocio("filtro_invalido", "Coluna indisponível", 400);
+        return listarAdministracao(ctx, secao, { ...q, filtros });
       },
     ),
     opcoes: rota<typeof opcoes, { secao: string }>(
@@ -87,7 +104,9 @@ export function criarAdministracaoApi(resolverSessao?: ResolverSessao) {
         }
       },
     ),
-    perfil: rota({ permissao: null, resolverSessao }, async (ctx) => lerPerfil(ctx)),
+    perfil: rota({ permissao: null, resolverSessao }, async (ctx) =>
+      lerPerfil(ctx),
+    ),
     editarPerfil: rota(
       { permissao: null, resolverSessao, entrada: schemaPerfil },
       async (ctx, dados) => editarPerfil(ctx, dados),

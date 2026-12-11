@@ -58,8 +58,15 @@ type Params = { caminho?: string[] };
 const vazio = z.strictObject({});
 const objeto = z.record(z.string(), z.unknown());
 const filtroNotificacao = z.strictObject({
+  q: z.string().trim().max(255).optional(),
   titulo: z.string().trim().max(255).optional(),
   mensagem: z.string().trim().max(255).optional(),
+  remetente: z.string().trim().max(255).optional(),
+  inicio: z.iso.date().optional(),
+  fim: z.iso.date().optional(),
+  lida: z.enum(["sim", "nao"]).optional(),
+  sort: z.enum(["titulo", "mensagem", "remetente", "criadoEm", "lida"]).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
   page: z
     .string()
     .regex(/^[1-9]\d{0,6}$/)
@@ -67,7 +74,7 @@ const filtroNotificacao = z.strictObject({
     .transform(Number),
   pageSize: z
     .enum(["10", "20", "30", "50", "100"])
-    .default("10")
+    .default("20")
     .transform(Number),
 });
 const buscaVinculo = z.strictObject({

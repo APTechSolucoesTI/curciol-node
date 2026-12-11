@@ -15,7 +15,7 @@ import { ErroApi, requisitar } from "../../lib/api-cliente";
 export const apiAtendimento = "/api/atendimento/";
 export const classeSelect =
   "h-9 min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
-export type Opcao = { id: string; nome: string };
+export type Opcao = { id: string; nome: string; cor?: string | null };
 export type Opcoes = {
   agendas: Opcao[];
   clientes: Opcao[];
@@ -68,7 +68,12 @@ export type Ficha = {
     fim: string | null;
     informacoes: string | null;
     notas: { id: string; data: string | null; texto: string }[];
-    procedimentos: { id: string; nome: string; quantidade: string; valor: string | null }[];
+    procedimentos: {
+      id: string;
+      nome: string;
+      quantidade: string;
+      valor: string | null;
+    }[];
   }[];
   procedimentos: {
     item: {
@@ -86,6 +91,7 @@ export type Ficha = {
   contratos: { id: string; contratoId: string }[];
 };
 export type ItemLista = {
+  cor?: string | null;
   registro: { id: string; dtInicial: string; dtFinal: string };
   atendimentoId: string | null;
   atendimentoIniciado: boolean;
@@ -196,9 +202,11 @@ export function enviarAtendimento<T>(caminho: string, dados: object = {}) {
 export function BadgeAtendimento({
   estado,
   rotulo,
+  cor,
 }: {
   estado: string;
   rotulo: string;
+  cor?: string | null;
 }) {
   const tipo = ["confirmado", "atendido", "finalizado"].includes(estado)
     ? "success"
@@ -209,5 +217,5 @@ export function BadgeAtendimento({
         : estado === "cancelado"
           ? "destructive"
           : "default";
-  return <StatusBadge status={tipo} label={rotulo} />;
+  return <StatusBadge status={tipo} label={rotulo} cor={cor} />;
 }

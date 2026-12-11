@@ -47,6 +47,7 @@ type Papel = DadosPessoa["papel"] & string;
 const filtroTexto = z.string().trim().max(120).optional();
 const filtros = paginacao(
   z.object({
+    codigo: idPessoa.optional(),
     nome: filtroTexto,
     cpfCnpj: filtroTexto,
     telefone: filtroTexto,

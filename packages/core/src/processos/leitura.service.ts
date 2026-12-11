@@ -4,6 +4,9 @@ import {
   assunto,
   comarca,
   contraparte,
+  contrato,
+  contratoPessoa,
+  contratoProcesso,
   envolvimento,
   foro,
   jornal,
@@ -59,6 +62,8 @@ import type { Contexto } from "../contexto.ts";
 import { contemTexto as coincide } from "../busca-textual.ts";
 import { existeTarefaDaPublicacao } from "../tarefas/tarefa-publicacao.ts";
 import { registrarAuditoria } from "../auditoria.ts";
+import { temPermissao } from "../autorizacao.ts";
+import { visibilidadeContrato } from "../contratos/dados-contrato.ts";
 import { pagamentoElegivel } from "../levantamentos/levantamento-contexto.ts";
 import {
   autorProcessual,
@@ -112,6 +117,26 @@ export async function listarProcessos(
   const responsavelId = id(responsavel);
   const polo = alias(processoVinculo, "polo");
   const incidente = alias(processoVinculo, "incidente");
+  const nomesClientes = !temPermissao(ctx, "contratos:ver")
+    ? sql<null>`null::text`
+    : sql<string | null>`(
+    select string_agg(distinct ${pessoa.nome}, ', ' order by ${pessoa.nome})
+    from ${contratoProcesso}
+    join ${contrato} on ${contrato.escritorioId} = ${esc}
+      and ${contrato.id} = ${contratoProcesso.contratoId}
+    join ${contratoPessoa} on ${contratoPessoa.escritorioId} = ${esc}
+      and ${contratoPessoa.contratoId} = ${contratoProcesso.contratoId}
+    join ${pessoa} on ${pessoa.escritorioId} = ${esc} and ${pessoa.id} = ${contratoPessoa.clienteId}
+    where ${contratoProcesso.escritorioId} = ${esc} and ${contratoProcesso.processoId} = ${processo.id}
+      and ${visibilidadeContrato(ctx.db, ctx) ?? sql`true`}
+  )`;
+  const nomesContrapartes = sql<string | null>`(
+    select string_agg(${pessoa.nome}, ', ' order by ${pessoa.nome})
+    from ${contraparte}
+    join ${pessoa} on ${pessoa.escritorioId} = ${esc} and ${pessoa.id} = ${contraparte.pessoaId}
+    where ${contraparte.escritorioId} = ${esc} and ${contraparte.processoId} = ${processo.id}
+  )`;
+  const identificacao = sql<string>`concat_ws(' ', ${processo.numeroCnjNumero}, ${processo.numeroOutro}, ${processo.descricaoPreProcesso})`;
   const filtro = and(
     eq(processo.escritorioId, esc),
     tipoId ? eq(processo.tipoProcessoId, tipoId) : undefined,
@@ -119,8 +144,23 @@ export async function listarProcessos(
     assuntoId ? eq(processo.assuntoId, assuntoId) : undefined,
     statusId ? eq(processo.statusProcessualId, statusId) : undefined,
     responsavelId ? eq(processo.responsavelId, responsavelId) : undefined,
+    entrada.tipos
+      ? inArray(processo.tipoProcessoId, entrada.tipos.map(BigInt))
+      : undefined,
+    entrada.areas
+      ? inArray(processo.areaId, entrada.areas.map(BigInt))
+      : undefined,
+    entrada.assuntos
+      ? inArray(processo.assuntoId, entrada.assuntos.map(BigInt))
+      : undefined,
+    entrada.statusIds
+      ? inArray(processo.statusProcessualId, entrada.statusIds.map(BigInt))
+      : undefined,
+    entrada.responsaveis
+      ? inArray(processo.responsavelId, entrada.responsaveis.map(BigInt))
+      : undefined,
     situacao ? eq(processo.preProcesso, situacao === "pre") : undefined,
-    contraparteId
+    contraparteId || entrada.partesContrarias
       ? exists(
           ctx.db
             .select({ id: contraparte.id })
@@ -129,23 +169,39 @@ export async function listarProcessos(
               and(
                 eq(contraparte.escritorioId, esc),
                 eq(contraparte.processoId, processo.id),
-                eq(contraparte.pessoaId, contraparteId),
+                contraparteId
+                  ? eq(contraparte.pessoaId, contraparteId)
+                  : undefined,
+                entrada.partesContrarias
+                  ? inArray(
+                      contraparte.pessoaId,
+                      entrada.partesContrarias.map(BigInt),
+                    )
+                  : undefined,
               ),
             ),
         )
       : undefined,
     q
-      ? coincide(
-          sql`concat_ws(' ', ${processo.numeroCnjNumero}, ${processo.numeroOutro}, ${processo.descricaoPreProcesso})`,
-          q,
+      ? or(
+          coincide(identificacao, q),
+          coincide(nomesClientes, q),
+          coincide(nomesContrapartes, q),
         )
       : undefined,
+    entrada.numero ? coincide(identificacao, entrada.numero) : undefined,
+    entrada.clientes ? coincide(nomesClientes, entrada.clientes) : undefined,
   );
   const colunas = {
-    numero: processo.numeroCnjNumero,
+    numero: sql`coalesce(${processo.numeroCnjNumero}, ${processo.numeroOutro}, ${processo.descricaoPreProcesso})`,
     tipo: tipoProcesso.nome,
     status: statusProcessual.nome,
     area: area.nome,
+    assunto: assunto.nome,
+    responsavel: pessoa.nome,
+    situacao: processo.preProcesso,
+    clientes: nomesClientes,
+    contrapartes: nomesContrapartes,
   } as const;
   const sort = entrada.dir === "desc" ? desc : asc;
   const [{ total }] = await ctx.db
@@ -163,6 +219,8 @@ export async function listarProcessos(
       tipo: tipoProcesso.nome,
       area: area.nome,
       assunto: assunto.nome,
+      clientes: nomesClientes,
+      contrapartes: nomesContrapartes,
       responsavel: pessoa.nome,
       status: statusProcessual.nome,
       principal: sql<boolean>`not ${exists(
@@ -477,9 +535,27 @@ export async function listarPublicacoes(
     ),
   };
   const { cursor, pageSize, q, tratamento, de, ate } = entrada;
+  const situacao = sql`case
+    when ${publicacao.dataEntrega} is not null then 'concluida'
+    when ${comTarefa} then 'andamento'
+    when ${publicacao.prazo} is not null then 'adicionar'
+    when ${publicacao.confirmaPrazo} then 'sem-prazo'
+    else 'nao-tratado' end`;
+  const ordem = entrada.dir === "desc" ? sql`desc` : sql`asc`;
+  const colunas = {
+    numero: publicacao.numeroProcesso,
+    titulo: publicacao.titulo,
+    data: publicacao.dataDisponibilizacao,
+    prazo: publicacao.prazo,
+    etapa: publicacaoEtapa.etapaNome,
+    jornal: jornal.nome,
+    responsavel: pessoa.nome,
+    status: situacao,
+  };
   const limiteCursor =
-    cursor &&
-    (cursor.data === null
+    entrada.sort || !cursor
+    ? undefined
+    : cursor.data === null
       ? and(
           isNull(publicacao.dataDisponibilizacao),
           lt(publicacao.id, cursor.id),
@@ -491,7 +567,7 @@ export async function listarPublicacoes(
             lt(publicacao.id, cursor.id),
           ),
           isNull(publicacao.dataDisponibilizacao),
-        ));
+        );
   const itens = await ctx.db
     .select({
       id: publicacao.id,
@@ -508,6 +584,7 @@ export async function listarPublicacoes(
       numeroPublicacao: publicacao.numeroPublicacao,
       jornal: jornal.nome,
       etapa: publicacaoEtapa.etapaNome,
+      etapaCor: publicacaoEtapa.cor,
       responsavel: pessoa.nome,
     })
     .from(publicacao)
@@ -552,13 +629,22 @@ export async function listarPublicacoes(
         entrada.jornal
           ? eq(publicacao.jornalId, BigInt(entrada.jornal))
           : undefined,
+        entrada.numero ? coincide(publicacao.numeroProcesso, entrada.numero) : undefined,
+        entrada.titulo ? coincide(publicacao.titulo, entrada.titulo) : undefined,
+        entrada.responsavel ? coincide(pessoa.nome, entrada.responsavel) : undefined,
+        entrada.etapas ? inArray(publicacao.publicacaoEtapaId, entrada.etapas.map(BigInt)) : undefined,
+        entrada.jornais ? inArray(publicacao.jornalId, entrada.jornais.map(BigInt)) : undefined,
+        entrada.situacoes ? inArray(situacao, entrada.situacoes) : undefined,
+        entrada.prazoDe ? gte(publicacao.prazo, entrada.prazoDe) : undefined,
+        entrada.prazoAte ? lte(publicacao.prazo, entrada.prazoAte) : undefined,
       ),
     )
     .orderBy(
-      sql`${publicacao.dataDisponibilizacao} desc nulls last`,
+      entrada.sort ? sql`${colunas[entrada.sort]} ${ordem} nulls last` : sql`${publicacao.dataDisponibilizacao} desc nulls last`,
       desc(publicacao.id),
     )
-    .limit(pageSize + 1);
+    .limit(pageSize + 1)
+    .offset(entrada.sort ? ((entrada.page ?? 1) - 1) * pageSize : 0);
   const pagina = itens.slice(0, pageSize);
   const ultimo = pagina.at(-1);
   return {
@@ -707,6 +793,14 @@ export async function listarRequisicoes(
           BigInt(statusId),
         )
       : undefined,
+    entrada.tipos ? inArray(requisicaoPagamento.tiposRequisicaoPagamentoId, entrada.tipos.map(BigInt)) : undefined,
+    entrada.estados ? inArray(requisicaoPagamentoCliente.statusRequisicaoPagamentoId, entrada.estados.map(BigInt)) : undefined,
+    entrada.numero ? coincide(processo.numeroCnjNumero, entrada.numero) : undefined,
+    entrada.cliente ? coincide(pessoa.nome, entrada.cliente) : undefined,
+    entrada.devedor ? coincide(devedor.nome, entrada.devedor) : undefined,
+    entrada.dataDe ? gte(requisicaoPagamentoCliente.dataBase, entrada.dataDe) : undefined,
+    entrada.dataAte ? lte(requisicaoPagamentoCliente.dataBase, entrada.dataAte) : undefined,
+    entrada.valor ? eq(requisicaoPagamentoCliente.valor, entrada.valor) : undefined,
     q
       ? coincide(
           sql`concat_ws(' ', ${processo.numeroCnjNumero}, ${pessoa.nome}, ${devedor.nome})`,
@@ -725,6 +819,7 @@ export async function listarRequisicoes(
       devedor: sql<string>`${devedor.nome}`.as("devedor"),
       tipo: sql<string>`${tiposRequisicaoPagamento.nome}`.as("tipo"),
       status: sql<string>`${statusRequisicaoPagamento.nome}`.as("status"),
+      statusCor: statusRequisicaoPagamento.cor,
       historica: requisicaoPagamento.historica,
       dataBase: requisicaoPagamentoCliente.dataBase,
       valor: requisicaoPagamentoCliente.valor,
@@ -784,11 +879,23 @@ export async function listarRequisicoes(
     .where(filtro)
     .as("vinculos");
   const [{ total }] = await ctx.db.select({ total: count() }).from(vinculos);
+  const colunas = {
+    numero: vinculos.numero,
+    cliente: vinculos.cliente,
+    devedor: vinculos.devedor,
+    tipo: vinculos.tipo,
+    status: vinculos.status,
+    data: vinculos.dataBase,
+    valor: vinculos.valor,
+  };
+  const ordem = entrada.sort
+    ? (entrada.dir === "desc" ? desc : asc)(colunas[entrada.sort])
+    : desc(vinculos.requisicaoId);
   const itens = await ctx.db
     .select()
     .from(vinculos)
     .orderBy(
-      desc(vinculos.requisicaoId),
+      ordem,
       asc(vinculos.cliente),
       asc(vinculos.id),
     )

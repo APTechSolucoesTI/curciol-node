@@ -10,12 +10,7 @@ import {
   Button,
   ConfigurableTable,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -35,7 +30,7 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Eye, Link2, RefreshCw } from "lucide-react";
+import { Download, Eye, Link2, RefreshCw, RotateCcw, UserMinus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -73,105 +68,30 @@ type Pessoa = {
 const select =
   "h-10 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-type CampoFiltro = readonly [
-  nome: string,
-  rotulo: string,
-  tipo?: "date" | "email",
-];
-const filtrosRemotos: CampoFiltro[] = [
-  ["nome", "Nome no APChat"],
-  ["numero", "Telefone"],
-  ["criado_de", "Criado a partir de", "date"],
-  ["criado_ate", "Criado até", "date"],
-  ["mensagem", "Última mensagem"],
-  ["atendente", "Atendente"],
-  ["fila", "Fila"],
-];
-const filtrosLocais: CampoFiltro[] = [
-  ["nome", "Nome"],
-  ["documento", "CPF/CNPJ"],
-  ["email", "E-mail"],
-  ["telefone", "Telefone"],
-];
-
-function FiltrosContatos({
-  campos,
-  valores,
-  aplicar,
-}: {
-  campos: CampoFiltro[];
-  valores: Record<string, string>;
-  aplicar: (valores: Record<string, string>) => void;
-}) {
-  const prefixo = useId();
-  const [rascunho, setRascunho] = useState(valores);
-  const datasInvalidas =
-    rascunho.criado_de &&
-    rascunho.criado_ate &&
-    rascunho.criado_de > rascunho.criado_ate;
-  const ativos = Object.keys(valores).length;
-  return (
-    <details className="min-w-0 rounded-md border bg-card px-2 py-1">
-      <summary className="cursor-pointer rounded px-1 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        {ativos ? `Filtros adicionais (${ativos})` : "Filtros adicionais"}
-      </summary>
-      <form
-        className="mt-2 space-y-2"
-        onSubmit={(evento) => {
-          evento.preventDefault();
-          if (datasInvalidas) return;
-          aplicar(
-            Object.fromEntries(
-              Object.entries(rascunho)
-                .filter(([, valor]) => valor.trim())
-                .map(([campo, valor]) => [campo, valor.trim()]),
-            ),
-          );
-        }}
-      >
-        <div className="grid gap-2 sm:grid-cols-2">
-          {campos.map(([nome, rotulo, tipo]) => (
-            <div key={nome} className="min-w-0 space-y-1">
-              <Label htmlFor={prefixo + nome}>{rotulo}</Label>
-              <Input
-                id={prefixo + nome}
-                type={tipo ?? "text"}
-                maxLength={120}
-                value={rascunho[nome] ?? ""}
-                onChange={(evento) =>
-                  setRascunho((atual) => ({
-                    ...atual,
-                    [nome]: evento.target.value,
-                  }))
-                }
-              />
-            </div>
-          ))}
-        </div>
-        {datasInvalidas && (
-          <p role="alert" className="text-sm text-destructive">
-            A data inicial deve ser anterior ou igual à final.
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={Boolean(datasInvalidas)}>
-            Aplicar filtros
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setRascunho({});
-              aplicar({});
-            }}
-          >
-            Limpar filtros adicionais
-          </Button>
-        </div>
-      </form>
-    </details>
-  );
+const filtrosRemotos: Record<string, string> = {
+  name: "nome", number: "numero", ultima_mensagem: "mensagem", atendente: "atendente", fila: "fila",
+};
+const filtrosLocais: Record<string, string> = {
+  id: "codigo", nome: "nome", cpfCnpj: "documento", email: "email", telefone: "telefone", situacao: "situacoes", detalhe: "detalhe",
+};
+function filtrosDoApchat(
+  consulta: TableQuery,
+  colunas: Record<string, string>,
+  data: string,
+  prefixo: string,
+) {
+  const filtros: Record<string, string> = {};
+  for (const [coluna, parametro] of Object.entries(colunas)) {
+    const valor = consulta.filters?.[coluna];
+    if (valor) filtros[parametro] = valor;
+  }
+  const periodo = consulta.filters?.[data];
+  if (periodo) {
+    const [de, ate] = periodo.split(",");
+    filtros[prefixo + "_de"] = de;
+    filtros[prefixo + "_ate"] = ate;
+  }
+  return filtros;
 }
 
 function FormularioVinculo({
@@ -667,7 +587,7 @@ export function PaginaContatosApchat({
   const url = apiApchat(escritorioId, "contatos");
   const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
   const [q, setBusca] = useState("");
-  const [filtros, setFiltros] = useState<Record<string, string>>({});
+  const filtros = filtrosDoApchat(consulta, filtrosRemotos, "criado_em", "criado");
   const [situacao, setSituacao] = useState("SEM_VINCULO");
   const [contato, setContato] = useState<Contato>();
   const [modo, setModo] = useState<"conversa" | "vincular" | "trocar">(
@@ -743,14 +663,14 @@ export function PaginaContatosApchat({
                 )
               }
             >
-              {mutacao === row.original.id ? "Salvando…" : "Restaurar"}
+              <RotateCcw aria-hidden /> {mutacao === row.original.id ? "Salvando…" : "Restaurar"}
             </Button>
           )}
           {editar && situacao !== "IGNORADOS" && (
             <ConfirmarIgnorarContato
               trigger={
                 <Button size="sm" variant="ghost" disabled={mutacao != null}>
-                  Ignorar
+                  <UserMinus aria-hidden /> Ignorar
                 </Button>
               }
               onConfirm={() => alterarIgnorado(row.original.id, false)}
@@ -764,11 +684,13 @@ export function PaginaContatosApchat({
       header: "Contato",
       accessorKey: "name",
       identificadora: true,
+      filtro: { tipo: "texto" },
     },
     {
       id: "number",
       header: "Telefone",
       accessorKey: "number",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => {
         const numero = row.original.number;
         return numero
@@ -780,6 +702,7 @@ export function PaginaContatosApchat({
       id: "criado_em",
       header: "Criado em",
       accessorKey: "criado_em",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) =>
         row.original.criado_em
           ? (formatarDataApchat(row.original.criado_em) ?? "—")
@@ -789,6 +712,7 @@ export function PaginaContatosApchat({
       id: "ultima_mensagem",
       header: "Última mensagem",
       accessorKey: "ultima_mensagem",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => {
         const {
           ultima_mensagem: texto,
@@ -812,8 +736,8 @@ export function PaginaContatosApchat({
         );
       },
     },
-    { id: "atendente", header: "Atendente", accessorKey: "atendente" },
-    { id: "fila", header: "Fila", accessorKey: "fila" },
+    { id: "atendente", header: "Atendente", accessorKey: "atendente", filtro: { tipo: "texto" } },
+    { id: "fila", header: "Fila", accessorKey: "fila", filtro: { tipo: "texto" } },
   ];
   return (
     <PageContainer>
@@ -822,7 +746,7 @@ export function PaginaContatosApchat({
         actions={
           exportar && (
             <Button asChild variant="outline">
-              <a href={url + "/exportar" + query}>Exportar CSV</a>
+              <a href={url + "/exportar" + query}><Download aria-hidden /> Exportar CSV</a>
             </Button>
           )
         }
@@ -873,48 +797,40 @@ export function PaginaContatosApchat({
                 value={situacao}
                 onChange={(e) => {
                   setSituacao(e.target.value);
-                  setConsulta(consultaInicial);
+                  setConsulta((atual) => ({ ...atual, page: 1 }));
                 }}
               >
                 <option value="SEM_VINCULO">Sem vínculo</option>
                 <option value="VINCULADOS">Vinculados</option>
                 <option value="IGNORADOS">Ignorados</option>
               </select>
-              <FiltrosContatos
-                campos={filtrosRemotos}
-                valores={filtros}
-                aplicar={(novos) => {
-                  setFiltros(novos);
-                  setConsulta((atual) => ({ ...atual, page: 1 }));
-                }}
-              />
             </div>
           }
         />
       )}
-      <Dialog
+      <Sheet
         open={Boolean(contato)}
         onOpenChange={(aberto) => {
           if (!aberto) setContato(undefined);
         }}
       >
-        <DialogContent
+        <SheetContent
           className={modo === "conversa" ? "sm:max-w-3xl" : undefined}
         >
-          <DialogHeader>
-            <DialogTitle>
+          <SheetHeader>
+            <SheetTitle>
               {modo === "conversa"
                 ? "Conversa do APChat"
                 : modo === "trocar"
                   ? "Trocar número"
                   : "Vincular contato"}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               {modo === "conversa"
                 ? "Histórico de mensagens em leitura."
                 : [contato?.name, contato?.number].filter(Boolean).join(" · ")}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {contato && modo === "conversa" && (
             <ConversaContato
               url={url + "/" + contato.id}
@@ -947,8 +863,8 @@ export function PaginaContatosApchat({
               }}
             />
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }
@@ -1118,8 +1034,7 @@ export function PaginaSincronizacaoApchat({
   const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
   const [busca, setBusca] = useState("");
   const [progresso, setProgresso] = useState<string>();
-  const [situacao, setSituacao] = useState("");
-  const [filtros, setFiltros] = useState<Record<string, string>>({});
+  const filtros = filtrosDoApchat(consulta, filtrosLocais, "ultimaSincronizacao", "ultima");
   const [falha, setFalha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const emCurso = useRef(false);
@@ -1127,7 +1042,7 @@ export function PaginaSincronizacaoApchat({
   const [retomada, setRetomada] = useState<PosicaoLote>();
   const [detalhe, setDetalhe] = useState<RegistroSincronizacao>();
   const estado = usarApchat<ListaSincronizacao>(
-    url + queryApchat(consulta, { ...filtros, q: busca, situacao }),
+    url + queryApchat(consulta, { ...filtros, q: busca }),
   );
   useEffect(() => {
     let ativa = true;
@@ -1267,28 +1182,33 @@ export function PaginaSincronizacaoApchat({
       id: "id",
       header: "Código",
       accessorKey: "id",
-      enableSorting: false,
+      filtro: { tipo: "identificador" },
       numerica: true,
     },
-    { id: "nome", header: "Pessoa", accessorKey: "nome", identificadora: true },
+    { id: "nome", header: "Pessoa", accessorKey: "nome", identificadora: true, filtro: { tipo: "texto" } },
     {
       id: "cpfCnpj",
       header: "CPF/CNPJ",
-      enableSorting: false,
+      accessorKey: "cpfCnpj",
+      filtro: { tipo: "texto" },
       cell: ({ row }) =>
         formatarDocumentoPessoa(row.original.cpfCnpj ?? "") || "—",
     },
-    { id: "telefone", header: "Telefone", accessorKey: "telefone" },
+    { id: "telefone", header: "Telefone", accessorKey: "telefone", filtro: { tipo: "texto" } },
     {
       id: "email",
       header: "E-mail",
       accessorKey: "email",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "situacao",
       header: "Situação no APChat",
-      enableSorting: false,
+      accessorKey: "situacao",
+      filtro: { tipo: "opcoes", opcoes: [
+        { valor: "NUNCA", rotulo: "Nunca sincronizado" },
+        ...Object.entries(situacoesSincronizacao).map(([valor, item]) => ({ valor, rotulo: item.label })),
+      ] },
       cell: ({ row }) => (
         <StatusBadge
           {...(row.original.situacao
@@ -1300,7 +1220,8 @@ export function PaginaSincronizacaoApchat({
     {
       id: "ultimaSincronizacao",
       header: "Última sincronização",
-      enableSorting: false,
+      accessorKey: "ultimaSincronizacao",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) =>
         row.original.ultimaSincronizacao
           ? dataSincronizacao.format(new Date(row.original.ultimaSincronizacao))
@@ -1309,7 +1230,8 @@ export function PaginaSincronizacaoApchat({
     {
       id: "detalhe",
       header: "Detalhe",
-      enableSorting: false,
+      accessorKey: "detalhe",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <span title={row.original.detalhe ?? undefined}>
           {row.original.detalhe && row.original.detalhe.length > 70
@@ -1335,12 +1257,11 @@ export function PaginaSincronizacaoApchat({
                       queryApchat(consulta, {
                         ...filtros,
                         q: busca,
-                        situacao,
                         formato,
                       })
                     }
                   >
-                    Exportar {formato.toUpperCase()}
+                    <Download aria-hidden /> Exportar {formato.toUpperCase()}
                   </a>
                 </Button>
               ))}
@@ -1422,7 +1343,7 @@ export function PaginaSincronizacaoApchat({
           empty={
             <EmptyState
               title={
-                busca || situacao || Object.keys(filtros).length
+                busca || Object.keys(filtros).length
                   ? "Nenhum cadastro para a busca"
                   : "Nenhum cadastro elegível"
               }
@@ -1438,51 +1359,26 @@ export function PaginaSincronizacaoApchat({
                   setConsulta((atual) => ({ ...atual, page: 1 }));
                 }}
               />
-              <select
-                className={select + " w-auto"}
-                aria-label="Filtrar situação da sincronização"
-                value={situacao}
-                onChange={(evento) => {
-                  setSituacao(evento.target.value);
-                  setConsulta((atual) => ({ ...atual, page: 1 }));
-                }}
-              >
-                <option value="">Todas as situações</option>
-                <option value="NUNCA">Nunca sincronizado</option>
-                {Object.entries(situacoesSincronizacao).map(([id, item]) => (
-                  <option key={id} value={id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-              <FiltrosContatos
-                campos={filtrosLocais}
-                valores={filtros}
-                aplicar={(novos) => {
-                  setFiltros(novos);
-                  setConsulta((atual) => ({ ...atual, page: 1 }));
-                }}
-              />
             </div>
           }
         />
       )}
-      <Dialog
+      <Sheet
         open={Boolean(detalhe)}
         onOpenChange={(aberto) => {
           if (!aberto) setDetalhe(undefined);
         }}
       >
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Detalhes da sincronização</DialogTitle>
-            <DialogDescription>
+        <SheetContent className="sm:max-w-3xl">
+          <SheetHeader>
+            <SheetTitle>Detalhes da sincronização</SheetTitle>
+            <SheetDescription>
               Cadastro, consulta no APChat e histórico.
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {detalhe && <DetalheSincronizacao url={url + "/" + detalhe.id} />}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

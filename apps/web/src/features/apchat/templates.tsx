@@ -5,13 +5,13 @@ import {
   Button,
   ConfigurableTable,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
+  Sheet,
+  SheetContent,
+  SheetDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
   EmptyState,
   Input,
   Label,
@@ -227,19 +227,19 @@ function NovoTemplateResposta({
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={mudarAbertura}>
-      <DialogTrigger asChild>
+    <Sheet open={aberto} onOpenChange={mudarAbertura}>
+      <SheetTrigger asChild>
         <Button type="button" variant="outline" size="sm">
           Criar template para {camposResposta[categoria].rotulo}
         </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Criar template de resposta</DialogTitle>
-          <DialogDescription>
+      </SheetTrigger>
+      <SheetContent className="sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>Criar template de resposta</SheetTitle>
+          <SheetDescription>
             Resposta de WhatsApp na categoria {categoriasApchat[categoria]}.
-          </DialogDescription>
-        </DialogHeader>
+          </SheetDescription>
+        </SheetHeader>
         <form
           noValidate
           className="grid gap-3"
@@ -341,8 +341,8 @@ function NovoTemplateResposta({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -835,10 +835,6 @@ export function PaginaTemplatesApchat({
   const url = apiApchat(escritorioId, "templates");
   const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
   const [busca, setBusca] = useState("");
-  const [canal, setCanal] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [origem, setOrigem] = useState("");
-  const [habilitado, setHabilitado] = useState("");
   const [versaoBusca, renovarBusca] = useState(0);
   const [form, setForm] = useState<Modelo | "novo">();
   const [resultado, setResultado] = useState("");
@@ -846,11 +842,17 @@ export function PaginaTemplatesApchat({
   const [importando, setImportando] = useState(false);
   const estado = usarApchat<Dados>(
     url +
-      queryApchat(consulta, { q: busca, canal, categoria, origem, habilitado }),
+      queryApchat(consulta, {
+        q: busca,
+        nome: consulta.filters?.descricao,
+        categorias: consulta.filters?.categoria,
+        canal: consulta.filters?.tipoTemplate,
+        origem: consulta.filters?.origem,
+        habilitado: consulta.filters?.habilitado,
+      }),
   );
-  const filtrosAtivos = [busca, canal, categoria, origem, habilitado].filter(
-    (valor) => valor.trim(),
-  ).length;
+  const filtrosAtivos =
+    Number(Boolean(busca.trim())) + Object.keys(consulta.filters ?? {}).length;
   const filtrar = (atualizar: (valor: string) => void, valor: string) => {
     atualizar(valor);
     setConsulta((atual) => ({ ...atual, page: 1 }));
@@ -926,23 +928,47 @@ export function PaginaTemplatesApchat({
       accessorKey: "descricao",
       header: "Nome",
       identificadora: true,
+      filtro: { tipo: "texto" },
     },
     {
       id: "categoria",
       header: "Categoria",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "SEM_CATEGORIA", rotulo: "Sem categoria" },
+          ...Object.entries(categoriasApchat).map(([valor, rotulo]) => ({
+            valor,
+            rotulo,
+          })),
+        ],
+      },
       accessorFn: ({ categoria }) =>
         categoria ? categoriasApchat[categoria] : "Sem categoria",
     },
     {
       id: "tipoTemplate",
       header: "Canal",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "EMAIL", rotulo: "E-mail" },
+          { valor: "WHATSAPP", rotulo: "WhatsApp" },
+        ],
+      },
       accessorFn: ({ tipoTemplate }) =>
         tipoTemplate === "EMAIL" ? "E-mail" : "WhatsApp",
     },
     {
       id: "origem",
       header: "Origem",
-      enableSorting: false,
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "CURCIOL", rotulo: "Curciol" },
+          { valor: "META", rotulo: "Meta" },
+        ],
+      },
       accessorFn: ({ origem, metaStatus }) =>
         origem === "META"
           ? "Meta · " + (situacoes[metaStatus ?? ""] ?? metaStatus ?? "")
@@ -951,7 +977,14 @@ export function PaginaTemplatesApchat({
     {
       id: "habilitado",
       header: "Status",
-      enableSorting: false,
+      accessorKey: "habilitado",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "1", rotulo: "Habilitado" },
+          { valor: "0", rotulo: "Desabilitado" },
+        ],
+      },
       cell: ({ row }) => (
         <StatusBadge
           label={row.original.habilitado ? "Habilitado" : "Desabilitado"}
@@ -999,6 +1032,8 @@ export function PaginaTemplatesApchat({
         <EstadoApchat {...estado} />
       ) : (
         <ConfigurableTable
+          key={versaoBusca}
+          limpezaExterna
           listKey="apchat-templates"
           columns={colunas}
           data={estado.dados ?? { ...consulta, itens: [], total: 0 }}
@@ -1024,58 +1059,14 @@ export function PaginaTemplatesApchat({
                 label="Buscar nome do template"
                 onSearch={(valor) => filtrar(setBusca, valor)}
               />
-              <select
-                aria-label="Filtrar canal"
-                className={select + " w-auto"}
-                value={canal}
-                onChange={(e) => filtrar(setCanal, e.target.value)}
-              >
-                <option value="">Todos os canais</option>
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="EMAIL">E-mail</option>
-              </select>
-              <select
-                aria-label="Filtrar categoria"
-                className={select + " w-auto max-w-full"}
-                value={categoria}
-                onChange={(e) => filtrar(setCategoria, e.target.value)}
-              >
-                <option value="">Todas as categorias</option>
-                <option value="SEM_CATEGORIA">Sem categoria</option>
-                {Object.entries(categoriasApchat).map(([id, nome]) => (
-                  <option key={id} value={id}>
-                    {nome}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filtrar origem"
-                className={select + " w-auto"}
-                value={origem}
-                onChange={(e) => filtrar(setOrigem, e.target.value)}
-              >
-                <option value="">Todas as origens</option>
-                <option value="CURCIOL">Curciol</option>
-                <option value="META">Meta</option>
-              </select>
-              <select
-                aria-label="Filtrar habilitação"
-                className={select + " w-auto"}
-                value={habilitado}
-                onChange={(e) => filtrar(setHabilitado, e.target.value)}
-              >
-                <option value="">Todos os status</option>
-                <option value="1">Habilitado</option>
-                <option value="0">Desabilitado</option>
-              </select>
               {filtrosAtivos > 0 && (
                 <Button
                   variant="ghost"
                   onClick={() => {
-                    filtrar(setCanal, "");
-                    setCategoria("");
-                    setOrigem("");
-                    setHabilitado("");
+                    setConsulta((atual) => ({
+                      page: 1,
+                      pageSize: atual.pageSize,
+                    }));
                     setBusca("");
                     renovarBusca((versao) => versao + 1);
                   }}
@@ -1087,21 +1078,21 @@ export function PaginaTemplatesApchat({
           }
         />
       )}
-      <Dialog
+      <Sheet
         open={Boolean(form)}
         onOpenChange={(aberto) => {
           if (!aberto) setForm(undefined);
         }}
       >
-        <DialogContent className="sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>
+        <SheetContent className="sm:max-w-5xl">
+          <SheetHeader>
+            <SheetTitle>
               {form === "novo" ? "Novo template" : "Editar template"}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               Configure os textos de mensagem deste escritório.
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
           {form && (
             <FormularioTemplate
               key={form === "novo" ? "novo" : form.id}
@@ -1117,8 +1108,8 @@ export function PaginaTemplatesApchat({
               }}
             />
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </PageContainer>
   );
 }

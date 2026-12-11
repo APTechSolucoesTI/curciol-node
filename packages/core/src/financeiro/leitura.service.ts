@@ -91,6 +91,9 @@ export async function listarContas(
     canceladoEm: conta.canceladoEm,
     cancelada,
     categoria: categoriaConta.nome,
+    caixa: contaCaixa.nome,
+    processoId: conta.processoId,
+    requisicaoId: conta.requisicaoPagamentoId,
   };
   const status = {
     aberta,
@@ -114,27 +117,41 @@ export async function listarContas(
         )
       : undefined,
     q.status ? status[q.status] : undefined,
+    q.estados?.length
+      ? or(...q.estados.map((estado) => status[estado]))
+      : undefined,
+    q.codigo ? eq(conta.id, q.codigo) : undefined,
+    q.descricao ? busca(sql`${conta.descricao}`, q.descricao) : undefined,
+    q.pessoa ? busca(sql`${pessoa.nome}`, q.pessoa) : undefined,
+    q.total ? eq(conta.totalConta, q.total) : undefined,
     q.pessoaId ? eq(conta.pessoaId, q.pessoaId) : undefined,
+    q.pessoas?.length ? inArray(conta.pessoaId, q.pessoas) : undefined,
     q.categoriaId ? eq(conta.categoriaContaId, q.categoriaId) : undefined,
+    q.categorias?.length
+      ? inArray(conta.categoriaContaId, q.categorias)
+      : undefined,
     // PENDENCIA PEND-031: ligar os filtros aos vínculos dos processos e das requisições.
     q.requisicaoId
       ? eq(conta.requisicaoPagamentoId, q.requisicaoId)
       : undefined,
     q.processoId ? eq(conta.processoId, q.processoId) : undefined,
     q.caixaId ? eq(conta.contaCaixaId, q.caixaId) : undefined,
+    q.caixas?.length ? inArray(conta.contaCaixaId, q.caixas) : undefined,
     q.inicio ? gte(conta.proximoVencimentoLancamento, q.inicio) : undefined,
     q.fim ? lte(conta.proximoVencimentoLancamento, q.fim) : undefined,
   );
-  const coluna =
-    q.sort === "descricao"
-      ? conta.descricao
-      : q.sort === "pessoa"
-        ? pessoa.nome
-        : q.sort === "totalConta"
-          ? conta.totalConta
-          : q.sort === "vencimento"
-            ? conta.proximoVencimentoLancamento
-            : conta.id;
+  const colunas = {
+    descricao: conta.descricao,
+    pessoa: pessoa.nome,
+    totalConta: conta.totalConta,
+    vencimento: conta.proximoVencimentoLancamento,
+    situacao: sql`case when ${cancelada} then 'Cancelada' when ${conta.quitada} then 'Quitada' else 'Em aberto' end`,
+    categoria: categoriaConta.nome,
+    caixa: contaCaixa.nome,
+    processo: conta.processoId,
+    requisicao: conta.requisicaoPagamentoId,
+  };
+  const coluna = colunas[q.sort as keyof typeof colunas] ?? conta.id;
   const itens = await ctx.db
     .select(campos)
     .from(conta)
@@ -154,6 +171,13 @@ export async function listarContas(
       and(
         eq(categoriaConta.escritorioId, escritorioId),
         eq(categoriaConta.id, conta.categoriaContaId),
+      ),
+    )
+    .leftJoin(
+      contaCaixa,
+      and(
+        eq(contaCaixa.escritorioId, escritorioId),
+        eq(contaCaixa.id, conta.contaCaixaId),
       ),
     )
     .where(filtro)
@@ -272,6 +296,7 @@ function whereExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
   if (q.inicio) clausulas.push(sql`${data} >= ${q.inicio}::date`);
   if (q.fim) clausulas.push(sql`${data} <= ${q.fim}::date`);
   if (q.q) clausulas.push(busca(sql`e.historico`, q.q));
+  if (q.historico) clausulas.push(busca(sql`e.historico`, q.historico));
   if (q.caixaId?.length)
     clausulas.push(
       sql`e.conta_caixa_id in (${sql.join(
@@ -286,9 +311,18 @@ function whereExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
         sql`, `,
       )})`,
     );
+  if (q.pagamentoIds?.length)
+    clausulas.push(sql`coalesce(lp.tipo_pagamento_id, l.tipo_pagamento_id) in (${sql.join(q.pagamentoIds.map((id) => sql`${id}`), sql`, `)})`);
   if (q.entrada) clausulas.push(sql`e.entrada_valor = ${q.entrada}::numeric`);
   if (q.saida) clausulas.push(sql`e.saida_valor = ${q.saida}::numeric`);
   if (q.pessoaId) clausulas.push(sql`c.pessoa_id = ${q.pessoaId}`);
+  if (q.pessoas?.length)
+    clausulas.push(
+      sql`c.pessoa_id in (${sql.join(
+        q.pessoas.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+    );
   if (q.processoId)
     clausulas.push(sql`(
       c.processo_id in (select id from processos_filtrados)
@@ -298,15 +332,13 @@ function whereExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
         where cp.escritorio_id = ${escritorioId} and cp.contrato_id = c.contrato_id
       ))
     )`);
-  if (q.situacao === "estornado")
-    clausulas.push(
-      sql`(e.cancelado_em is not null or e.estorno_de_id is not null)`,
-    );
-  else if (q.situacao) {
-    clausulas.push(
-      sql`e.cancelado_em is null and e.estorno_de_id is null and e.compensado = ${q.situacao === "compensado"}`,
-    );
-  }
+  const condicao = (situacao: "estornado" | "compensado" | "pendente") =>
+    situacao === "estornado"
+      ? sql`(e.cancelado_em is not null or e.estorno_de_id is not null)`
+      : sql`(e.cancelado_em is null and e.estorno_de_id is null and e.compensado = ${situacao === "compensado"})`;
+  if (q.situacao) clausulas.push(condicao(q.situacao));
+  if (q.estados?.length)
+    clausulas.push(sql`(${sql.join(q.estados.map(condicao), sql` or `)})`);
   return { data, filtro: sql.join(clausulas, sql` and `) };
 }
 
@@ -325,15 +357,17 @@ function baseExtrato(escritorioId: bigint, q: FiltrosExtratoFinanceiro) {
   return sql`
     ${familia}
     select e.id, e.lote_pagamento_id as lote, e.conta_caixa_id as caixa_id, cc.nome as caixa,
-      e.lancamento_id as parcela_id, c.id as conta_id, p.nome as pessoa,
+      e.lancamento_id as parcela_id, c.id as conta_id, c.processo_id, p.nome as pessoa,
       e.historico, lp.historico as complemento, e.entrada_valor as entrada, e.saida_valor as saida,
       ${data} as dia, e.data_compensacao, e.compensado,
-      e.cancelado_em is not null or e.estorno_de_id is not null as estornado, te.codigo as tipo
+      e.cancelado_em is not null or e.estorno_de_id is not null as estornado, te.codigo as tipo, te.nome as tipo_nome,
+      tp.nome as tipo_pagamento
     from extrato e
     join conta_caixa cc on cc.escritorio_id=e.escritorio_id and cc.id=e.conta_caixa_id
     join tipo_extrato te on te.escritorio_id=e.escritorio_id and te.id=e.tipo_extrato_id
     left join lote_pagamento lp on lp.escritorio_id=e.escritorio_id and lp.id=e.lote_pagamento_id
     left join lancamento l on l.escritorio_id=e.escritorio_id and l.id=e.lancamento_id
+    left join tipo_pagamento tp on tp.escritorio_id=e.escritorio_id and tp.id=coalesce(lp.tipo_pagamento_id, l.tipo_pagamento_id)
     left join conta c on c.escritorio_id=l.escritorio_id and c.id=l.conta_id
     left join pessoa p on p.escritorio_id=c.escritorio_id and p.id=c.pessoa_id
     where ${filtro}
@@ -348,6 +382,7 @@ type LinhaExtrato = {
   pessoa: string | null;
   parcelaId: string | null;
   contaId: string | null;
+  processoId: string | null;
   historico: string | null;
   entrada: string;
   saida: string;
@@ -355,6 +390,8 @@ type LinhaExtrato = {
   dataCompensacao: string | null;
   situacao: string;
   tipo: string;
+  tipoNome: string;
+  tipoPagamento: string | null;
   quantidade: number;
 };
 
@@ -363,14 +400,19 @@ export async function listarExtrato(
   q: FiltrosExtratoFinanceiro,
 ) {
   const base = baseExtrato(BigInt(ctx.escritorioId), q);
-  const coluna =
-    q.sort === "data"
-      ? sql`dia`
-      : q.sort === "descricao"
-        ? sql`historico`
-        : q.sort === "pessoa"
-          ? sql`pessoa`
-          : sql`id`;
+  const colunas = {
+    data: sql`resumo.dia`,
+    descricao: sql`historico`,
+    pessoa: sql`resumo.pessoa`,
+    caixa: sql`resumo.caixa`,
+    tipo: sql`resumo.tipo_nome`,
+    tipoPagamento: sql`resumo.tipo_pagamento`,
+    entrada: sql`resumo.soma_entrada`,
+    saida: sql`resumo.soma_saida`,
+    situacao: sql`situacao`,
+    processo: sql`resumo.processo_id`,
+  };
+  const coluna = colunas[q.sort as keyof typeof colunas] ?? sql`resumo.id`;
   const dir = q.dir === "asc" ? sql`asc` : sql`desc`;
   const consulta = sql`
     with base as (${base}), resumo as (
@@ -384,13 +426,13 @@ export async function listarExtrato(
         order by id rows between unbounded preceding and unbounded following)
     )
     select id::text, lote::text as "loteId", caixa_id::text as "caixaId", caixa, pessoa,
-      parcela_id::text as "parcelaId", conta_id::text as "contaId",
+      parcela_id::text as "parcelaId", conta_id::text as "contaId", processo_id::text as "processoId",
       case when lote is null then historico else 'LOTE Nº ' || lote || coalesce(' - ' || complemento, '') end as historico,
       soma_entrada::text as entrada, soma_saida::text as saida, dia::text as data,
       case when todos then ultima::text else null end as "dataCompensacao",
       case when todos_estornados then 'Estornado' when todos then 'Compensado' when algum then 'Parcial' else 'Pendente' end as situacao,
-      tipo, quantidade::int, count(*) over ()::int as total
-    from resumo where representante=1 order by resumo.${coluna} ${dir} nulls last, resumo.id desc
+      tipo, tipo_nome as "tipoNome", tipo_pagamento as "tipoPagamento", quantidade::int, count(*) over ()::int as total
+    from resumo where representante=1 order by ${coluna} ${dir} nulls last, resumo.id desc
     limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}
   `;
   const resultado = await ctx.db.execute<LinhaExtrato & { total: number }>(
@@ -441,18 +483,18 @@ export async function lerContaCaixa(ctx: Contexto, id: bigint) {
   return caixa ?? fora("Conta-caixa não encontrada.");
 }
 
-export async function listarContasCaixa(ctx: Contexto, q: Paginacao) {
+export async function listarContasCaixa(ctx: Contexto, q: Paginacao & { nome?: string; saldo?: string; saldoNaoCompensado?: string; ativo?: "sim" | "nao" }) {
   const filtro = and(
     eq(contaCaixa.escritorioId, BigInt(ctx.escritorioId)),
     isNull(contaCaixa.excluidoEm),
     q.q ? busca(sql`${contaCaixa.nome}`, q.q) : undefined,
+    q.nome ? busca(sql`${contaCaixa.nome}`, q.nome) : undefined,
+    q.saldo ? eq(contaCaixa.saldo, q.saldo) : undefined,
+    q.saldoNaoCompensado ? eq(contaCaixa.saldoNaoCompensado, q.saldoNaoCompensado) : undefined,
+    q.ativo ? eq(contaCaixa.ativo, q.ativo === "sim") : undefined,
   );
-  const campo =
-    q.sort === "saldo"
-      ? contaCaixa.saldo
-      : q.sort === "id"
-        ? contaCaixa.id
-        : contaCaixa.nome;
+  const campos = { id: contaCaixa.id, saldo: contaCaixa.saldo, saldoNaoCompensado: contaCaixa.saldoNaoCompensado, ativo: contaCaixa.ativo };
+  const campo = campos[q.sort as keyof typeof campos] ?? contaCaixa.nome;
   const [{ total }] = await ctx.db
     .select({ total: count() })
     .from(contaCaixa)

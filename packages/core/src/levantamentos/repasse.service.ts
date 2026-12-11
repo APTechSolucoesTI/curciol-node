@@ -390,6 +390,13 @@ export type PesquisaRepasses = {
   ate?: string;
   q?: string;
   origem?: string;
+  pessoaNome?: string;
+  recebimentoDe?: string;
+  recebimentoAte?: string;
+  vencimentoDe?: string;
+  vencimentoAte?: string;
+  pagamentoDe?: string;
+  pagamentoAte?: string;
   valor?: string;
   sort?: string;
   dir?: "asc" | "desc";
@@ -604,8 +611,15 @@ async function filtroRepasses(ctx: Contexto, pesquisa: PesquisaRepasses) {
       : undefined,
     pesquisa.de ? gte(data, pesquisa.de) : undefined,
     pesquisa.ate ? lte(data, pesquisa.ate) : undefined,
+    pesquisa.recebimentoDe ? gte(repasse.dataRecebimento, pesquisa.recebimentoDe) : undefined,
+    pesquisa.recebimentoAte ? lte(repasse.dataRecebimento, pesquisa.recebimentoAte) : undefined,
+    pesquisa.vencimentoDe ? gte(parcelaPagar.dtVencimento, pesquisa.vencimentoDe) : undefined,
+    pesquisa.vencimentoAte ? lte(parcelaPagar.dtVencimento, pesquisa.vencimentoAte) : undefined,
+    pesquisa.pagamentoDe ? gte(parcelaPagar.dtPagamento, pesquisa.pagamentoDe) : undefined,
+    pesquisa.pagamentoAte ? lte(parcelaPagar.dtPagamento, pesquisa.pagamentoAte) : undefined,
     pesquisa.valor ? eq(repasse.valor, pesquisa.valor) : undefined,
     contem(textoOrigem, pesquisa.origem),
+    contem(pessoa.nome, pesquisa.pessoaNome),
     or(contem(pessoa.nome, pesquisa.q), contem(textoOrigem, pesquisa.q)),
   );
 }
@@ -634,9 +648,9 @@ export async function listarRepasses(
   ctx: Contexto,
   pesquisa: PesquisaRepasses = {},
 ) {
-  const { page = 1, pageSize = 10 } = pesquisa;
+  const { page = 1, pageSize = 20 } = pesquisa;
   const base = repassesFiltrados(ctx, await filtroRepasses(ctx, pesquisa));
-  const campos = { pessoaNome: base.pessoaNome, recebimento: base.recebimento, vencimento: base.vencimento, pagamento: base.pagamento, valor: base.valor };
+  const campos = { pessoaNome: base.pessoaNome, recebimento: base.recebimento, vencimento: base.vencimento, pagamento: base.pagamento, dataPagamento: base.pagamento, situacao: sql`${base.pagamento} is not null`, valor: base.valor, origem: base.origem, processo: base.processoId, contrato: base.contratoId };
   const campo = campos[pesquisa.sort as keyof typeof campos] ?? base.recebimento;
   const ordem = pesquisa.dir === "asc" ? asc(campo) : desc(campo);
   const [itens, [total], porPessoa] = await Promise.all([

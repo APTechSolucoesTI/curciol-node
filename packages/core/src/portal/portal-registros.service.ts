@@ -10,14 +10,29 @@ import {
   pessoa,
 } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import type { PaginaPortal } from "@curciol/shared/portal";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import type {
+  ListaAgendamentosPortal,
+  ListaDocumentosPortal,
+} from "@curciol/shared/portal";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
+import { contemTexto } from "../busca-textual.ts";
 import { abrirArquivo } from "../arquivos/arquivo.service.ts";
 import type { BancoPortal } from "./portal-dados.ts";
 import type { SessaoPortal } from "./portal-sessao.ts";
 import {
   deslocamento,
   lerNoPortal,
+  limitarDias,
   respostaPaginada,
 } from "./portal-consulta.ts";
 
@@ -37,10 +52,20 @@ function dadosAgendamentos(db: BancoPortal) {
       inicio: agendamento.dtInicial,
       fim: agendamento.dtFinal,
       online: agendamento.online,
-      agenda: agenda.nome,
-      profissional: pessoa.nome,
+      agendaId: sql`${agenda.id}`.mapWith(agenda.id).as("agenda_id"),
+      agenda: sql`${agenda.nome}`.mapWith(agenda.nome).as("agenda_nome"),
+      corAgenda: sql`${agenda.cor}`.mapWith(agenda.cor).as("agenda_cor"),
+      profissional: sql`${pessoa.nome}`.mapWith(pessoa.nome).as("profissional"),
       especialidade: especialidade.descricao,
-      estado: estadoAgenda.nome,
+      estado: sql`${estadoAgenda.nome}`
+        .mapWith(estadoAgenda.nome)
+        .as("estado_nome"),
+      estadoId: sql`${estadoAgenda.id}`
+        .mapWith(estadoAgenda.id)
+        .as("estado_id"),
+      corEstado: sql`${estadoAgenda.cor}`
+        .mapWith(estadoAgenda.cor)
+        .as("estado_cor"),
       codigoEstado: estadoAgenda.codigo,
     })
     .from(agendamento)
@@ -76,17 +101,70 @@ function dadosAgendamentos(db: BancoPortal) {
 
 export function listarAgendamentosPortal(
   sessao: SessaoPortal,
-  pagina: PaginaPortal,
+  pagina: ListaAgendamentosPortal,
 ) {
   return lerNoPortal(sessao, async (tx) => {
-    const filtro = filtroAgendamento(sessao);
-    const total = await tx.$count(agendamento, filtro);
-    const itens = await dadosAgendamentos(tx)
-      .where(filtro)
-      .orderBy(desc(agendamento.dtInicial), desc(agendamento.id))
-      .limit(pagina.pageSize)
-      .offset(deslocamento(pagina));
-    return respostaPaginada(pagina, itens, total);
+    const base = dadosAgendamentos(tx)
+      .where(filtroAgendamento(sessao))
+      .as("agenda_portal");
+    const filtro = and(
+      pagina.q
+        ? or(
+            contemTexto(base.agenda, pagina.q),
+            contemTexto(base.profissional, pagina.q),
+            contemTexto(base.estado, pagina.q),
+          )
+        : undefined,
+      pagina.f_agenda ? inArray(base.agendaId, pagina.f_agenda) : undefined,
+      pagina.f_profissional
+        ? contemTexto(base.profissional, pagina.f_profissional)
+        : undefined,
+      pagina.f_estado ? inArray(base.estadoId, pagina.f_estado) : undefined,
+      pagina.f_modalidade
+        ? eq(base.online, pagina.f_modalidade === "online")
+        : undefined,
+      limitarDias(
+        sql`(${base.inicio} AT TIME ZONE 'America/Sao_Paulo')::date`,
+        pagina.f_inicio,
+      ),
+    );
+    const campos = {
+      agenda: base.agenda,
+      inicio: base.inicio,
+      profissional: base.profissional,
+      modalidade: base.online,
+      estado: base.estado,
+    };
+    const ordem = pagina.sort
+      ? (pagina.dir === "desc" ? desc : asc)(campos[pagina.sort])
+      : desc(base.inicio);
+    const [itens, total, agendas, estados] = await Promise.all([
+      tx
+        .select()
+        .from(base)
+        .where(filtro)
+        .orderBy(ordem, desc(base.id))
+        .limit(pagina.pageSize)
+        .offset(deslocamento(pagina)),
+      tx.$count(base, filtro),
+      tx
+        .selectDistinct({
+          id: base.agendaId,
+          nome: base.agenda,
+          cor: base.corAgenda,
+        })
+        .from(base)
+        .orderBy(asc(base.agenda)),
+      tx
+        .selectDistinct({
+          id: base.estadoId,
+          nome: base.estado,
+          cor: base.corEstado,
+        })
+        .from(base)
+        .orderBy(asc(base.estado)),
+    ]);
+    return { ...respostaPaginada(pagina, itens, total), agendas, estados };
   });
 }
 
@@ -127,7 +205,7 @@ const pdfDoDocumento = and(
 
 export function listarDocumentosPortal(
   sessao: SessaoPortal,
-  pagina: PaginaPortal,
+  pagina: ListaDocumentosPortal,
 ) {
   return lerNoPortal(sessao, async (tx) => {
     const base = tx
@@ -150,11 +228,35 @@ export function listarDocumentosPortal(
       )
       .where(documentosDoCliente(sessao))
       .as("documentos_portal");
-    const total = await tx.$count(base);
+    const titulo = sql`coalesce(${base.modelo}, ${base.nome})`;
+    const filtro = and(
+      pagina.q
+        ? or(
+            contemTexto(base.nome, pagina.q),
+            contemTexto(base.modelo, pagina.q),
+          )
+        : undefined,
+      pagina.f_nome ? contemTexto(titulo, pagina.f_nome) : undefined,
+      limitarDias(
+        sql`(${base.emitidoEm} AT TIME ZONE 'America/Sao_Paulo')::date`,
+        pagina.f_emitido,
+      ),
+      limitarDias(base.validade, pagina.f_validade),
+    );
+    const campos = {
+      nome: titulo,
+      emitido: base.emitidoEm,
+      validade: base.validade,
+    };
+    const ordem = pagina.sort
+      ? (pagina.dir === "desc" ? desc : asc)(campos[pagina.sort])
+      : desc(base.emitidoEm);
+    const total = await tx.$count(base, filtro);
     const itens = await tx
       .select()
       .from(base)
-      .orderBy(desc(base.emitidoEm), desc(base.id))
+      .where(filtro)
+      .orderBy(ordem, desc(base.id))
       .limit(pagina.pageSize)
       .offset(deslocamento(pagina));
     return respostaPaginada(pagina, itens, total);

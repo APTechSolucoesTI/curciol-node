@@ -23,6 +23,22 @@ O padrão visual de referência é o documento `PADROES_SISTEMA.md` do APTicket,
 
 As ocorrências de acervo e dados históricos permanecem registradas em PEND-116. A auditoria visual e funcional usa dados fictícios e registra suas próprias divergências.
 
+## Normalização das listagens operacionais
+
+| Fluxo | Conferência e implementação |
+|---|---|
+| Agenda e Atendimento | Conferidos no PHP aberto no navegador. A listagem padrão usa 20 registros. Atendimento tem uma única tela de todos os registros e apresenta a cor do estado cadastrada em `estado_agenda`, conforme o transformador de `TodosAgendamentoList.php`. Os funis de Agenda, Especialidade e Estado aplicam os códigos selecionados antes da paginação. |
+| Pessoas e cadastros gerais | Código, nome, documento, telefone, e-mail e tipo de pessoa têm funis próprios. Os catálogos oferecem filtros pelos campos que exibem. Cidades usam seleção múltipla de estados. |
+| Processos | A ordem segue os campos do registro legado. A lista consulta os catálogos de tipo, área, assunto e status, e exibe clientes e partes contrárias. Os nomes dos clientes respeitam a visibilidade dos contratos vinculados. |
+| Publicações e Requisições | Publicações mantêm a paginação por cursor na ordem padrão e aceitam ordenação explícita nos cabeçalhos. O filtro de etapa e o status da requisição exibem a cor cadastrada. As opções de etapa, jornal, tipo e status aceitam seleção múltipla. |
+| Contratos | Área, assunto e status passam ao cabeçalho. Busca, filtros e ordenação entram também nos parâmetros de exportação. |
+| Financeiro, Repasses e Tarefas | Os filtros migrados para os cabeçalhos atuam nas consultas do servidor. Na lista de tarefas, o seletor de arquivamento fica ao lado da busca, e Kanban e Gantt conservam os próprios controles. |
+| Integrações e Administração | Templates, contatos e sincronização do APChat usam filtros nos cabeçalhos. As exportações reaproveitam os parâmetros da lista. Escritórios, usuários, grupos e logs também têm funis e ordenação por coluna. |
+| Portal | Processos, agendamentos e documentos têm busca e filtros aplicados ao escopo do titular. Os catálogos do cliente são derivados de seus próprios registros. Os cards continuam disponíveis no celular. |
+| Janelas | O componente compartilhado de cortina abre uma janela central com redimensionamento no desktop, minimizar, maximizar e restaurar. Minimizar mantém o formulário montado. |
+
+A revisão das grades internas de fichas, dos ícones de ações secundárias e dos diálogos próprios de cadastro continua em PEND-117.
+
 ## Inventário inicial de grades
 
 Os caminhos abaixo são relativos a `apps/web/src/features`. O inventário estático identifica pontos de adoção e não comprova equivalência dos fluxos.

@@ -336,6 +336,12 @@ it("13/RN-SEG-001 07/RN-LEV-012: lista, grava e protege parcerias por escritóri
       itens: [expect.objectContaining({ id: cadastro.id })],
       total: 1,
     });
+    const filtradas = await executar("GET", [], undefined,
+      "?nome=ficticia&participantes=1&ativo=sim&sort=participantes&dir=desc");
+    expect(filtradas.ok).toBe(true);
+    expect(await filtradas.json()).toMatchObject({ total: 1, pageSize: 20 });
+    const semParticipantes = await executar("GET", [], undefined, "?participantes=0");
+    expect(await semParticipantes.json()).toMatchObject({ total: 0, itens: [] });
     for (const formato of ["csv", "pdf", "xlsx"]) {
       const caminho = ["relatorio", formato];
       sessao = null;

@@ -82,14 +82,25 @@ const papeis = [
   { id: "principal", nome: "Principal deste processo" },
   { id: "incidente", nome: "Incidente deste processo" },
 ];
-const filtrosProcessuais = [
-  ["tipo", "Tipo", "tipos-de-processo"],
-  ["area", "Área", "areas-de-processo"],
-  ["assunto", "Assunto", "assuntos-do-processo"],
-  ["status", "Status", "status-processuais"],
-  ["responsavel", "Responsável", "profissionais"],
-  ["contraparte", "Contraparte", "contrapartes"],
-];
+const filtrosProcessuais = {
+  tipo: "tipos",
+  numero: "numero",
+  clientes: "clientes",
+  contrapartes: "partesContrarias",
+  area: "areas",
+  assunto: "assuntos",
+  responsavel: "responsaveis",
+  status: "statusIds",
+  situacao: "situacao",
+};
+
+function usarFiltroProcessual(grupo: string, versao: number) {
+  const { dados } = usarDados<Opcao[]>(opcoesProcesso + grupo, versao, true);
+  return {
+    tipo: "opcoes" as const,
+    opcoes: (dados ?? []).map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+  };
+}
 
 export function RegistroProcessual({
   acoes,
@@ -101,16 +112,21 @@ export function RegistroProcessual({
   const [painel, mudarPainel] = useState<PainelAtivo | undefined>(
     inicial ? { tipo: "ficha", id: inicial } : undefined,
   );
-  const [filtros, filtrar] = useState<Record<string, string>>({});
   const [aviso, mostrarAviso] = useState<string | null>(null);
   const [versao, atualizar] = usarVersao();
-  const fonte = usarConsulta("registro", filtros);
+  const fonte = usarConsulta("registro", {}, false, filtrosProcessuais);
   const registros = usarDados<Lista>(fonte.endereco, versao, true);
   const detalhe = usarDados<Ficha>(
     painel?.tipo === "ficha" ? api + "registro/" + painel.id : undefined,
     versao,
   );
   const abrir = (id: string) => mudarPainel({ tipo: "ficha", id });
+  const filtroTipo = usarFiltroProcessual("tipos-de-processo", versao);
+  const filtroArea = usarFiltroProcessual("areas-de-processo", versao);
+  const filtroAssunto = usarFiltroProcessual("assuntos-do-processo", versao);
+  const filtroStatus = usarFiltroProcessual("status-processuais", versao);
+  const filtroResponsavel = usarFiltroProcessual("profissionais", versao);
+  const filtroContrapartes = usarFiltroProcessual("contrapartes", versao);
   const colunas: ColunaDef<Lista["itens"][number]>[] = [
     {
       id: "acoes",
@@ -128,22 +144,65 @@ export function RegistroProcessual({
       ),
     },
     {
+      id: "tipo",
+      rotulo: "Tipo de processo",
+      accessorKey: "tipo",
+      filtro: filtroTipo,
+    },
+    {
       id: "numero",
-      rotulo: "Processo",
+      rotulo: "Número",
       identificadora: true,
       accessorKey: "numero",
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <span className="font-mono">
           {row.original.numero ??
+            row.original.numeroOutro ??
             row.original.descricaoPreProcesso ??
             "#" + row.original.id}
         </span>
       ),
     },
     {
+      id: "clientes",
+      rotulo: "Clientes",
+      accessorKey: "clientes",
+      filtro: { tipo: "texto" },
+    },
+    {
+      id: "contrapartes",
+      rotulo: "Partes contrárias",
+      accessorKey: "contrapartes",
+      filtro: filtroContrapartes,
+    },
+    { id: "area", rotulo: "Área", accessorKey: "area", filtro: filtroArea },
+    {
+      id: "assunto",
+      rotulo: "Assunto",
+      accessorKey: "assunto",
+      filtro: filtroAssunto,
+    },
+    {
+      id: "responsavel",
+      rotulo: "Responsável",
+      accessorKey: "responsavel",
+      filtro: filtroResponsavel,
+    },
+    {
+      id: "status",
+      rotulo: "Status processual",
+      accessorKey: "status",
+      filtro: filtroStatus,
+    },
+    {
       id: "situacao",
       rotulo: "Situação",
-      enableSorting: false,
+      accessorKey: "situacao",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: situacoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+      },
       cell: ({ row }) => (
         <div className="flex flex-wrap gap-1">
           <Badge variant={row.original.preProcesso ? "progress" : "default"}>
@@ -154,29 +213,7 @@ export function RegistroProcessual({
         </div>
       ),
     },
-    { id: "tipo", rotulo: "Tipo", accessorKey: "tipo" },
-    { id: "area", rotulo: "Área", accessorKey: "area" },
-    {
-      id: "assunto",
-      rotulo: "Assunto",
-      accessorKey: "assunto",
-      enableSorting: false,
-    },
-    {
-      id: "responsavel",
-      rotulo: "Responsável",
-      accessorKey: "responsavel",
-      enableSorting: false,
-    },
-    { id: "status", rotulo: "Status", accessorKey: "status" },
   ];
-  function filtro(chave: string) {
-    return {
-      valor: filtros[chave] ?? "",
-      mudar: (valor: string) =>
-        filtrar((atual) => ({ ...atual, [chave]: valor })),
-    };
-  }
   return (
     <PageContainer>
       <PageHeader
@@ -201,33 +238,6 @@ export function RegistroProcessual({
         fonte={fonte}
         consulta={registros}
         versao={atualizar}
-        limpar={
-          Object.values(filtros).some(Boolean) ? () => filtrar({}) : undefined
-        }
-        ferramentas={
-          <>
-            <Filtro
-              rotulo="Situação"
-              opcoes={situacoes}
-              {...filtro("situacao")}
-            />
-            <details className="max-w-full rounded-md border border-border px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium">
-                Mais filtros
-              </summary>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {filtrosProcessuais.map(([chave, rotulo, grupo]) => (
-                  <Filtro
-                    key={chave}
-                    rotulo={rotulo}
-                    url={opcoesProcesso + grupo}
-                    {...filtro(chave)}
-                  />
-                ))}
-              </div>
-            </details>
-          </>
-        }
       />
       <Painel
         aberto={Boolean(painel)}
@@ -668,7 +678,9 @@ function Detalhe({
             {acoes.publicacoes && (
               <TabsTrigger value="publicacoes">Publicações</TabsTrigger>
             )}
-            {acoes.verTarefas && <TabsTrigger value="tarefas">Tarefas</TabsTrigger>}
+            {acoes.verTarefas && (
+              <TabsTrigger value="tarefas">Tarefas</TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="dados" className="grid gap-4">
             <Dados
@@ -874,10 +886,19 @@ function Detalhe({
               atualizar={atualizar}
             />
             <EventosHistoricos
-              eventos={ficha.eventosHistoricos.filter((item) => item.andamentoId)}
+              eventos={ficha.eventosHistoricos.filter(
+                (item) => item.andamentoId,
+              )}
             />
           </TabsContent>
-          {acoes.verTarefas && <TabsContent value="tarefas"><TarefasLista usuario="" vinculo={{ processoId: registro.id, arquivadas: "todas" }} /></TabsContent>}
+          {acoes.verTarefas && (
+            <TabsContent value="tarefas">
+              <TarefasLista
+                usuario=""
+                vinculo={{ processoId: registro.id, arquivadas: "todas" }}
+              />
+            </TabsContent>
+          )}
           {acoes.publicacoes && (
             <TabsContent value="publicacoes">
               {ficha.publicacoes.length ? (
@@ -909,7 +930,9 @@ function Detalhe({
                 <EmptyState title="Nenhuma publicação vinculada" />
               )}
               <EventosHistoricos
-                eventos={ficha.eventosHistoricos.filter((item) => item.publicacaoId)}
+                eventos={ficha.eventosHistoricos.filter(
+                  (item) => item.publicacaoId,
+                )}
               />
             </TabsContent>
           )}
@@ -925,22 +948,31 @@ const dataHoraHistorica = new Intl.DateTimeFormat("pt-BR", {
   timeStyle: "short",
 });
 
-function EventosHistoricos({ eventos }: { eventos: Ficha["eventosHistoricos"] }) {
+function EventosHistoricos({
+  eventos,
+}: {
+  eventos: Ficha["eventosHistoricos"];
+}) {
   const titulo = useId();
   if (!eventos.length) return null;
   return (
     <section aria-labelledby={titulo} className="mt-4 grid gap-2">
-      <h3 id={titulo} className="font-semibold">Histórico do legado</h3>
+      <h3 id={titulo} className="font-semibold">
+        Histórico do legado
+      </h3>
       <ul className="divide-y divide-border rounded-lg border border-border bg-card px-4">
         {eventos.map((item) => (
           <li key={item.id} className="grid gap-1 py-2">
             <p className="font-medium">
-              {item.titulo ?? (item.publicacaoId
-                ? "Publicação #" + item.publicacaoId
-                : "Andamento #" + item.andamentoId)}
+              {item.titulo ??
+                (item.publicacaoId
+                  ? "Publicação #" + item.publicacaoId
+                  : "Andamento #" + item.andamentoId)}
             </p>
             <p className="text-sm text-muted-foreground">
-              {item.data && <>{dataHoraHistorica.format(new Date(item.data))} · </>}
+              {item.data && (
+                <>{dataHoraHistorica.format(new Date(item.data))} · </>
+              )}
               {item.etapa}
             </p>
             {item.complemento && (
@@ -1063,9 +1095,13 @@ function Andamentos({
                 {dataVisivel(andamento.data)} · {andamento.tipo}
                 {andamento.etapaVerificada && " · Etapa verificada"}
               </p>
-              {criarTarefa && <Button className="mt-2" asChild variant="outline" size="sm">
-                <Link href={"/tarefas/nova?andamento=" + andamento.id}>Adicionar tarefa</Link>
-              </Button>}
+              {criarTarefa && (
+                <Button className="mt-2" asChild variant="outline" size="sm">
+                  <Link href={"/tarefas/nova?andamento=" + andamento.id}>
+                    Adicionar tarefa
+                  </Link>
+                </Button>
+              )}
               {andamento.texto && (
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm">
                   {andamento.texto}

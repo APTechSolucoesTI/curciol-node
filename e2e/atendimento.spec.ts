@@ -195,11 +195,10 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
         new URL(r.url()).pathname === "/api/atendimento/lista",
       { timeout: 45_000 },
     );
-    await page.goto("/atendimento?modo=proximos");
+    await page.goto("/atendimento");
     expect((await lista).ok()).toBe(true);
-    await expect(
-      page.getByRole("tab", { name: "Próximos atendimentos" }),
-    ).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("table", { name: "Todos os atendimentos" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Próximos atendimentos" })).toHaveCount(0);
     if (process.env.CURCIOL_VISUAL_ATENDIMENTO === "1") {
       await expect(
         page.getByRole("cell", { name: nome, exact: true }),
@@ -313,9 +312,7 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
         path: info.outputPath("atendimento-celular.png"),
       });
       await page.keyboard.press("Escape");
-      await expect(
-        page.getByRole("tab", { name: "Próximos atendimentos" }),
-      ).toBeFocused();
+      await expect(ficha).not.toBeVisible();
     }
     if (process.env.CURCIOL_VISUAL_ATENDIMENTO !== "1") {
       await ficha.getByRole("button", { name: "Histórico do cliente" }).click();

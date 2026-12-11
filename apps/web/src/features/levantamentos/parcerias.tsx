@@ -12,7 +12,7 @@ import {
   type ColunaDef,
 } from "@curciol/ui";
 import { Money } from "@curciol/shared/money";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Eraser, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ErroApi } from "../../lib/api-cliente";
 import { Painel } from "../processos/comum";
@@ -402,16 +402,18 @@ function FormularioParceria({
 }
 
 export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
-  const [tipo, mudarTipo] = useState("");
+  const [versaoFiltros, mudarVersaoFiltros] = useState(0);
   const [busca, mudarBusca] = useState("");
   const [selecionada, selecionar] = useState<string>();
   const [versao, mudarVersao] = useState(0);
   const lista = usarListaLevantamentos<Parceria>(
     "parcerias",
-    { tipo },
+    {},
     busca,
     versao,
+    (filtros) => filtros,
   );
+  const filtrada = Boolean(busca.trim() || Object.keys(lista.query.filters ?? {}).length);
   const detalhe = usarLevantamentos<Ficha>(
     selecionada && selecionada !== "nova"
       ? "parcerias/" + selecionada
@@ -436,11 +438,12 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
         </Button>
       ),
     },
-    { id: "nome", accessorKey: "nome", header: "Nome", identificadora: true },
+    { id: "nome", accessorKey: "nome", header: "Nome", identificadora: true, filtro: { tipo: "texto" } },
     {
       id: "tipo",
       accessorKey: "tipo",
       header: "Tipo",
+      filtro: { tipo: "opcoes", opcoes: tipos.map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
       cell: ({ row }) => (row.original.tipo === "FIXA" ? "Fixa" : "Por tempo"),
     },
     {
@@ -448,12 +451,13 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
       accessorKey: "participantes",
       header: "Participantes",
       numerica: true,
-      enableSorting: false,
+      filtro: { tipo: "inteiro" },
     },
     {
       id: "ativo",
       accessorKey: "ativo",
       header: "Situação",
+      filtro: { tipo: "opcoes", opcoes: [{ valor: "sim", rotulo: "Ativa" }, { valor: "nao", rotulo: "Inativa" }] },
       cell: ({ row }) => (
         <Badge variant={row.original.ativo ? "active" : "default"}>
           {row.original.ativo ? "Ativa" : "Inativa"}
@@ -473,7 +477,7 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
             {acoes.exportar && (
               <details className="rounded-md border border-border px-3 py-2 text-sm">
                 <summary className="cursor-pointer font-medium">
-                  Exportar
+                  <Download size={16} className="mr-2 inline" aria-hidden /> Exportar
                 </summary>
                 <ul className="mt-2 flex gap-3">
                   {["pdf", "xlsx", "csv"].map((formato) => (
@@ -507,6 +511,8 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          key={versaoFiltros}
+          limpezaExterna
           listKey="parcerias-levantamento"
           columns={colunas}
           data={lista.consulta.dados ?? { itens: [], total: 0, ...lista.query }}
@@ -517,7 +523,7 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
           empty={
             <EmptyState
               title={
-                busca || tipo
+                filtrada
                   ? "Nenhuma parceria para os filtros"
                   : "Nenhuma parceria cadastrada"
               }
@@ -532,21 +538,16 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
                 onChange={(e) => mudarBusca(e.target.value)}
                 placeholder="Buscar nome da parceria"
               />
-              <SeletorLev
-                rotulo="Tipo"
-                opcoes={tipos}
-                value={tipo}
-                onChange={(e) => mudarTipo(e.target.value)}
-              />
-              {(busca || tipo) && (
+              {filtrada && (
                 <Button
                   variant="ghost"
                   onClick={() => {
                     mudarBusca("");
-                    mudarTipo("");
+                    lista.mudar({ page: 1, pageSize: lista.query.pageSize });
+                    mudarVersaoFiltros((v) => v + 1);
                   }}
                 >
-                  Limpar filtros
+                  <Eraser aria-hidden /> Limpar filtros
                 </Button>
               )}
             </div>

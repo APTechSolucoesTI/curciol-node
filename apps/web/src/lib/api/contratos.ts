@@ -161,9 +161,23 @@ const financeiro = z.strictObject({
 const queryLista = z.strictObject({
   busca: z.string().trim().max(240).optional(),
   buscaParceiro: z.string().trim().max(240).optional(),
+  buscaCliente: z.string().trim().max(240).optional(),
+  buscaNumero: z.string().trim().max(240).optional(),
+  buscaObjeto: z.string().trim().max(240).optional(),
+  cadastro: data.optional(),
   clienteId: id.optional(),
   areaId: id.optional(),
   assuntoId: id.optional(),
+  areas: z
+    .string()
+    .transform((s) => s.split(","))
+    .pipe(ids.min(1))
+    .optional(),
+  assuntos: z
+    .string()
+    .transform((s) => s.split(","))
+    .pipe(ids.min(1))
+    .optional(),
   pagina: z.coerce.number().int().positive().max(1_000_000).optional(),
   porPagina: z.coerce
     .number()
@@ -171,7 +185,23 @@ const queryLista = z.strictObject({
     .refine((n) => [10, 20, 30, 50, 100].includes(n))
     .optional(),
   status: status.optional(),
-  ordenacao: z.enum(["numero", "objeto", "status", "criado"]).optional(),
+  estados: z
+    .string()
+    .transform((s) => s.split(","))
+    .pipe(z.array(status).min(1).max(3))
+    .optional(),
+  ordenacao: z
+    .enum([
+      "numero",
+      "objeto",
+      "status",
+      "criado",
+      "area",
+      "assunto",
+      "clientes",
+      "parceiros",
+    ])
+    .optional(),
   direcao: z.enum(["asc", "desc"]).optional(),
 });
 const queryExportacao = queryLista

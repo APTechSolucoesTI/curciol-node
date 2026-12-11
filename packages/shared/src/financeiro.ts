@@ -252,7 +252,7 @@ const queryInteiro = z
   .transform(Number);
 export const financeiroPaginacao = z.strictObject({
   page: queryInteiro.pipe(z.number().int().min(1)).default(1),
-  pageSize: queryInteiro.pipe(z.literal([10, 20, 30, 50, 100])).default(10),
+  pageSize: queryInteiro.pipe(z.literal([10, 20, 30, 50, 100])).default(20),
   q: z.string().trim().max(120).optional(),
   sort: z
     .enum([
@@ -264,34 +264,80 @@ export const financeiroPaginacao = z.strictObject({
       "vencimento",
       "data",
       "saldo",
+      "saldoNaoCompensado",
+      "ativo",
+      "codigo",
+      "categoria",
+      "situacao",
+      "caixa",
+      "tipo",
+      "tipoPagamento",
+      "entrada",
+      "saida",
+      "processo",
+      "requisicao",
     ])
     .optional(),
   dir: z.enum(["asc", "desc"]).optional(),
 });
+export const filtrosCatalogoFinanceiro = financeiroPaginacao.extend({
+  nome: financeiroPaginacao.shape.q,
+  codigo: financeiroPaginacao.shape.q,
+  saldo: moedaFin.optional(),
+  saldoNaoCompensado: moedaFin.optional(),
+  ativo: z.enum(["sim", "nao"]).optional(),
+});
+const situacaoConta = z.enum([
+  "aberta",
+  "quitada",
+  "cancelada",
+  "vencida",
+  "a_vencer",
+]);
+const situacaoExtrato = z.enum(["compensado", "pendente", "estornado"]);
+const filtroTexto = financeiroPaginacao.shape.q;
 export const filtrosContasFinanceiras = financeiroPaginacao.extend({
   status: z
     .enum(["aberta", "quitada", "cancelada", "vencida", "a_vencer"])
     .optional(),
+  estados: z
+    .union([situacaoConta, z.array(situacaoConta).max(5)])
+    .transform((v) => [v].flat())
+    .optional(),
   inicio: dataFin.optional(),
   fim: dataFin.optional(),
+  codigo: idFin.optional(),
+  descricao: filtroTexto,
+  pessoa: filtroTexto,
+  total: moedaFin.optional(),
   pessoaId: idFin.optional(),
+  pessoas: idsConsulta.optional(),
   categoriaId: idFin.optional(),
+  categorias: idsConsulta.optional(),
   requisicaoId: idFin.optional(),
   processoId: idFin.optional(),
   caixaId: idFin.optional(),
+  caixas: idsConsulta.optional(),
 });
 export const filtrosExtratoFinanceiro = financeiroPaginacao.extend({
   inicio: dataFin.optional(),
   fim: dataFin.optional(),
+  historico: filtroTexto,
   porData: z
     .enum(["compensacao", "lancamento", "previsao"])
     .default("compensacao"),
-  situacao: z.enum(["compensado", "pendente", "estornado"]).optional(),
+  situacao: situacaoExtrato.optional(),
+  estados: z
+    .union([situacaoExtrato, z.array(situacaoExtrato).max(3)])
+    .transform((v) => [v].flat())
+    .optional(),
   caixaId: idsConsulta.optional(),
   tipoId: idsConsulta.optional(),
+  pagamentoIds: idsConsulta.optional(),
   entrada: moedaFin.optional(),
   saida: moedaFin.optional(),
   pessoaId: idFin.optional(),
+  pessoas: idsConsulta.optional(),
   processoId: idFin.optional(),
 });
 export type FiltrosContasFinanceiras = z.output<

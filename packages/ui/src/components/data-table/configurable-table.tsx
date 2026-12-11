@@ -13,6 +13,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Eraser,
   Filter,
 } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,6 +23,7 @@ import { cn } from "../../lib/utils";
 import { EmptyState, ErrorState, LoadingState } from "../data-state";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Checkbox } from "../ui/checkbox";
 import {
   Popover,
   PopoverClose,
@@ -47,10 +49,23 @@ export type ColunaDef<T> = ColumnDef<T, unknown> & {
   identificadora?: boolean;
   numerica?: boolean;
   filtro?:
-    | { tipo: "texto" | "data" | "hora" }
+    | {
+        tipo:
+          | "texto"
+          | "data"
+          | "hora"
+          | "identificador"
+          | "periodo"
+          | "monetario"
+          | "inteiro";
+      }
     | {
         tipo: "opcoes";
-        opcoes: readonly { valor: string; rotulo: string }[];
+        opcoes: readonly {
+          valor: string;
+          rotulo: string;
+          cor?: string | null;
+        }[];
       };
 };
 
@@ -69,6 +84,7 @@ type TableData<T> = {
 };
 
 type ConfigurableTableProps<T> = {
+  consultaInicial?: TableQuery;
   listKey: string;
   columns: ColunaDef<T>[];
   data: TableData<T>;
@@ -81,6 +97,7 @@ type ConfigurableTableProps<T> = {
   getRowId?: (row: T) => string;
   ariaLabel?: string;
   temProxima?: boolean;
+  limpezaExterna?: boolean;
 };
 
 function Pagination({
@@ -146,6 +163,7 @@ export function ConfigurableTable<T>(props: ConfigurableTableProps<T>) {
 }
 
 function TableContent<T>({
+  consultaInicial,
   listKey,
   columns,
   data,
@@ -158,14 +176,32 @@ function TableContent<T>({
   getRowId,
   ariaLabel = "Resultados",
   temProxima,
+  limpezaExterna = false,
 }: ConfigurableTableProps<T>) {
   const [settings, setSettings] = useState<
     Pick<ColumnSettings, "order" | "visibility">
   >({ order: [], visibility: {} });
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
-    {},
+  const [sorting, setSorting] = useState<SortingState>(
+    consultaInicial?.sort
+      ? [{ id: consultaInicial.sort, desc: consultaInicial.dir === "desc" }]
+      : [],
   );
+  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
+    consultaInicial?.filters ?? {},
+  );
+  const [rolagemHorizontal, setRolagemHorizontal] = useState(false);
+  const regiao = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const elemento = regiao.current;
+    const tabela = elemento?.querySelector("table");
+    if (!elemento || !tabela || typeof ResizeObserver === "undefined") return;
+    const observar = new ResizeObserver(() =>
+      setRolagemHorizontal(tabela.offsetWidth > elemento.clientWidth),
+    );
+    observar.observe(elemento);
+    observar.observe(tabela);
+    return () => observar.disconnect();
+  }, []);
   const preferencias = useContext(ContextoPreferenciasTabela);
   const alterada = useRef(false);
   const gravacoes = useRef(Promise.resolve());
@@ -289,13 +325,14 @@ function TableContent<T>({
               {toolbar}
             </div>
           )}
-          {Object.keys(columnFilters).length > 0 && (
+          {!limpezaExterna && Object.keys(columnFilters).length > 0 && (
             <Button
               size="sm"
               variant="outline"
               onClick={() => applyFilters({})}
             >
-              Limpar filtros ({Object.keys(columnFilters).length})
+              <Eraser aria-hidden /> Limpar filtros (
+              {Object.keys(columnFilters).length})
             </Button>
           )}
         </div>
@@ -328,10 +365,16 @@ function TableContent<T>({
       )}
       {Boolean(error) && <ErrorState onRetry={onRetry} />}
       <div
-        role="region"
-        aria-label={ariaLabel + " — área com rolagem"}
-        tabIndex={0}
-        className="max-h-[calc(100dvh-16rem)] overflow-auto rounded-md border border-border bg-card"
+        ref={regiao}
+        role={rolagemHorizontal ? "region" : undefined}
+        aria-label={
+          rolagemHorizontal ? ariaLabel + " — rolagem horizontal" : undefined
+        }
+        tabIndex={rolagemHorizontal ? 0 : undefined}
+        className={cn(
+          "min-w-0 max-w-full rounded-md border border-border bg-card [contain:inline-size]",
+          rolagemHorizontal ? "overflow-x-auto" : "overflow-x-clip",
+        )}
       >
         <Table aria-label={ariaLabel} className="min-w-max">
           <TableHeader className="sticky top-0 z-20">
@@ -470,8 +513,31 @@ function ColumnFilter({
 }) {
   const name = `Filtrar por ${label}`;
   const [open, setOpen] = useState(false);
+  const [opcoes, setOpcoes] = useState<string[]>([]);
+  const [busca, setBusca] = useState("");
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const valores =
+    definition.tipo === "opcoes"
+      ? definition.opcoes.map(({ valor }) => valor)
+      : [];
+  const todas =
+    opcoes.length === 0 ||
+    (valores.length > 0 && valores.every((item) => opcoes.includes(item)));
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(aberto) => {
+        if (aberto) {
+          setOpcoes(value ? value.split(",") : []);
+          setBusca("");
+          const [de = "", ate = ""] = value.split(",");
+          setInicio(de);
+          setFim(ate);
+        }
+        setOpen(aberto);
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -494,29 +560,102 @@ function ColumnFilter({
           onSubmit={(event) => {
             event.preventDefault();
             onApply(
-              String(
-                new FormData(event.currentTarget).get("valor") ?? "",
-              ).trim(),
+              definition.tipo === "opcoes"
+                ? todas
+                  ? ""
+                  : opcoes.join(",")
+                : definition.tipo === "periodo"
+                  ? inicio || fim
+                    ? [inicio, fim].join(",")
+                    : ""
+                  : String(
+                      new FormData(event.currentTarget).get("valor") ?? "",
+                    ).trim(),
             );
             setOpen(false);
           }}
         >
-          <label className="grid gap-1 text-sm">
-            {name}
-            {definition.tipo === "opcoes" ? (
-              <select
-                name="valor"
-                defaultValue={value}
-                className="min-h-11 rounded-md border border-input bg-card px-2 lg:min-h-8"
-              >
-                <option value="">Todos</option>
-                {definition.opcoes.map((opcao) => (
-                  <option key={opcao.valor} value={opcao.valor}>
-                    {opcao.rotulo}
-                  </option>
-                ))}
-              </select>
-            ) : (
+          {definition.tipo === "opcoes" ? (
+            <fieldset className="grid gap-1 text-sm">
+              <legend className="mb-1 font-semibold">{name}</legend>
+              {valores.length > 6 && (
+                <Input
+                  type="search"
+                  aria-label={"Buscar opções de " + label}
+                  placeholder="Buscar opções…"
+                  value={busca}
+                  onChange={(evento) => setBusca(evento.target.value)}
+                />
+              )}
+              <label className="flex min-h-8 items-center gap-2 border-b border-border px-1 font-semibold">
+                <Checkbox
+                  checked={todas ? true : "indeterminate"}
+                  onCheckedChange={() => setOpcoes([])}
+                />
+                Todos
+              </label>
+              <div className="max-h-56 overflow-y-auto">
+                {definition.opcoes
+                  .filter(({ rotulo }) =>
+                    rotulo
+                      .toLocaleLowerCase("pt-BR")
+                      .includes(busca.toLocaleLowerCase("pt-BR")),
+                  )
+                  .map(({ valor, rotulo, cor }) => (
+                    <label
+                      key={valor}
+                      className="flex min-h-8 items-center gap-2 rounded-md px-1 hover:bg-muted"
+                    >
+                      <Checkbox
+                        checked={opcoes.includes(valor)}
+                        disabled={
+                          opcoes.length >= 100 && !opcoes.includes(valor)
+                        }
+                        onCheckedChange={(marcado) =>
+                          setOpcoes((atuais) =>
+                            marcado
+                              ? [...atuais, valor]
+                              : atuais.filter((item) => item !== valor),
+                          )
+                        }
+                      />
+                      {cor && /^#[0-9a-f]{6}$/i.test(cor) && (
+                        <span
+                          aria-hidden
+                          className="size-2.5 shrink-0 rounded-full border border-foreground/40"
+                          style={{ backgroundColor: cor }}
+                        />
+                      )}
+                      {rotulo}
+                    </label>
+                  ))}
+              </div>
+            </fieldset>
+          ) : definition.tipo === "periodo" ? (
+            <fieldset className="grid gap-2 text-sm">
+              <legend className="mb-1 font-semibold">{name}</legend>
+              <label className="grid gap-1">
+                Data inicial
+                <Input
+                  type="date"
+                  value={inicio}
+                  max={fim || undefined}
+                  onChange={(e) => setInicio(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-1">
+                Data final
+                <Input
+                  type="date"
+                  value={fim}
+                  min={inicio || undefined}
+                  onChange={(e) => setFim(e.target.value)}
+                />
+              </label>
+            </fieldset>
+          ) : (
+            <label className="grid gap-1 text-sm">
+              {name}
               <Input
                 name="valor"
                 type={
@@ -527,10 +666,27 @@ function ColumnFilter({
                       : "text"
                 }
                 defaultValue={value}
+                inputMode={
+                  definition.tipo === "identificador" ||
+                  definition.tipo === "inteiro"
+                    ? "numeric"
+                    : definition.tipo === "monetario"
+                      ? "decimal"
+                      : undefined
+                }
+                pattern={
+                  definition.tipo === "identificador"
+                    ? "[1-9][0-9]{0,18}"
+                    : definition.tipo === "inteiro"
+                      ? "[0-9]{1,9}"
+                      : definition.tipo === "monetario"
+                        ? "-?(?:[0-9]{1,12}(?:[.,][0-9]{1,2})?|[0-9]{1,3}(?:[.][0-9]{3}){1,3}(?:,[0-9]{1,2})?)"
+                        : undefined
+                }
                 maxLength={120}
               />
-            )}
-          </label>
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" type="submit">
               Aplicar filtro

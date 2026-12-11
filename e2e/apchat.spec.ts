@@ -53,9 +53,9 @@ test("08/RN-CT-010: filtra contatos locais e baixa o mesmo resultado em CSV", as
     }
     await page.goto("/configuracoes/apchat/integracao-contatos");
     await expect(page.getByText("Outro contato fictício")).toBeVisible();
-    await page.getByText("Filtros adicionais", { exact: true }).click();
-    await page.getByLabel("E-mail", { exact: true }).fill("exportar");
-    await page.getByRole("button", { name: "Aplicar filtros" }).click();
+    await page.getByRole("button", { name: "Filtrar por E-mail", exact: true }).click();
+    await page.getByRole("textbox", { name: "Filtrar por E-mail", exact: true }).fill("exportar");
+    await page.getByRole("button", { name: "Aplicar filtro", exact: true }).click();
     await expect(page.getByText("Outro contato fictício")).toHaveCount(0);
     await expect(page.getByText("Contato para exportação")).toBeVisible();
     const baixar = page.getByRole("link", { name: "Exportar CSV" });
@@ -686,9 +686,9 @@ test("08/RN-RS-007 02/RN-AG-052: agendamento, saída WhatsApp e resposta SIM no 
         url.searchParams.get("origem") === "META"
       );
     });
-    await page
-      .getByRole("combobox", { name: "Filtrar origem" })
-      .selectOption("META");
+    await page.getByRole("button", { name: "Filtrar por Origem" }).click();
+    await page.getByRole("checkbox", { name: "Meta", exact: true }).click();
+    await page.getByRole("button", { name: "Aplicar filtro" }).click();
     expect((await filtrouOrigem).ok()).toBe(true);
     await expect(
       page.getByText("Nenhum template para os filtros"),

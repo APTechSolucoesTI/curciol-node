@@ -5,13 +5,14 @@ import type {
   listarRequisicoes,
 } from "@curciol/core/processos/leitura";
 import { dataISOEmSP } from "@curciol/shared/datas";
-import { Money } from "@curciol/shared/money";
+import { Money, normalizarMoedaTexto } from "@curciol/shared/money";
 import {
   editarCredorSchema,
   requisicaoSchema,
 } from "@curciol/shared/processos";
 import {
   Badge,
+  StatusBadge,
   Button,
   ConfirmDialog,
   EmptyState,
@@ -64,6 +65,18 @@ const esquemaCredor = editarCredorSchema.omit({
   statusId: true,
 });
 const esquemaStatus = editarCredorSchema.pick({ statusId: true }).required();
+const filtrosColunas = {
+  numero: "numero",
+  cliente: "cliente",
+  devedor: "devedor",
+  tipo: "tipos",
+  status: "estados",
+  data: (valor: string) => {
+    const [dataDe, dataAte] = valor.split(",");
+    return { dataDe, dataAte };
+  },
+  valor: (valor: string) => ({ valor: normalizarMoedaTexto(valor) ?? valor }),
+};
 
 function moeda(valor?: string | null) {
   return valor == null ? "—" : Money.of(valor).toFormatoBR();
@@ -87,7 +100,7 @@ export function Requisicoes({
     processoId: processoInicial ?? "",
   });
   const [versao, atualizar] = usarVersao();
-  const fonte = usarConsulta("requisicoes", filtros);
+  const fonte = usarConsulta("requisicoes", filtros, false, filtrosColunas);
   const lista = usarDados<Lista>(fonte.endereco, versao, true);
   const selecao = painel === "nova" ? undefined : painel;
   const base = selecao ? "requisicoes/" + selecao.requisicao : undefined;
@@ -98,6 +111,8 @@ export function Requisicoes({
     caminhoCredor ? api + caminhoCredor : undefined,
     versao,
   );
+  const tipos = usarDados<Opcao[]>(opcoesRequisicao + "tipos-de-requisicao", versao);
+  const estados = usarDados<(Opcao & { cor?: string | null })[]>(opcoesRequisicao + "status-da-requisicao", versao);
   const colunas: ColunaDef<Lista["itens"][number]>[] = [
     {
       id: "acoes",
@@ -124,29 +139,35 @@ export function Requisicoes({
       rotulo: "Processo",
       accessorKey: "numero",
       identificadora: true,
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "cliente",
       rotulo: "Cliente",
       accessorKey: "cliente",
       identificadora: true,
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "devedor",
       rotulo: "Entidade devedora",
       accessorKey: "devedor",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
-    { id: "tipo", rotulo: "Tipo", accessorKey: "tipo", enableSorting: false },
+    {
+      id: "tipo",
+      rotulo: "Tipo",
+      accessorKey: "tipo",
+      filtro: { tipo: "opcoes", opcoes: (tipos.dados ?? []).map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
+    },
     {
       id: "status",
       rotulo: "Status",
-      enableSorting: false,
+      accessorKey: "status",
+      filtro: { tipo: "opcoes", opcoes: (estados.dados ?? []).map(({ id, nome, cor }) => ({ valor: id, rotulo: nome, cor })) },
       cell: ({ row }) => (
         <div className="flex flex-col items-start gap-1">
-          <Badge>{row.original.status}</Badge>
+          <StatusBadge label={row.original.status} cor={row.original.statusCor} />
           {row.original.historica && <Badge variant="info">Histórica</Badge>}
         </div>
       ),
@@ -154,14 +175,16 @@ export function Requisicoes({
     {
       id: "data",
       rotulo: "Data-base",
-      enableSorting: false,
+      accessorKey: "dataBase",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.dataBase),
     },
     {
       id: "valor",
       rotulo: "Valor",
       numerica: true,
-      enableSorting: false,
+      accessorKey: "valor",
+      filtro: { tipo: "monetario" },
       cell: ({ row }) => moeda(row.original.valor),
     },
   ];
@@ -201,16 +224,6 @@ export function Requisicoes({
               rotulo="Processo"
               url={opcoesRequisicao + "processos"}
               {...filtro("processoId")}
-            />
-            <Filtro
-              rotulo="Tipo"
-              url={opcoesRequisicao + "tipos-de-requisicao"}
-              {...filtro("tipoId")}
-            />
-            <Filtro
-              rotulo="Status"
-              url={opcoesRequisicao + "status-da-requisicao"}
-              {...filtro("statusId")}
             />
           </>
         }

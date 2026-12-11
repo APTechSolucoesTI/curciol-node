@@ -1,4 +1,5 @@
 import { PreferenciasTabelaProvider } from "../src/components/data-table/preferencias-tabela";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../src/components/ui/sheet";
 import { page } from "@vitest/browser/context";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -19,9 +20,74 @@ const columns: ColunaDef<{ nome: string; cidade: string }>[] = [
   { id: "acoes", header: "Ações", enableSorting: false, cell: () => "Ver" },
 ];
 
+it("aplica várias opções fixas e limpa pelo seletor Todos", async () => {
+  await act(() =>
+    root.render(
+      <ConfigurableTable
+        listKey="com-opcoes"
+        columns={columns.map((coluna) =>
+          coluna.id === "cidade"
+            ? {
+                ...coluna,
+                filtro: {
+                  tipo: "opcoes",
+                  opcoes: [
+                    { valor: "1", rotulo: "Campinas" },
+                    { valor: "2", rotulo: "Valinhos" },
+                    { valor: "3", rotulo: "Vinhedo" },
+                  ],
+                },
+              }
+            : coluna,
+        )}
+        data={{
+          itens: [{ nome: "Ana", cidade: "Campinas" }],
+          total: 75,
+          page: 1,
+          pageSize: 20,
+        }}
+        onChange={onChange}
+      />,
+    ),
+  );
+  const abrir = page.getByRole("button", { name: "Filtrar por Cidade" });
+  await abrir.click();
+  await page.getByRole("checkbox", { name: "Campinas" }).click();
+  await page.getByRole("checkbox", { name: "Valinhos" }).click();
+  await page.getByRole("button", { name: "Aplicar filtro" }).click();
+  expect(onChange).toHaveBeenLastCalledWith({
+    page: 1,
+    pageSize: 20,
+    filters: { cidade: "1,2" },
+  });
+  await abrir.click();
+  await page.getByRole("checkbox", { name: "Todos" }).click();
+  await page.getByRole("button", { name: "Aplicar filtro" }).click();
+  expect(onChange).toHaveBeenLastCalledWith({ page: 1, pageSize: 20 });
+});
+
 let host: HTMLElement;
 let root: Root;
 let onChange: ReturnType<typeof vi.fn>;
+
+it("minimiza, maximiza e restaura a janela preservando o formulário", async () => {
+  await act(() => root.render(<Sheet defaultOpen><SheetContent>
+    <SheetTitle>Editar cadastro</SheetTitle>
+    <SheetDescription>Dados do cadastro</SheetDescription>
+    <label>Nome<input defaultValue="Ana" /></label>
+  </SheetContent></Sheet>));
+  const dialogo = page.getByRole("dialog");
+  const nome = dialogo.getByRole("textbox", { name: "Nome" });
+  await nome.fill("Novo nome");
+  await dialogo.getByRole("button", { name: "Minimizar janela" }).click();
+  await expect.element(dialogo).toHaveAttribute("data-modo", "minimizada");
+  await dialogo.getByRole("button", { name: "Restaurar janela" }).click();
+  await expect.element(nome).toHaveValue("Novo nome");
+  await dialogo.getByRole("button", { name: "Maximizar janela" }).click();
+  await expect.element(dialogo).toHaveAttribute("data-modo", "maximizada");
+  await dialogo.getByRole("button", { name: "Restaurar tamanho da janela" }).click();
+  await expect.element(dialogo).toHaveAttribute("data-modo", "normal");
+});
 
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

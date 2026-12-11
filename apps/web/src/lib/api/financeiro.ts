@@ -75,7 +75,7 @@ import {
   estornoFinanceiro,
   filtrosContasFinanceiras,
   filtrosExtratoFinanceiro,
-  financeiroPaginacao,
+  filtrosCatalogoFinanceiro,
   idFin,
   novaContaFinanceira,
   novoMovimentoFinanceiro,
@@ -251,7 +251,7 @@ async function ler(
     return {
       ...(await listarContasCaixa(
         ctx,
-        entradaValida(financeiroPaginacao, dados),
+        entradaValida(filtrosCatalogoFinanceiro, dados),
       )),
       acoes: acoes(ctx, programa),
     };
@@ -265,7 +265,7 @@ async function ler(
       ...(await listarCatalogoFinanceiro(
         ctx,
         recurso,
-        entradaValida(financeiroPaginacao, dados),
+        entradaValida(filtrosCatalogoFinanceiro, dados),
       )),
       acoes: acoes(ctx, programa),
     };

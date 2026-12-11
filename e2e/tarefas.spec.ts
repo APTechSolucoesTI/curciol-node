@@ -83,7 +83,6 @@ test("cria tarefa pela publicação e registra a entrega ao concluir no kanban",
         .getByRole("button", { name: "Cadastrar", exact: true })
         .or(page.getByRole("link", { name: "Cadastrar", exact: true })),
     ).toBeVisible();
-    await page.getByText("Filtros", { exact: true }).click();
     await page.getByLabel("Ver tarefas").selectOption("todas");
     await expect(
       page.getByRole("link", { name: "Revisar publicação", exact: true }),

@@ -12,7 +12,7 @@ test("Clientes pesquisa por coluna em todas as páginas e mantém ações à esq
   const { unidade } = await prepararConta(page);
   const db = criarDb(urlBancoE2e());
   try {
-    for (let indice = 0; indice < 11; indice++) {
+    for (let indice = 0; indice < 21; indice++) {
       await criarCliente(db, unidade.id, {
         nome: `Cliente Alfa ${indice}`,
         email: `alfa${indice}@example.test`,
@@ -54,7 +54,7 @@ test("Clientes pesquisa por coluna em todas as páginas e mantém ações à esq
     page.getByText("Nenhum resultado para os filtros"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Limpar filtros (2)" }).click();
-  await expect(page.getByText("1–10 de 12", { exact: true })).toBeVisible();
+  await expect(page.getByText("1–20 de 22", { exact: true })).toBeVisible();
   await expect(tabela.locator("thead")).toHaveCSS("position", "sticky");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });

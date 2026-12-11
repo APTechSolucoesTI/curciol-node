@@ -11,14 +11,13 @@ import {
   Button,
   ConfigurableTable,
   EmptyState,
-  Input,
-  Label,
   PreferenciasTabelaProvider,
+  SearchInput,
   StatusBadge,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useTransition, type ReactNode } from "react";
@@ -91,9 +90,26 @@ function TabelaPortal<T extends { id: bigint }>({
   const path = usePathname();
   const atual = useSearchParams();
   const [atualizando, atualizar] = useTransition();
+  const consultaInicial: TableQuery = {
+    page: data.page,
+    pageSize: data.pageSize,
+    sort: atual.get("sort") ?? undefined,
+    dir: atual.get("dir") === "desc" ? "desc" : "asc",
+    filters: Object.fromEntries(
+      [...atual.entries()]
+        .filter(([chave]) => chave.startsWith("f_"))
+        .map(([chave, valor]) => [chave.slice(2), valor]),
+    ),
+  };
 
-  function mudar(query: TableQuery) {
+  function mudar(query: TableQuery, busca = atual.get("q") ?? "") {
     const params = new URLSearchParams(atual.toString());
+    if (busca) params.set("q", busca);
+    else params.delete("q");
+    for (const chave of [...params.keys()])
+      if (chave.startsWith("f_")) params.delete(chave);
+    for (const [chave, valor] of Object.entries(query.filters ?? {}))
+      params.set("f_" + chave, valor);
     for (const chave of ["page", "pageSize", "sort", "dir"] as const) {
       const valor = query[chave];
       if (valor === undefined) params.delete(chave);
@@ -109,15 +125,20 @@ function TabelaPortal<T extends { id: bigint }>({
           Atualizando…
         </p>
       )}
+      <div className="mb-3 max-w-80">
+        <SearchInput
+          label={"Buscar em " + nome.toLocaleLowerCase("pt-BR")}
+          defaultValue={atual.get("q") ?? ""}
+          onSearch={(busca) => mudar({ ...consultaInicial, page: 1 }, busca)}
+        />
+      </div>
       <div className="md:hidden">
         <PaginacaoPortal
           data={data}
           mudar={(page) =>
             mudar({
+              ...consultaInicial,
               page,
-              pageSize: data.pageSize,
-              sort: atual.get("sort") ?? undefined,
-              dir: atual.get("dir") === "desc" ? "desc" : undefined,
             })
           }
         />
@@ -138,6 +159,12 @@ function TabelaPortal<T extends { id: bigint }>({
       </div>
       <div className="hidden md:block">
         <ConfigurableTable
+          key={JSON.stringify([
+            consultaInicial.sort,
+            consultaInicial.dir,
+            consultaInicial.filters,
+          ])}
+          consultaInicial={consultaInicial}
           listKey={listKey}
           columns={columns}
           data={data}
@@ -212,101 +239,92 @@ function processoLink(registro: Processo) {
   );
 }
 
-const colunasProcessos: ColunaDef<Processo>[] = [
-  {
-    id: "numero",
-    header: "Número",
-    accessorKey: "numero",
-    identificadora: true,
-    cell: ({ row }) => processoLink(row.original),
-  },
-  { id: "tipo", header: "Tipo", accessorKey: "tipo" },
-  { id: "assunto", header: "Assunto", accessorKey: "assunto" },
-  {
-    id: "etapa",
-    header: "Etapa atual",
-    enableSorting: false,
-    cell: ({ row }) => row.original.etapaAtual?.nome ?? "—",
-  },
-];
+function filtroCatalogo(
+  opcoes: readonly {
+    id: bigint | null;
+    nome: string | null;
+    cor?: string | null;
+  }[],
+) {
+  return {
+    tipo: "opcoes" as const,
+    opcoes: opcoes.flatMap(({ id, nome, cor }) =>
+      id != null && nome ? [{ valor: String(id), rotulo: nome, cor }] : [],
+    ),
+  };
+}
 
-export function ProcessosPortal({ data }: { data: Consulta<Processo> }) {
+export function ProcessosPortal({
+  data,
+}: {
+  data: Awaited<ReturnType<typeof listarProcessosPortal>>;
+}) {
   const params = useSearchParams();
-  const q = params.get("q") ?? "";
-  const tipo = params.get("tipo") ?? "";
+  const filtrado = Boolean(
+    params.get("q") ||
+    params.get("tipo") ||
+    [...params.keys()].some((chave) => chave.startsWith("f_")),
+  );
+  const colunas: ColunaDef<Processo>[] = [
+    {
+      id: "numero",
+      header: "Número",
+      accessorKey: "numero",
+      identificadora: true,
+      filtro: { tipo: "texto" },
+      cell: ({ row }) => processoLink(row.original),
+    },
+    {
+      id: "tipo",
+      header: "Tipo",
+      accessorKey: "tipo",
+      filtro: filtroCatalogo(data.tipos),
+    },
+    {
+      id: "assunto",
+      header: "Assunto",
+      accessorKey: "assunto",
+      filtro: filtroCatalogo(data.assuntos),
+    },
+    {
+      id: "etapa",
+      header: "Etapa atual",
+      accessorFn: (registro) => registro.etapaAtual?.nome,
+      filtro: { tipo: "texto" },
+      cell: ({ row }) => row.original.etapaAtual?.nome ?? "—",
+    },
+  ];
   return (
-    <div key={q + ":" + tipo} className="grid gap-4">
-      <form
-        action="/portal/processos"
-        className="flex flex-wrap items-end gap-3"
-      >
-        <div className="grid flex-1 gap-2">
-          <Label htmlFor="busca-processo-portal">Buscar processos</Label>
-          <Input
-            id="busca-processo-portal"
-            className="min-h-11"
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="Número, assunto ou descrição"
-            maxLength={150}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="tipo-processo-portal">Tipo</Label>
-          <select
-            id="tipo-processo-portal"
-            name="tipo"
-            defaultValue={tipo}
-            className="min-h-11 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <option value="">Todos</option>
-            <option value="JUDICIAL">Judicial</option>
-            <option value="EXTRAJUDICIAL">Extrajudicial</option>
-          </select>
-        </div>
-        <Button type="submit" variant="outline" className="min-h-11">
-          <Search aria-hidden="true" /> Buscar
-        </Button>
-        {(q || tipo) && (
-          <Button asChild variant="ghost" className="min-h-11">
-            <Link href="/portal/processos">
-              Limpar filtros ({Number(Boolean(q)) + Number(Boolean(tipo))})
-            </Link>
-          </Button>
-        )}
-      </form>
-      <TabelaPortal
-        nome="Processos"
-        listKey="portal-processos"
-        data={data}
-        columns={colunasProcessos}
-        vazio={
-          <EmptyState
-            title={
-              q || tipo
-                ? "Nenhum processo atende aos filtros"
-                : "Nenhum processo disponível"
-            }
-          />
-        }
-        mobile={(registro) => (
-          <>
-            <div className="min-w-0 break-words font-semibold">
-              {processoLink(registro)}
+    <TabelaPortal
+      nome="Processos"
+      listKey="portal-processos"
+      data={data}
+      columns={colunas}
+      vazio={
+        <EmptyState
+          title={
+            filtrado
+              ? "Nenhum processo atende aos filtros"
+              : "Nenhum processo disponível"
+          }
+        />
+      }
+      mobile={(registro) => (
+        <>
+          <div className="min-w-0 break-words font-semibold">
+            {processoLink(registro)}
+          </div>
+          <p className="text-muted-foreground">
+            {[registro.tipo, registro.assunto].filter(Boolean).join(" · ")}
+          </p>
+          {registro.etapaAtual && (
+            <div>
+              <StatusBadge status="info" label={registro.etapaAtual.nome} />
             </div>
-            <p className="text-muted-foreground">
-              {[registro.tipo, registro.assunto].filter(Boolean).join(" · ")}
-            </p>
-            {registro.etapaAtual && (
-              <div>
-                <StatusBadge status="info" label={registro.etapaAtual.nome} />
-              </div>
-            )}
-          </>
-        )}
-      />
-    </div>
+          )}
+        </>
+      )}
+    />
   );
 }
 
@@ -320,47 +338,61 @@ function horario(registro: Agendamento) {
   );
 }
 
-const colunasAgendamentos: ColunaDef<Agendamento>[] = [
-  {
-    id: "agenda",
-    header: "Agenda",
-    accessorKey: "agenda",
-    identificadora: true,
-    enableSorting: false,
-  },
-  {
-    id: "inicio",
-    header: "Data e horário",
-    enableSorting: false,
-    cell: ({ row }) => horario(row.original),
-  },
-  {
-    id: "profissional",
-    header: "Profissional",
-    accessorKey: "profissional",
-    enableSorting: false,
-  },
-  {
-    id: "modalidade",
-    header: "Modalidade",
-    enableSorting: false,
-    cell: ({ row }) => (row.original.online ? "On-line" : "Presencial"),
-  },
-  {
-    id: "estado",
-    header: "Situação",
-    enableSorting: false,
-    cell: ({ row }) => <StatusBadge label={row.original.estado} />,
-  },
-];
-
-export function AgendamentosPortal({ data }: { data: Consulta<Agendamento> }) {
+export function AgendamentosPortal({
+  data,
+}: {
+  data: Awaited<ReturnType<typeof listarAgendamentosPortal>>;
+}) {
+  const colunas: ColunaDef<Agendamento>[] = [
+    {
+      id: "agenda",
+      header: "Agenda",
+      accessorKey: "agenda",
+      identificadora: true,
+      filtro: filtroCatalogo(data.agendas),
+    },
+    {
+      id: "inicio",
+      header: "Data e horário",
+      accessorKey: "inicio",
+      filtro: { tipo: "periodo" },
+      cell: ({ row }) => horario(row.original),
+    },
+    {
+      id: "profissional",
+      header: "Profissional",
+      accessorKey: "profissional",
+      filtro: { tipo: "texto" },
+    },
+    {
+      id: "modalidade",
+      header: "Modalidade",
+      accessorKey: "online",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "online", rotulo: "On-line" },
+          { valor: "presencial", rotulo: "Presencial" },
+        ],
+      },
+      cell: ({ row }) => (row.original.online ? "On-line" : "Presencial"),
+    },
+    {
+      id: "estado",
+      header: "Situação",
+      accessorKey: "estado",
+      filtro: filtroCatalogo(data.estados),
+      cell: ({ row }) => (
+        <StatusBadge label={row.original.estado} cor={row.original.corEstado} />
+      ),
+    },
+  ];
   return (
     <TabelaPortal
       nome="Agendamentos"
       listKey="portal-agendamentos"
       data={data}
-      columns={colunasAgendamentos}
+      columns={colunas}
       vazio={<EmptyState title="Nenhum agendamento disponível" />}
       mobile={(registro) => (
         <>
@@ -374,7 +406,7 @@ export function AgendamentosPortal({ data }: { data: Consulta<Agendamento> }) {
               .join(" · ")}
           </p>
           <div>
-            <StatusBadge label={registro.estado} />
+            <StatusBadge label={registro.estado} cor={registro.corEstado} />
           </div>
         </>
       )}
@@ -400,24 +432,27 @@ const colunasDocumentos: ColunaDef<Documento>[] = [
     id: "nome",
     header: "Documento",
     identificadora: true,
-    enableSorting: false,
+    accessorFn: (registro) => registro.modelo ?? registro.nome,
+    filtro: { tipo: "texto" },
     cell: ({ row }) => row.original.modelo ?? row.original.nome,
   },
   {
     id: "emitido",
     header: "Emissão",
-    enableSorting: false,
+    accessorKey: "emitidoEm",
+    filtro: { tipo: "periodo" },
     cell: ({ row }) => formatarBR(row.original.emitidoEm),
   },
   {
     id: "validade",
     header: "Validade",
-    enableSorting: false,
+    accessorKey: "validade",
+    filtro: { tipo: "periodo" },
     cell: ({ row }) =>
       row.original.validade ? formatarBR(row.original.validade) : "—",
   },
   {
-    id: "baixar",
+    id: "acoes",
     header: "Ações",
     enableSorting: false,
     cell: ({ row }) => baixarPDF(row.original),

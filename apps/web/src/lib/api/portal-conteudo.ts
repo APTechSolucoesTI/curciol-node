@@ -11,6 +11,8 @@ import type { ResolverSessao } from "@curciol/core/contexto";
 import { ErroNegocio } from "@curciol/shared/erros";
 import {
   idPortalSchema,
+  listaAgendamentosPortalSchema,
+  listaDocumentosPortalSchema,
   listaProcessosPortalSchema,
   paginaPortalSchema,
 } from "@curciol/shared/portal";
@@ -108,7 +110,7 @@ export function criarApiPortalConteudo({
           if (id === undefined)
             return listarAgendamentosPortal(
               sessao,
-              validarConsulta(paginaPortalSchema, query),
+              validarConsulta(listaAgendamentosPortalSchema, query),
             );
           validarConsulta(consultaSemFiltros, query);
           return obterAgendamentoPortal(sessao, id);
@@ -116,7 +118,7 @@ export function criarApiPortalConteudo({
           if (id === undefined)
             return listarDocumentosPortal(
               sessao,
-              validarConsulta(paginaPortalSchema, query),
+              validarConsulta(listaDocumentosPortalSchema, query),
             );
           validarConsulta(consultaSemFiltros, query);
           return baixarDocumentoPortal(sessao, id);

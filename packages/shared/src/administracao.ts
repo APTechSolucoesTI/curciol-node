@@ -52,7 +52,7 @@ export const secoesAdmin = {
   usuarios: {
     titulo: "Usuários",
     programa: "admin-usuarios",
-    colunas: ["nome", "login", "email", "ativo"],
+    colunas: ["nome", "login", "email", "ativo", "totpAtivo"],
   },
   grupos: {
     titulo: "Grupos",
@@ -81,6 +81,69 @@ export const secoesAdmin = {
   },
 } as const;
 export type SecaoAdmin = keyof typeof secoesAdmin;
+export const colunasComDataAdmin = [
+  "ultimoUsoEm",
+  "loginEm",
+  "logoutEm",
+  "criadoEm",
+  "inicio",
+  "fim",
+] as const;
+const textoColuna = z.string().trim().min(1).max(160);
+const periodoColuna = z
+  .string()
+  .max(21)
+  .refine((valor) => {
+    const [de, ate, sobra] = valor.split(",");
+    return (
+      sobra === undefined &&
+      Boolean(de || ate) &&
+      (!de || z.iso.date().safeParse(de).success) &&
+      (!ate || z.iso.date().safeParse(ate).success) &&
+      (!de || !ate || de <= ate)
+    );
+  });
+const camposData = Object.fromEntries(
+  colunasComDataAdmin.map((coluna) => [coluna, periodoColuna]),
+);
+export const filtrosColunaAdmin = z
+  .strictObject({
+    nome: textoColuna,
+    login: textoColuna,
+    email: textoColuna,
+    descricao: textoColuna,
+    ip: textoColuna,
+    entidade: textoColuna,
+    entidadeId: textoColuna,
+    acao: z
+      .string()
+      .max(80)
+      .refine((valor) =>
+        valor
+          .split(",")
+          .every((v) =>
+            [
+              "criar",
+              "alterar",
+              "excluir",
+              "estornar",
+              "acao_especial",
+            ].includes(v),
+          ),
+      ),
+    job: textoColuna,
+    mensagem: textoColuna,
+    ...camposData,
+    ativo: z.enum(["sim", "nao"]),
+    totpAtivo: z.enum(["sim", "nao"]),
+    status: z
+      .string()
+      .max(40)
+      .refine((valor) =>
+        valor.split(",").every((v) => ["ok", "erro", "executando"].includes(v)),
+      ),
+  })
+  .partial();
 export function secaoAdmin(valor: string): valor is SecaoAdmin {
   return Object.hasOwn(secoesAdmin, valor);
 }

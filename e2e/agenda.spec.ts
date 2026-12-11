@@ -440,6 +440,13 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     const visualizar = page.getByRole("button", { name: "Visualizar agendamento de Cliente de Agenda E2E" });
     await visualizar.press("Enter");
     const painelAgendamento = page.getByRole("dialog", { name: "Detalhes do agendamento" });
+    await expect(painelAgendamento).toHaveCSS("resize", "both");
+    await painelAgendamento.getByRole("button", { name: "Maximizar janela" }).click();
+    await expect(painelAgendamento).toHaveAttribute("data-modo", "maximizada");
+    await painelAgendamento.getByRole("button", { name: "Minimizar janela" }).click();
+    await expect(page.getByRole("button", { name: "Restaurar janela" })).toBeVisible();
+    await page.getByRole("button", { name: "Restaurar janela" }).click();
+    await expect(painelAgendamento).toHaveAttribute("data-modo", "normal");
     await painelAgendamento.getByRole("tab", { name: "Procedimentos" }).press("Enter");
     await painelAgendamento.getByText("Procedimentos históricos", { exact: true }).press("Enter");
     const historicos = painelAgendamento.getByRole("table", { name: "Procedimentos históricos da reserva" });

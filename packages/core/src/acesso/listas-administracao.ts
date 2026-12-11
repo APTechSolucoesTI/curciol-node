@@ -10,7 +10,11 @@ import {
 } from "@curciol/db/schema";
 import { inicioDoDiaSP, fimDoDiaSP } from "@curciol/shared/datas";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { secoesAdmin, type SecaoAdmin } from "@curciol/shared/administracao";
+import {
+  colunasComDataAdmin,
+  secoesAdmin,
+  type SecaoAdmin,
+} from "@curciol/shared/administracao";
 import {
   and,
   asc,
@@ -18,6 +22,7 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNull,
   lte,
   or,
@@ -40,6 +45,7 @@ type Consulta = {
   de?: string;
   ate?: string;
   ativo?: "sim" | "nao";
+  filtros?: Record<string, string | undefined>;
 };
 const total = sql<number>`count(*) over ()`.mapWith(Number);
 const ipMascara = (campo: SQLWrapper) =>
@@ -60,6 +66,24 @@ const trecho = (q: string | undefined, ...campos: SQLWrapper[]) =>
         ),
       )
     : undefined;
+
+function filtrosDasColunas(q: Consulta, campos: Record<string, SQLWrapper>) {
+  return and(
+    ...Object.entries(q.filtros ?? {}).map(([coluna, valor]) => {
+      if (!valor || !Object.hasOwn(campos, coluna)) return undefined;
+      const campo = campos[coluna];
+      if ((colunasComDataAdmin as readonly string[]).includes(coluna)) {
+        const [de, ate] = valor.split(",");
+        return intervalo({ ...q, de, ate }, campo);
+      }
+      if (coluna === "ativo" || coluna === "totpAtivo")
+        return eq(campo, valor === "sim");
+      if (coluna === "status" || coluna === "acao")
+        return inArray(campo, valor.split(","));
+      return trecho(valor, campo);
+    }),
+  );
+}
 
 function ordem(
   q: Consulta,
@@ -150,6 +174,7 @@ export async function listarAdministracao(
           and(
             eq(usuarioEscritorio.escritorioId, office),
             q.ativo ? eq(usuario.ativo, q.ativo === "sim") : undefined,
+            filtrosDasColunas(q, campos),
             trecho(q.q, usuario.nome, usuario.login, usuario.email, usuario.id),
           ),
         )
@@ -163,7 +188,12 @@ export async function listarAdministracao(
         db
           .select({ id: grupo.id, ...campos, total })
           .from(grupo)
-          .where(trecho(q.q, grupo.nome, grupo.descricao))
+          .where(
+            and(
+              trecho(q.q, grupo.nome, grupo.descricao),
+              filtrosDasColunas(q, campos),
+            ),
+          )
           .orderBy(...ordem(q, campos, grupo.id, grupo.id)),
       );
     }
@@ -199,6 +229,7 @@ export async function listarAdministracao(
                 new Date(ctx.agora.getTime() - 8 * 3600000),
               ),
               trecho(q.q, usuario.nome, usuario.login),
+              filtrosDasColunas(q, campos),
             ),
           )
           .orderBy(...ordem(q, campos, sessao.ultimoUsoEm, sessao.logAcessoId)),
@@ -221,6 +252,7 @@ export async function listarAdministracao(
             and(
               eq(logAcesso.escritorioId, office),
               intervalo(q, logAcesso.loginEm),
+              filtrosDasColunas(q, campos),
               trecho(q.q, usuario.nome, usuario.login, logAcesso.ip),
             ),
           )
@@ -252,6 +284,7 @@ export async function listarAdministracao(
             and(
               eq(auditoria.escritorioId, office),
               intervalo(q, auditoria.criadoEm),
+              filtrosDasColunas(q, campos),
               q.entidade ? eq(auditoria.entidade, q.entidade) : undefined,
               q.usuarioId
                 ? eq(auditoria.usuarioId, BigInt(q.usuarioId))
@@ -275,7 +308,7 @@ export async function listarAdministracao(
         job: jobExecucao.job,
         inicio: jobExecucao.inicio,
         fim: jobExecucao.fim,
-        status: jobExecucao.status,
+        status: sql<string>`coalesce(${jobExecucao.status}, 'executando')`,
         mensagem: jobExecucao.mensagem,
       };
       return paginar(
@@ -290,6 +323,7 @@ export async function listarAdministracao(
                 isNull(jobExecucao.escritorioId),
               ),
               intervalo(q, jobExecucao.inicio),
+              filtrosDasColunas(q, campos),
               trecho(q.q, jobExecucao.job, jobExecucao.status),
             ),
           )

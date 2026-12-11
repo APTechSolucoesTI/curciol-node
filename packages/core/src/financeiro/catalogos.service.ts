@@ -101,14 +101,23 @@ export async function listarCatalogoFinanceiro(
     page: number;
     pageSize: number;
     q?: string;
+    nome?: string;
+    codigo?: string;
     sort?: string;
     dir?: string;
   },
 ) {
   const tabela = sql.identifier(catalogos[secao].tabela);
-  const busca = q.q?.replace(/[\\%_]/g, "\\$&");
-  const filtro = sql`${escopo(ctx, secao)} ${busca ? sql`and nome ilike ${"%" + busca + "%"}` : sql.empty()}`;
-  const ordem = q.sort === "id" ? sql`id` : sql`nome`;
+  const temCodigo = catalogos[secao].campos.includes("codigo");
+  const contem = (valor: string, campo: "nome" | "codigo") =>
+    sql`${sql.identifier(campo)} ilike ${"%" + valor.replace(/[\\%_]/g, "\\$&") + "%"}`;
+  const filtro = and(
+    escopo(ctx, secao),
+    q.q ? contem(q.q, "nome") : undefined,
+    q.nome ? contem(q.nome, "nome") : undefined,
+    q.codigo && temCodigo ? contem(q.codigo, "codigo") : undefined,
+  );
+  const ordem = q.sort === "id" ? sql`id` : q.sort === "codigo" && temCodigo ? sql`codigo` : sql`nome`;
   const direcao = q.dir === "desc" ? sql`desc` : sql`asc`;
   const itens = await ctx.db
     .execute<Registro>(sql`select ${campos(secao)} from ${tabela}

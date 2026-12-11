@@ -49,9 +49,11 @@ export type Registro = {
   objeto: string;
   status: "gerado" | "assinado" | "cancelado" | null;
   statusNome?: string | null;
+  statusCor?: string | null;
   criadoEm: string;
   tipoProcessoId?: string | null;
   areaId?: string | null;
+  areaNome?: string | null;
   assuntoId?: string | null;
   assuntoNome?: string | null;
   clientesNomes?: string[];

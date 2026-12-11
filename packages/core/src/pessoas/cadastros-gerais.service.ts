@@ -25,18 +25,23 @@ import {
   count,
   desc,
   eq,
+  inArray,
+  getTableColumns,
   ilike,
   isNull,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import type {
+  PgColumn,
   PgInsertValue,
   PgTable,
   PgUpdateSetSource,
 } from "drizzle-orm/pg-core";
 import { registrarAuditoria } from "../auditoria.ts";
 import type { Contexto } from "../contexto.ts";
+import { contemTexto } from "../busca-textual.ts";
 import { inativarClassificacaoContraparte } from "./inativacao.service.ts";
 
 const tabelas = {
@@ -68,6 +73,19 @@ type Consulta = {
   sort?: string;
   dir?: "asc" | "desc";
   q?: string;
+  id?: string;
+  nome?: string;
+  descricao?: string;
+  exigeRegistro?: "true" | "false";
+  pessoaId?: string;
+  percentual?: string;
+  sigla?: string;
+  codigoIbge?: string;
+  estadoId?: string[];
+  cidadeId?: string;
+  cep?: string;
+  rua?: string;
+  bairro?: string;
 };
 
 function escopo(tabela: Tabela, escritorioId: bigint, id?: bigint) {
@@ -94,10 +112,44 @@ export async function listarCadastrosGerais(
 ) {
   const tabela = tabelas[secao];
   const principal = camposBusca[secao];
+  const campos: Record<string, PgColumn | undefined> = getTableColumns(tabela);
+  const textos = {
+    nome: q.nome,
+    descricao: q.descricao,
+    sigla: q.sigla,
+    codigoIbge: q.codigoIbge,
+    cep: q.cep?.replace(/\D/g, ""),
+    rua: q.rua,
+    bairro: q.bairro,
+  };
+  const filtrosTexto = Object.entries(textos).flatMap(([campo, valor]) => {
+    const coluna = campos[campo];
+    return valor && coluna ? [contemTexto(coluna, valor)] : [];
+  });
   const termo = q.q?.trim();
   const padrao = termo && "%" + termo.replace(/[\\%_]/g, "\\$&") + "%";
   const filtro = and(
     escopo(tabela, BigInt(ctx.escritorioId)),
+    q.id ? eq(tabela.id, BigInt(q.id)) : undefined,
+    ...filtrosTexto,
+    tabela === tipoProfissional && q.exigeRegistro !== undefined
+      ? eq(tipoProfissional.exigeRegistro, q.exigeRegistro === "true")
+      : undefined,
+    tabela === parceiro && q.pessoaId
+      ? eq(parceiro.pessoaId, BigInt(q.pessoaId))
+      : undefined,
+    tabela === parceiro && q.percentual
+      ? contemTexto(
+          sql`${parceiro.percentual}::text`,
+          q.percentual.replace(",", "."),
+        )
+      : undefined,
+    tabela === cidade && q.estadoId
+      ? inArray(cidade.estadoId, q.estadoId.map(BigInt))
+      : undefined,
+    tabela === cepCache && q.cidadeId
+      ? contemTexto(cepCache.cidade, q.cidadeId)
+      : undefined,
     padrao
       ? or(
           ilike(principal, padrao),
@@ -108,7 +160,10 @@ export async function listarCadastrosGerais(
         )
       : undefined,
   );
-  const coluna = q.sort === "id" ? tabela.id : principal;
+  const coluna =
+    tabela === cepCache && q.sort === "cidadeId"
+      ? cepCache.cidade
+      : (campos[q.sort ?? ""] ?? principal);
   const itens = await ctx.db
     .select()
     .from(tabela)
@@ -538,8 +593,7 @@ export async function opcoesCadastrosGerais(
       .select({ id: estado.id, nome: estado.nome })
       .from(estado)
       .where(escopo(estado, escritorioId))
-      .orderBy(asc(estado.nome))
-      .limit(30);
+      .orderBy(asc(estado.nome));
   if (secao === "ceps")
     return ctx.db
       .select({ id: cidade.id, nome: cidade.nome })

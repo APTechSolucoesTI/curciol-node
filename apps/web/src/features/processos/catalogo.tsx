@@ -67,7 +67,7 @@ export function CadastroProcessual({
   const base = "catalogos/" + catalogo;
   const [painel, mudarPainel] = useState<PainelAtivo>();
   const [versao, atualizar] = usarVersao();
-  const fonte = usarConsulta(base);
+  const fonte = usarConsulta(base, {}, false, { nome: "nome" });
   const lista = usarDados<{ itens: Item[]; total: number }>(
     fonte.endereco,
     versao,
@@ -114,7 +114,7 @@ export function CadastroProcessual({
       rotulo: "Nome",
       identificadora: true,
       accessorKey: "nome",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
   ];
   const fechar = () => mudarPainel(undefined);

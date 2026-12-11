@@ -142,6 +142,7 @@ export type FiltroTarefas = {
   clienteId?: bigint;
   andamentoId?: bigint;
   q?: string;
+  titulo?: string;
   processoBusca?: string;
   clienteBusca?: string;
   prazoDe?: string;
@@ -160,16 +161,13 @@ export type FiltroTarefas = {
     | "prazoEntrega"
     | "prazoValidacao"
     | "dataDisponibilizacao"
-    | "dataEntrega";
+    | "dataEntrega"
+    | "destinatario"
+    | "prazoProcessual"
+    | "processo"
+    | "cliente"
+    | "status";
   dir?: "asc" | "desc";
-};
-
-const colunasOrdenaveis = {
-  titulo: tarefa.titulo,
-  prazoEntrega: tarefa.prazoEntrega,
-  prazoValidacao: tarefa.prazoValidacao,
-  dataDisponibilizacao: tarefa.dataDisponibilizacao,
-  dataEntrega: tarefa.dataEntrega,
 };
 
 export async function listarTarefas(
@@ -183,7 +181,7 @@ export async function listarTarefas(
   const hoje = dataISOEmSP(ctx.agora);
   const limite = limiteDePrazo(hoje);
   const page = filtro.page ?? 1;
-  const pageSize = filtro.pageSize ?? 10;
+  const pageSize = filtro.pageSize ?? 20;
   const termo = filtro.q?.trim();
   const buscaProcesso = filtro.processoBusca;
   const buscaCliente = filtro.clienteBusca;
@@ -303,6 +301,7 @@ export async function listarTarefas(
       : undefined,
     filtroProcesso,
     filtroCliente,
+    filtro.titulo ? contemTexto(tarefa.titulo, filtro.titulo) : undefined,
     filtro.prazoDe
       ? sql`${tarefa.prazoEntrega} >= ${filtro.prazoDe}`
       : undefined,
@@ -413,12 +412,6 @@ export async function listarTarefas(
       .leftJoin(publicacao, publicacaoDaTarefa)
       .where(and(escopo, escopoCliente)),
   ]);
-  const ordem = filtro.sort
-    ? [(filtro.dir === "desc" ? desc : asc)(colunasOrdenaveis[filtro.sort])]
-    : [
-        config?.dtvalidacaoObrigatoria ? asc(tarefa.prazoValidacao) : undefined,
-        asc(tarefa.prazoEntrega),
-      ].filter((coluna) => coluna !== undefined);
   const vinculoPai = alias(tarefaVinculo, "vinculo_pai");
   const cadastroProcesso = alias(processo, "cadastro_processo");
   const idUsuario = BigInt(ctx.usuario.id);
@@ -444,14 +437,33 @@ export async function listarTarefas(
     .from(idsClientes)
     .innerJoin(pessoa, pessoaCliente)
     .as("clientes_tarefa");
+  const numeroProcesso = sql<
+    string | null
+  >`coalesce(${cadastroProcesso.numeroCnjNumero}, ${cadastroProcesso.numeroOutro}, ${publicacao.numeroProcesso}, ${publicacao.numeroProcessoPrincipal})`;
+  const colunasOrdenaveis = {
+    titulo: tarefa.titulo,
+    prazoEntrega: tarefa.prazoEntrega,
+    prazoValidacao: tarefa.prazoValidacao,
+    dataDisponibilizacao: tarefa.dataDisponibilizacao,
+    dataEntrega: tarefa.dataEntrega,
+    destinatario: usuario.nome,
+    prazoProcessual: tarefa.prazoProcessual,
+    processo: numeroProcesso,
+    cliente: clientes.nomes,
+    status: tarefaStatus.nome,
+  };
+  const ordem = filtro.sort
+    ? [(filtro.dir === "desc" ? desc : asc)(colunasOrdenaveis[filtro.sort])]
+    : [
+        config?.dtvalidacaoObrigatoria ? asc(tarefa.prazoValidacao) : undefined,
+        asc(tarefa.prazoEntrega),
+      ].filter((coluna) => coluna !== undefined);
   const linhas = await db
     .select({
       tarefa,
       status: tarefaStatus,
       destinatario: usuario.nome,
-      numeroProcesso: sql<
-        string | null
-      >`coalesce(${cadastroProcesso.numeroCnjNumero}, ${cadastroProcesso.numeroOutro}, ${publicacao.numeroProcesso}, ${publicacao.numeroProcessoPrincipal})`,
+      numeroProcesso,
       cliente: clientes.nomes,
       podeEditar: sql<boolean>`coalesce(${tarefa.criadoPor} = ${idUsuario}, false) or ${tarefa.usuarioDestinatarioId} = ${idUsuario} or ${master}`,
       tarefaPrincipalId: vinculoPai.tarefaId,

@@ -62,6 +62,11 @@ export const filtroAgenda = z.strictObject({
   fim: z.iso.date().optional(),
   agendas: z.union([idAgenda, z.array(idAgenda)]).optional(),
   agendaBuscaId: idAgenda.optional(),
+  agendaBuscaIds: z
+    .string()
+    .transform((valor) => valor.split(","))
+    .pipe(z.array(idAgenda).min(1).max(100))
+    .optional(),
   clienteId: idAgenda.optional(),
   clientes: z.union([idAgenda, z.array(idAgenda).max(50)]).optional(),
   clienteBusca: z.string().trim().max(120).optional(),
@@ -71,6 +76,16 @@ export const filtroAgenda = z.strictObject({
   profissionalId: idAgenda.optional(),
   especialidadeId: idAgenda.optional(),
   estadoId: idAgenda.optional(),
+  especialidadeIds: z
+    .string()
+    .transform((valor) => valor.split(","))
+    .pipe(z.array(idAgenda).min(1).max(100))
+    .optional(),
+  estadoIds: z
+    .string()
+    .transform((valor) => valor.split(","))
+    .pipe(z.array(idAgenda).min(1).max(100))
+    .optional(),
   online: z.enum(["true", "false"]).optional(),
   horaInicio: z.iso.time().optional(),
   horaFim: z.iso.time().optional(),
@@ -78,7 +93,7 @@ export const filtroAgenda = z.strictObject({
   pageSize: z.coerce
     .number()
     .pipe(z.literal([10, 20, 30, 50, 100]))
-    .default(10),
+    .default(20),
   sort: z
     .enum([
       "data",

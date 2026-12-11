@@ -1,5 +1,5 @@
 import { listarDocumentosPortal } from "@curciol/core/portal";
-import { paginaPortalSchema } from "@curciol/shared/portal";
+import { listaDocumentosPortalSchema } from "@curciol/shared/portal";
 import { PageHeader } from "@curciol/ui";
 import {
   consultaPortal,
@@ -16,7 +16,7 @@ export default async function DocumentosPaginaPortal({
   const sessao = await exigirPortalPagina();
   const dados = await listarDocumentosPortal(
     sessao,
-    await consultaPortal(searchParams, paginaPortalSchema),
+    await consultaPortal(searchParams, listaDocumentosPortalSchema),
   );
   return (
     <>

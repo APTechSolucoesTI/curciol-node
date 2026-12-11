@@ -17,6 +17,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  StatusBadge,
   Tabs,
   TabsContent,
   TabsList,
@@ -24,7 +25,15 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Download,
+  Eraser,
+  Eye,
+  FilePlus2,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -62,6 +71,13 @@ const visibilidadeStatus = (registro: Registro) =>
   "Sem status";
 const simbolo = (valor?: string | null) =>
   valor ? "R$ " + valor.replace(".", ",") : "—";
+
+function filtroCatalogo(opcoes: Opcao[] = []) {
+  return {
+    tipo: "opcoes" as const,
+    opcoes: opcoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+  };
+}
 
 function TextoColuna({ texto }: { texto?: string | null }) {
   return (
@@ -740,33 +756,37 @@ export function PaginaContratos({
   const [versao, recarregar] = usarVersao();
   const [busca, setBusca] = useState("");
   const [termo, setTermo] = useState("");
-  const [situacao, setSituacao] = useState("");
-  const [parceiro, setParceiro] = useState("");
-  const [termoParceiro, setTermoParceiro] = useState("");
-  const [area, setArea] = useState("");
-  const [assunto, setAssunto] = useState("");
-  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
-  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [versaoFiltros, setVersaoFiltros] = useState(0);
+  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 20 });
   const [contratoId, setContratoId] = useState(inicial);
   const [novo, setNovo] = useState(false);
   const router = useRouter();
   useEffect(() => {
     const handle = setTimeout(() => {
       setTermo(busca.trim());
-      setTermoParceiro(parceiro.trim());
       setPagina((p) => ({ ...p, page: 1 }));
     }, 300);
     return () => clearTimeout(handle);
-  }, [busca, parceiro]);
+  }, [busca]);
   const params = new URLSearchParams({
     busca: termo,
     pagina: String(pagina.page),
     porPagina: String(pagina.pageSize),
   });
-  if (situacao) params.set("status", situacao);
-  if (termoParceiro) params.set("buscaParceiro", termoParceiro);
-  if (area) params.set("areaId", area);
-  if (assunto) params.set("assuntoId", assunto);
+  const filtros = {
+    numero: "buscaNumero",
+    objeto: "buscaObjeto",
+    clientes: "buscaCliente",
+    parceiros: "buscaParceiro",
+    area: "areas",
+    assunto: "assuntos",
+    status: "estados",
+    criado: "cadastro",
+  };
+  for (const [coluna, parametro] of Object.entries(filtros)) {
+    const valor = pagina.filters?.[coluna];
+    if (valor) params.set(parametro, valor);
+  }
   if (pagina.sort) params.set("ordenacao", pagina.sort);
   if (pagina.dir) params.set("direcao", pagina.dir);
   const paramsExportacao = new URLSearchParams(params);
@@ -781,13 +801,9 @@ export function PaginaContratos({
     contratoId ? base + "registro/" + contratoId : undefined,
     versao,
   );
-  const opcoes = usarDados<Opcoes>(
-    novo || filtrosAbertos ? base + "opcoes" : undefined,
-    versao,
-  );
-  const filtrosAtivos = [busca, situacao, parceiro, area, assunto].filter(
-    Boolean,
-  ).length;
+  const opcoes = usarDados<Opcoes>(base + "opcoes", versao);
+  const filtrosAtivos =
+    Number(Boolean(busca.trim())) + Object.keys(pagina.filters ?? {}).length;
   const abrir = (id: string) => {
     setContratoId(id);
     router.replace("/contratos?contrato=" + id, { scroll: false });
@@ -816,6 +832,7 @@ export function PaginaContratos({
       id: "numero",
       accessorKey: "numero",
       header: "Número",
+      filtro: { tipo: "texto" },
       identificadora: true,
       enableSorting: true,
       cell: ({ row }) => (
@@ -832,6 +849,7 @@ export function PaginaContratos({
       id: "objeto",
       accessorKey: "objeto",
       header: "Objeto",
+      filtro: { tipo: "texto" },
       enableSorting: true,
       cell: ({ row }) => (
         <span className="block max-w-80 truncate" title={row.original.objeto}>
@@ -842,28 +860,44 @@ export function PaginaContratos({
     {
       id: "clientes",
       header: "Clientes",
-      enableSorting: false,
+      accessorFn: (linha) => linha.clientesNomes?.join(", "),
+      enableSorting: true,
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <TextoColuna texto={row.original.clientesNomes?.join(", ")} />
       ),
     },
     {
+      id: "area",
+      header: "Área",
+      accessorKey: "areaNome",
+      enableSorting: true,
+      filtro: filtroCatalogo(opcoes.dados?.areas),
+      cell: ({ row }) => <TextoColuna texto={row.original.areaNome} />,
+    },
+    {
       id: "assunto",
       header: "Assunto",
-      enableSorting: false,
+      accessorKey: "assuntoNome",
+      enableSorting: true,
+      filtro: filtroCatalogo(opcoes.dados?.assuntos),
       cell: ({ row }) => <TextoColuna texto={row.original.assuntoNome} />,
     },
     {
       id: "status",
       accessorKey: "status",
       header: "Status",
+      filtro: filtroCatalogo(
+        Object.entries(rotulosStatus).map(([id, nome]) => ({ id, nome })),
+      ),
       enableSorting: true,
-      cell: ({ row }) => visibilidadeStatus(row.original),
+      cell: ({ row }) => <StatusBadge label={visibilidadeStatus(row.original)} cor={row.original.statusCor} />,
     },
     {
       id: "criado",
       accessorKey: "criadoEm",
       header: "Cadastro",
+      filtro: { tipo: "data" },
       enableSorting: true,
       cell: ({ row }) => dataVisivel(row.original.criadoEm),
     },
@@ -872,7 +906,9 @@ export function PaginaContratos({
     colunas.push({
       id: "parceiros",
       header: "Parceiros",
-      enableSorting: false,
+      accessorFn: (linha) => linha.parceirosNomes?.join(", "),
+      enableSorting: true,
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <TextoColuna texto={row.original.parceirosNomes?.join(", ")} />
       ),
@@ -886,6 +922,7 @@ export function PaginaContratos({
             {acoes.exportar && (
               <details className="relative rounded-md border border-border px-3 py-2 text-sm">
                 <summary className="cursor-pointer font-medium">
+                  <Download size={16} className="mr-2 inline" aria-hidden />
                   Exportar
                 </summary>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -914,13 +951,18 @@ export function PaginaContratos({
             )}
             {acoes.gerar && (
               <Button asChild>
-                <Link href="/contratos/gerar">Gerar contrato</Link>
+                <Link href="/contratos/gerar">
+                  <FilePlus2 aria-hidden />
+                  Gerar contrato
+                </Link>
               </Button>
             )}
           </div>
         }
       />
       <ConfigurableTable
+        key={versaoFiltros}
+        limpezaExterna
         listKey="contratos-registro"
         columns={colunas}
         onChange={setPagina}
@@ -952,94 +994,17 @@ export function PaginaContratos({
                 placeholder="Buscar nº, objeto ou cliente…"
               />
             </Campo>
-            <Campo nome="Status">
-              <Selecao
-                value={situacao}
-                onChange={(e) => {
-                  setSituacao(e.target.value);
-                  setPagina({ ...pagina, page: 1 });
-                }}
-              >
-                <option value="">Todos</option>
-                {Object.entries(rotulosStatus).map(([id, nome]) => (
-                  <option key={id} value={id}>
-                    {nome}
-                  </option>
-                ))}
-              </Selecao>
-            </Campo>
-            <details
-              className="rounded-md border border-border p-2"
-              onToggle={(e) => setFiltrosAbertos(e.currentTarget.open)}
-            >
-              <summary className="cursor-pointer text-sm font-medium">
-                Mais filtros
-              </summary>
-              <div className="mt-2 grid gap-2">
-                {acoes.repasses && (
-                  <Campo nome="Buscar parceiro">
-                    <Input
-                      value={parceiro}
-                      onChange={(e) => setParceiro(e.target.value)}
-                    />
-                  </Campo>
-                )}
-                <EstadoConsulta consulta={opcoes} carregar={recarregar}>
-                  {(dados) => (
-                    <>
-                      <Campo nome="Área">
-                        <Selecao
-                          value={area}
-                          onChange={(e) => {
-                            setArea(e.target.value);
-                            setAssunto("");
-                            setPagina({ ...pagina, page: 1 });
-                          }}
-                        >
-                          <option value="">Todas</option>
-                          {dados.areas.map(({ id, nome }) => (
-                            <option key={id} value={id}>
-                              {nome}
-                            </option>
-                          ))}
-                        </Selecao>
-                      </Campo>
-                      <Campo nome="Assunto">
-                        <Selecao
-                          value={assunto}
-                          onChange={(e) => {
-                            setAssunto(e.target.value);
-                            setPagina({ ...pagina, page: 1 });
-                          }}
-                        >
-                          <option value="">Todos</option>
-                          {dados.assuntos
-                            .filter(({ areaId }) => !area || areaId === area)
-                            .map(({ id, nome }) => (
-                              <option key={id} value={id}>
-                                {nome}
-                              </option>
-                            ))}
-                        </Selecao>
-                      </Campo>
-                    </>
-                  )}
-                </EstadoConsulta>
-              </div>
-            </details>
             {filtrosAtivos > 0 && (
               <Button
                 variant="outline"
                 onClick={() => {
                   setBusca("");
-                  setSituacao("");
-                  setParceiro("");
-                  setArea("");
-                  setAssunto("");
-                  setPagina({ ...pagina, page: 1 });
+                  setTermo("");
+                  setPagina({ page: 1, pageSize: pagina.pageSize });
+                  setVersaoFiltros((v) => v + 1);
                 }}
               >
-                Limpar filtros ({filtrosAtivos})
+                <Eraser aria-hidden /> Limpar filtros ({filtrosAtivos})
               </Button>
             )}
           </div>
@@ -1074,14 +1039,14 @@ export function PaginaContratos({
         </Sheet>
       )}
       {novo && (
-        <Dialog open onOpenChange={setNovo}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>Cadastrar contrato</DialogTitle>
-              <DialogDescription>
+        <Sheet open onOpenChange={setNovo}>
+          <SheetContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+            <SheetHeader>
+              <SheetTitle>Cadastrar contrato</SheetTitle>
+              <SheetDescription>
                 Informe os dados e selecione os clientes.
-              </DialogDescription>
-            </DialogHeader>
+              </SheetDescription>
+            </SheetHeader>
             <EstadoConsulta consulta={opcoes} carregar={recarregar}>
               {(dados) => (
                 <FormContrato
@@ -1096,8 +1061,8 @@ export function PaginaContratos({
                 />
               )}
             </EstadoConsulta>
-          </DialogContent>
-        </Dialog>
+          </SheetContent>
+        </Sheet>
       )}
     </PageContainer>
   );

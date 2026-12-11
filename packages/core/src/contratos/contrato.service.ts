@@ -1,5 +1,6 @@
 import {
   atendimentoContrato,
+  area,
   assunto,
   conta,
   contrato,
@@ -454,19 +455,34 @@ export async function listarContratos(
   entrada: {
     busca?: string;
     buscaParceiro?: string;
+    buscaCliente?: string;
+    buscaNumero?: string;
+    buscaObjeto?: string;
+    cadastro?: string;
     clienteId?: bigint;
     areaId?: bigint;
     assuntoId?: bigint;
+    areas?: bigint[];
+    assuntos?: bigint[];
     pagina?: number;
     porPagina?: number;
     status?: StatusContrato;
-    ordenacao?: "numero" | "objeto" | "status" | "criado";
+    estados?: StatusContrato[];
+    ordenacao?:
+      | "numero"
+      | "objeto"
+      | "status"
+      | "criado"
+      | "area"
+      | "assunto"
+      | "clientes"
+      | "parceiros";
     direcao?: "asc" | "desc";
   } = {},
 ) {
   exigir(ctx, "contratos:ver");
   const pagina = entrada.pagina ?? 1;
-  const porPagina = entrada.porPagina ?? 10;
+  const porPagina = entrada.porPagina ?? 20;
   if (
     !Number.isSafeInteger(pagina) ||
     pagina < 1 ||
@@ -477,7 +493,8 @@ export async function listarContratos(
   const termo = entrada.busca?.trim();
   const esc = BigInt(ctx.escritorioId);
   const parceiro = entrada.buscaParceiro?.trim();
-  if (parceiro) exigir(ctx, "contratos:ver-repasses");
+  if (parceiro || entrada.ordenacao === "parceiros")
+    exigir(ctx, "contratos:ver-repasses");
   const porParceiro = parceiro
     ? exists(
         consultaPessoasDaLista(ctx.db, esc, contratoRepasse).where(
@@ -505,38 +522,84 @@ export async function listarContratos(
               ),
             ),
         );
-  const porCliente = termo
-    ? exists(
-        consultaPessoasDaLista(ctx.db, esc, contratoPessoa).where(
-          and(
-            eq(contratoPessoa.escritorioId, esc),
-            eq(contratoPessoa.contratoId, contrato.id),
-            contemTexto(pessoa.nome, termo),
+  const porNomeCliente = (nome?: string) =>
+    nome
+      ? exists(
+          consultaPessoasDaLista(ctx.db, esc, contratoPessoa).where(
+            and(
+              eq(contratoPessoa.escritorioId, esc),
+              eq(contratoPessoa.contratoId, contrato.id),
+              contemTexto(pessoa.nome, nome),
+            ),
           ),
-        ),
-      )
-    : undefined;
+        )
+      : undefined;
   const filtro = and(
     eq(contrato.escritorioId, esc),
     visibilidadeContrato(ctx.db, ctx),
     porParceiro,
     clienteSelecionado,
+    porNomeCliente(entrada.buscaCliente),
+    entrada.buscaNumero
+      ? contemTexto(contrato.numero, entrada.buscaNumero)
+      : undefined,
+    entrada.buscaObjeto
+      ? contemTexto(contrato.objeto, entrada.buscaObjeto)
+      : undefined,
+    entrada.cadastro
+      ? sql`to_char(${contrato.criadoEm} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') = ${entrada.cadastro}`
+      : undefined,
     entrada.areaId ? eq(contrato.areaId, entrada.areaId) : undefined,
     entrada.assuntoId ? eq(contrato.assuntoId, entrada.assuntoId) : undefined,
+    entrada.areas?.length ? inArray(contrato.areaId, entrada.areas) : undefined,
+    entrada.assuntos?.length
+      ? inArray(contrato.assuntoId, entrada.assuntos)
+      : undefined,
     termo
       ? or(
           contemTexto(contrato.numero, termo),
           contemTexto(contrato.objeto, termo),
-          porCliente,
+          porNomeCliente(termo),
         )
       : undefined,
     entrada.status ? eq(contratoStatus.codigo, entrada.status) : undefined,
+    entrada.estados?.length
+      ? inArray(contratoStatus.codigo, entrada.estados)
+      : undefined,
   );
+  const primeiroVinculo = (
+    vinculos: typeof contratoPessoa | typeof contratoRepasse,
+  ) =>
+    sql`(${ctx.db
+      .select({ nome: pessoa.nome })
+      .from(vinculos)
+      .innerJoin(
+        pessoa,
+        and(
+          eq(pessoa.escritorioId, esc),
+          eq(
+            pessoa.id,
+            "clienteId" in vinculos ? vinculos.clienteId : vinculos.pessoaId,
+          ),
+        ),
+      )
+      .where(
+        and(
+          eq(vinculos.escritorioId, esc),
+          eq(vinculos.contratoId, contrato.id),
+        ),
+      )
+      .orderBy(asc(vinculos.id))
+      .limit(1)})`;
   const colunas = {
     numero: contrato.numero,
     objeto: contrato.objeto,
     status: contratoStatus.nome,
     criado: contrato.criadoEm,
+    area: area.nome,
+    assunto: assunto.nome,
+    clientes: primeiroVinculo(contratoPessoa),
+    parceiros: primeiroVinculo(contratoRepasse),
   };
   const coluna = colunas[entrada.ordenacao ?? "criado"];
   const ordem = entrada.direcao === "asc" ? asc(coluna) : desc(coluna);
@@ -548,11 +611,17 @@ export async function listarContratos(
         objeto: contrato.objeto,
         status: contratoStatus.codigo,
         statusNome: contratoStatus.nome,
+        statusCor: contratoStatus.cor,
+        areaNome: area.nome,
         assuntoNome: assunto.nome,
         criadoEm: contrato.criadoEm,
       })
       .from(contrato)
       .leftJoin(contratoStatus, joinStatusContrato())
+      .leftJoin(
+        area,
+        and(eq(area.escritorioId, esc), eq(area.id, contrato.areaId)),
+      )
       .leftJoin(
         assunto,
         and(eq(assunto.escritorioId, esc), eq(assunto.id, contrato.assuntoId)),

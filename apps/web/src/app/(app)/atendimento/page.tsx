@@ -7,7 +7,7 @@ import { exigirSessaoPagina } from "../../../lib/sessao-pagina";
 export default async function AtendimentoPagina({
   searchParams,
 }: {
-  searchParams: Promise<{ modo?: string; ficha?: string; clienteId?: string }>;
+  searchParams: Promise<{ ficha?: string; clienteId?: string }>;
 }) {
   const ctx = await exigirSessaoPagina();
   const pode = (acao: string) => temPermissao(ctx, "atendimento:" + acao);
@@ -22,7 +22,6 @@ export default async function AtendimentoPagina({
   return (
     <PaginaAtendimento
       escritorioId={ctx.escritorioId}
-      modoInicial={filtros.modo === "proximos" ? "proximos" : "todos"}
       fichaInicial={idAgenda.safeParse(filtros.ficha).data}
       clienteInicial={idAgenda.safeParse(filtros.clienteId).data}
       acoes={{

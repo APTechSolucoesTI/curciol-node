@@ -568,32 +568,40 @@ export async function excluirParceria(ctx: Contexto, id: bigint) {
 
 export async function listarParcerias(
   ctx: Contexto,
-  consulta: { page?: number; pageSize?: number; q?: string; tipo?: TipoParceria; sort?: string; dir?: "asc" | "desc" } = {},
+  consulta: { page?: number; pageSize?: number; q?: string; nome?: string; ativo?: "sim" | "nao"; participantes?: number; tipo?: TipoParceria; sort?: string; dir?: "asc" | "desc" } = {},
 ) {
   exigir(ctx, programa + ":ver");
   const escritorioId = BigInt(ctx.escritorioId);
-  const { page = 1, pageSize = 10, q, tipo } = consulta;
-  const termo = q?.trim().normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+  const { page = 1, pageSize = 20, q, tipo } = consulta;
+  const porNome = (texto?: string) => {
+    const termo = texto?.trim().normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+    return termo ? sql`strpos(translate(lower(normalize(${parceria.nome}, NFC)), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), ${termo}) > 0` : undefined;
+  };
+  const pessoas = count(participantesParceria.id);
   const filtro = and(
     eq(parceria.escritorioId, escritorioId),
     isNull(parceria.excluidoEm),
     tipo ? eq(parceria.tipo, tipo) : undefined,
-    termo ? sql`strpos(translate(lower(normalize(${parceria.nome}, NFC)), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'), ${termo}) > 0` : undefined,
+    consulta.ativo ? eq(parceria.ativo, consulta.ativo === "sim") : undefined,
+    porNome(q),
+    porNome(consulta.nome),
   );
-  const campo = consulta.sort === "nome" ? parceria.nome
-    : consulta.sort === "tipo" ? parceria.tipo
-    : consulta.sort === "ativo" ? parceria.ativo : parceria.id;
-  const ordem = consulta.dir === "asc" ? asc(campo) : desc(campo);
-  const [itens, [total]] = await Promise.all([
-    ctx.db.select({
+  const base = ctx.db.select({
       id: parceria.id, nome: parceria.nome, tipo: parceria.tipo, ativo: parceria.ativo,
-      participantes: count(participantesParceria.id),
+      participantes: pessoas.as("participantes"),
     }).from(parceria).leftJoin(participantesParceria, and(
       eq(participantesParceria.escritorioId, escritorioId),
       eq(participantesParceria.parceriaLevantamentoId, parceria.id),
-    )).where(filtro).groupBy(parceria.id).orderBy(ordem, desc(parceria.id))
+    )).where(filtro).groupBy(parceria.id)
+      .having(consulta.participantes === undefined ? undefined : eq(pessoas, consulta.participantes))
+      .as("parcerias");
+  const campos = { nome: base.nome, tipo: base.tipo, ativo: base.ativo, participantes: base.participantes };
+  const campo = campos[consulta.sort as keyof typeof campos] ?? base.id;
+  const ordem = consulta.dir === "asc" ? asc(campo) : desc(campo);
+  const [itens, [total]] = await Promise.all([
+    ctx.db.select().from(base).orderBy(ordem, desc(base.id))
       .limit(pageSize).offset((page - 1) * pageSize),
-    ctx.db.select({ total: count() }).from(parceria).where(filtro),
+    ctx.db.select({ total: count() }).from(base),
   ]);
   return { itens, total: total.total, page, pageSize };
 }

@@ -150,7 +150,7 @@ export function paginacao<F extends z.ZodRawShape>(
   return schemaFiltros
     .extend({
       page: inteiro.pipe(z.int().min(1)).default(1),
-      pageSize: inteiro.pipe(z.literal([10, 20, 30, 50, 100])).default(10),
+      pageSize: inteiro.pipe(z.literal([10, 20, 30, 50, 100])).default(20),
       sort: z.enum(colunasOrdenaveis).optional(),
       dir: z.enum(["asc", "desc"]).optional(),
       q: z.string().optional(),

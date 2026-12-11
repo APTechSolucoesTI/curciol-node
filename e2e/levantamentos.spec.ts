@@ -242,19 +242,13 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
     await expect(
       page.getByText("Nenhum repasse registrado", { exact: true }),
     ).toBeVisible();
-    await page.getByText("Mais filtros", { exact: true }).click();
-    await expect(
-      page.getByRole("combobox", { name: "Colaborador", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("combobox", {
-        name: "Processo e incidentes",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("combobox", { name: "Contrato", exact: true }),
-    ).toBeVisible();
+    for (const coluna of ["Colaborador", "Processo e incidentes", "Contrato"])
+      await expect(
+        page.getByRole("button", {
+          name: "Filtrar por " + coluna,
+          exact: true,
+        }),
+      ).toBeVisible();
 
     for (const largura of [1440, 820, 390]) {
       await page.setViewportSize({ width: largura, height: 900 });

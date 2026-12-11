@@ -28,6 +28,7 @@ export const novaTarefaSchema = dadosTarefaSchema.extend({
 });
 export const filtroTarefaSchema = z.strictObject({
   q: z.string().trim().max(255).optional(),
+  titulo: z.string().trim().max(255).optional(),
   processoBusca: z.string().trim().max(255).optional(),
   clienteBusca: z.string().trim().max(255).optional(),
   destinatarios: queryIds,
@@ -65,6 +66,11 @@ export const filtroTarefaSchema = z.strictObject({
       "prazoValidacao",
       "dataDisponibilizacao",
       "dataEntrega",
+      "destinatario",
+      "prazoProcessual",
+      "processo",
+      "cliente",
+      "status",
     ])
     .optional(),
   dir: z.enum(["asc", "desc"]).optional(),

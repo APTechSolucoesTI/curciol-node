@@ -3,6 +3,7 @@
 import {
   Button,
   ConfigurableTable,
+  consultarTabelaLocal,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -15,6 +16,11 @@ import {
   Textarea,
   type ColunaDef,
   type TableQuery,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from "@curciol/ui";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -610,7 +616,7 @@ function ListaCatalogo({
   acoes: AcoesCatalogo;
 }) {
   const [versao, recarregar] = usarVersao();
-  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 20 });
   const [busca, setBusca] = useState("");
   const [modal, setModal] = useState<Item | true | null>(null);
   const [remover, setRemover] = useState<Item>();
@@ -663,7 +669,7 @@ function ListaCatalogo({
       accessorKey: "nome",
       header: "Nome",
       identificadora: true,
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
   ];
   const atualizar = (id?: string) => {
@@ -678,15 +684,7 @@ function ListaCatalogo({
         ariaLabel="Cadastros"
         columns={colunas}
         onChange={setPagina}
-        data={{
-          itens: itens.slice(
-            (pagina.page - 1) * pagina.pageSize,
-            pagina.page * pagina.pageSize,
-          ),
-          total: itens.length,
-          page: pagina.page,
-          pageSize: pagina.pageSize,
-        }}
+        data={consultarTabelaLocal(itens, colunas, pagina)}
         loading={lista.carregando}
         error={lista.erro}
         onRetry={recarregar}
@@ -717,21 +715,21 @@ function ListaCatalogo({
         }
       />
       {modal && (
-        <Dialog
+        <Sheet
           open
           onOpenChange={(v) => {
             if (!v) setModal(null);
           }}
         >
-          <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>
+          <SheetContent className="max-h-[90dvh] overflow-auto sm:max-w-3xl">
+            <SheetHeader>
+              <SheetTitle>
                 {modal === true ? "Novo cadastro" : "Editar cadastro"}
-              </DialogTitle>
-              <DialogDescription>
+              </SheetTitle>
+              <SheetDescription>
                 Informe os dados do cadastro.
-              </DialogDescription>
-            </DialogHeader>
+              </SheetDescription>
+            </SheetHeader>
             {recurso === "modelos-de-documento" && modal !== true ? (
               <EstadoConsulta consulta={detalhes} carregar={recarregar}>
                 {(item) => (
@@ -752,8 +750,8 @@ function ListaCatalogo({
                 atualizar={atualizar}
               />
             )}
-          </DialogContent>
-        </Dialog>
+          </SheetContent>
+        </Sheet>
       )}
       {remover && (
         <Dialog

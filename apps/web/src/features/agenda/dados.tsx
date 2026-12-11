@@ -16,7 +16,7 @@ import type { ProcedimentoHistorico } from "../../components/procedimentos-histo
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 
 export const apiAgenda = "/api/agenda/";
-export type Opcao = { id: string; nome: string };
+export type Opcao = { id: string; nome: string; cor?: string | null };
 export type Agenda = Opcao & {
   profissionalId: string;
   procedimentoId: string | null;

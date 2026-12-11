@@ -6,6 +6,7 @@ export * from "./components/app-sidebar";
 export * from "./components/confirm-dialog";
 export * from "./components/data-state";
 export * from "./components/data-table/configurable-table";
+export * from "./components/data-table/consulta-local";
 export * from "./components/detail-panel";
 export * from "./components/filter-popover";
 export * from "./components/form-section";

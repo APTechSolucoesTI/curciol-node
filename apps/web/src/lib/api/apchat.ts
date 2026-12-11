@@ -143,12 +143,23 @@ const dadosTemplate = z.strictObject({
 });
 const consultaTemplates = paginacao(
   z.object({
+    nome: z.string().trim().max(120).optional(),
     categoria: z.union([categoria, z.literal("SEM_CATEGORIA")]).optional(),
+    categorias: z
+      .string()
+      .transform((s) => s.split(","))
+      .pipe(
+        z
+          .array(z.union([categoria, z.literal("SEM_CATEGORIA")]))
+          .min(1)
+          .max(20),
+      )
+      .optional(),
     canal: z.enum(["WHATSAPP", "EMAIL"]).optional(),
     origem: z.enum(["CURCIOL", "META"]).optional(),
     habilitado: z.enum(["0", "1"]).optional(),
   }),
-  ["descricao", "categoria", "tipoTemplate"],
+  ["descricao", "categoria", "tipoTemplate", "origem", "habilitado"],
 );
 const consultaContatos = paginacao(
   z.object({
@@ -165,6 +176,7 @@ const consultaContatos = paginacao(
   }),
   ["name", "number", "criado_em", "ultima_mensagem", "atendente", "fila"],
 );
+const situacaoContato = z.enum(["NUNCA", "SUCESSO", "PENDENTE", "ERRO", "IGNORADO"]);
 const dataContatos = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
   dateStyle: "short",
@@ -283,18 +295,36 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
           ? eq(tabela.categoria, filtros.categoria)
           : undefined,
       filtros.canal ? eq(tabela.tipoTemplate, filtros.canal) : undefined,
+      filtros.categorias
+        ? or(
+            ...filtros.categorias.map((valor) =>
+              valor === "SEM_CATEGORIA"
+                ? isNull(tabela.categoria)
+                : eq(tabela.categoria, valor),
+            ),
+          )
+        : undefined,
       filtros.origem ? eq(tabela.origem, filtros.origem) : undefined,
       filtros.habilitado
         ? eq(tabela.habilitado, filtros.habilitado === "1")
         : undefined,
       termo ? ilike(tabela.descricao, "%" + termo + "%") : undefined,
+      filtros.nome
+        ? ilike(
+            tabela.descricao,
+            "%" + filtros.nome.replace(/[\\%_]/gu, "\\$&") + "%",
+          )
+        : undefined,
     );
+    const colunas = {
+      descricao: tabela.descricao,
+      categoria: tabela.categoria,
+      tipoTemplate: tabela.tipoTemplate,
+      origem: tabela.origem,
+      habilitado: tabela.habilitado,
+    };
     const coluna =
-      filtros.sort === "categoria"
-        ? tabela.categoria
-        : filtros.sort === "tipoTemplate"
-          ? tabela.tipoTemplate
-          : tabela.descricao;
+      colunas[filtros.sort as keyof typeof colunas] ?? tabela.descricao;
     const [itens, total] = await Promise.all([
       ctx.db
         .select()
@@ -347,12 +377,19 @@ async function templates(ctx: Contexto, request: Request, caminho: string[]) {
       BigInt(ctx.usuario.id),
     );
   }
-  if (metodo === "POST" && ((recurso === "previa" && caminho.length === 1) ||
-    (caminho.length === 2 && caminho[1] === "previa"))) {
+  if (
+    metodo === "POST" &&
+    ((recurso === "previa" && caminho.length === 1) ||
+      (caminho.length === 2 && caminho[1] === "previa"))
+  ) {
     exigir(ctx, programas.templates + ":ver");
     const dados = await json(request, dadosTemplate);
     if (dados.tipoTemplate === "EMAIL")
-      return preverTemplateEmail(ctx, dados, caminho.length === 2 ? id(recurso) : undefined);
+      return preverTemplateEmail(
+        ctx,
+        dados,
+        caminho.length === 2 ? id(recurso) : undefined,
+      );
     return preverTemplateWhatsapp(
       { ...dados, categoria: dados.categoria ?? null },
       {
@@ -558,7 +595,11 @@ async function contatos(
         banco,
       );
       return {
-        url: await abrirTicketApchat(ctx, ticketId, dependencias.abrir ? { banco, servidor } : undefined),
+        url: await abrirTicketApchat(
+          ctx,
+          ticketId,
+          dependencias.abrir ? { banco, servidor } : undefined,
+        ),
       };
     });
   if (request.method === "POST" && caminho.length === 2) {
@@ -935,15 +976,18 @@ export function criarApiApchat(
                   lote: z.literal("1").optional(),
                   depois: idSchema.optional(),
                   nome: z.string().trim().max(120).optional(),
+                  codigo: idSchema.optional(),
                   documento: z.string().max(30).optional(),
                   email: z.string().trim().max(120).optional(),
                   telefone: z.string().max(40).optional(),
                   formato: z.enum(["csv", "pdf", "xlsx"]).optional(),
-                  situacao: z
-                    .enum(["NUNCA", "SUCESSO", "PENDENTE", "ERRO", "IGNORADO"])
-                    .optional(),
+                  situacao: situacaoContato.optional(),
+                  situacoes: z.string().transform((valor) => valor.split(",")).pipe(z.array(situacaoContato).min(1).max(5)).optional(),
+                  ultima_de: z.iso.date().optional(),
+                  ultima_ate: z.iso.date().optional(),
+                  detalhe: z.string().trim().max(120).optional(),
                 }),
-                ["nome", "telefone"],
+                ["id", "nome", "telefone", "cpfCnpj", "email", "situacao", "ultimaSincronizacao", "detalhe"],
               ),
               Object.fromEntries(new URL(request.url).searchParams),
             );
@@ -970,6 +1014,7 @@ export function criarApiApchat(
             const where = and(
               eq(pessoa.escritorioId, escritorioId),
               isNull(pessoa.excluidoEm),
+              consulta.codigo ? eq(pessoa.id, consulta.codigo) : undefined,
               consulta.nome
                 ? ilike(pessoa.nome, pesquisa(consulta.nome))
                 : undefined,
@@ -1047,10 +1092,6 @@ export function criarApiApchat(
               .orderBy(desc(pessoaContato.principal), asc(pessoaContato.id))
               .limit(1)
               .as("telefone_ativo");
-            const coluna =
-              consulta.sort === "telefone"
-                ? telefoneAtivo.telefone
-                : pessoa.nome;
             const porNumero = ctx.db
               .selectDistinctOn([apchatContatoLog.numero], {
                 id: apchatContatoLog.id,
@@ -1098,13 +1139,22 @@ export function criarApiApchat(
               .limit(1)
               .as("ultimo_envio");
             const situacao = consulta.situacao;
+            const porSituacao = (valor: z.infer<typeof situacaoContato>) =>
+              valor === "NUNCA" ? isNull(ultimo.situacao) : eq(ultimo.situacao, valor);
+            const dia = sql`(${ultimo.data} AT TIME ZONE 'America/Sao_Paulo')::date`;
+            const colunas = {
+              id: pessoa.id, nome: pessoa.nome, telefone: telefoneAtivo.telefone,
+              cpfCnpj: pessoa.cpfCnpj, email: pessoa.email, situacao: ultimo.situacao,
+              ultimaSincronizacao: ultimo.data, detalhe: ultimo.detalhe,
+            };
+            const coluna = colunas[consulta.sort as keyof typeof colunas] ?? pessoa.nome;
             const filtro = and(
               where,
-              situacao === "NUNCA"
-                ? isNull(ultimo.situacao)
-                : situacao
-                  ? eq(ultimo.situacao, situacao)
-                  : undefined,
+              situacao ? porSituacao(situacao) : undefined,
+              consulta.situacoes ? or(...consulta.situacoes.map(porSituacao)) : undefined,
+              consulta.ultima_de ? sql`${dia} >= ${consulta.ultima_de}::date` : undefined,
+              consulta.ultima_ate ? sql`${dia} <= ${consulta.ultima_ate}::date` : undefined,
+              consulta.detalhe ? ilike(ultimo.detalhe, pesquisa(consulta.detalhe)) : undefined,
             );
             const pendente = and(
               eq(apchatFila.escritorioId, escritorioId),

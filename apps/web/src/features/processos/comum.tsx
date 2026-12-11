@@ -49,7 +49,7 @@ type Valores = Record<string, unknown>;
 export const api = "/api/processos/";
 const seletor =
   "min-h-11 w-full min-w-0 rounded-md border border-input bg-card px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring lg:min-h-9";
-const consultaInicial = { page: 1, pageSize: 10 };
+const consultaInicial = { page: 1, pageSize: 20 };
 
 export function usarDados<T>(url?: string, versao = 0, manterDados = false) {
   const [resultado, atualizar] = useState<{
@@ -84,6 +84,7 @@ export function usarConsulta(
   recurso: string,
   filtros: Record<string, string> = {},
   cursor = false,
+  filtrosColunas: Record<string, string | ((valor: string) => Record<string, string>)> = {},
 ) {
   const [busca, mudarBusca] = useState("");
   const q = busca.trim();
@@ -102,7 +103,14 @@ export function usarConsulta(
   if (q) parametros.set("q", q);
   for (const [nome, valor] of Object.entries(filtros))
     if (valor) parametros.set(nome, valor);
-  if (cursor) {
+  for (const [coluna, nome] of Object.entries(filtrosColunas)) {
+    const valor = consulta.filters?.[coluna];
+    if (!valor) continue;
+    if (typeof nome === "string") parametros.set(nome, valor);
+    else for (const [campo, filtro] of Object.entries(nome(valor)))
+      if (filtro) parametros.set(campo, filtro);
+  }
+  if (cursor && !consulta.sort) {
     const atual = cursores[consulta.page - 1];
     if (atual) parametros.set("cursor", atual);
   } else {
@@ -116,7 +124,7 @@ export function usarConsulta(
       mudarConsulta({ ...proxima, page: 1 });
       return;
     }
-    if (cursor && proxima.page > consulta.page && proximoCursor) {
+    if (cursor && !proxima.sort && proxima.page > consulta.page && proximoCursor) {
       mudarCursores(cursores.slice(0, proxima.page - 1).concat(proximoCursor));
     }
     mudarConsulta(proxima);
@@ -156,6 +164,7 @@ export function TabelaProcessual<T extends { id: string }>({
   const { dados, erro, carregando } = consulta;
   const { page, pageSize } = fonte.consulta;
   const [buscaVersao, mudarBuscaVersao] = useState(0);
+  const filtrosColunasAtivos = Object.keys(fonte.consulta.filters ?? {}).length;
   useEffect(() => {
     if (!cursor && !carregando && dados?.total !== undefined) {
       const ultima = Math.max(1, Math.ceil(dados.total / pageSize));
@@ -166,6 +175,8 @@ export function TabelaProcessual<T extends { id: string }>({
     return <NoPermissionState />;
   return (
     <ConfigurableTable
+      key={buscaVersao}
+      limpezaExterna
       listKey={listKey}
       ariaLabel={nome}
       columns={colunas}
@@ -192,8 +203,15 @@ export function TabelaProcessual<T extends { id: string }>({
             loading={carregando}
           />
           {ferramentas}
-          {limpar && (
-            <Button variant="ghost" onClick={limpar}>
+          {(limpar || filtrosColunasAtivos > 0) && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                limpar?.();
+                fonte.alterar({ page: 1, pageSize: fonte.consulta.pageSize });
+                mudarBuscaVersao((v) => v + 1);
+              }}
+            >
               Limpar filtros
             </Button>
           )}
@@ -202,7 +220,7 @@ export function TabelaProcessual<T extends { id: string }>({
       empty={
         <EmptyState
           title={
-            fonte.busca || limpar
+            fonte.busca || limpar || filtrosColunasAtivos
               ? "Nenhum resultado para os filtros"
               : "Nenhum registro"
           }
@@ -418,11 +436,13 @@ export function Formulario({
             {falha}
           </p>
         )}
-        {!somenteLeitura && <div>
-          <Button type="submit" disabled={isSubmitting} className="min-h-11">
-            {isSubmitting ? "Salvando…" : rotulo}
-          </Button>
-        </div>}
+        {!somenteLeitura && (
+          <div>
+            <Button type="submit" disabled={isSubmitting} className="min-h-11">
+              {isSubmitting ? "Salvando…" : rotulo}
+            </Button>
+          </div>
+        )}
       </form>
     </FormProvider>
   );
@@ -492,7 +512,10 @@ export function Campo({
   if (q) parametros.set("q", q);
   if (dependeDe && pai) parametros.set("pai", String(pai));
   const consulta = usarDados<Opcao[]>(
-    deveBuscar ? url + (parametros.size ? (url?.includes("?") ? "&" : "?") + parametros : "") : undefined,
+    deveBuscar
+      ? url +
+          (parametros.size ? (url?.includes("?") ? "&" : "?") + parametros : "")
+      : undefined,
   );
   const lista = opcoes ?? consulta.dados ?? [];
   if (ocultarSemPai && !pai) return null;

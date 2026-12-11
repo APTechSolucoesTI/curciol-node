@@ -33,6 +33,7 @@ import {
   and,
   asc,
   count,
+  desc,
   eq,
   ilike,
   isNull,
@@ -127,12 +128,13 @@ function naoEncontrado() {
 export async function listarCatalogo(
   ctx: Contexto,
   chave: CatalogoProcessual,
-  { q, page, pageSize }: z.output<typeof listaCatalogosSchema>,
+  { q, nome, dir, page, pageSize }: z.output<typeof listaCatalogosSchema>,
 ) {
   const { tabela, rotulo }: Opcao = opcoes[chave];
   const filtro = and(
     escopo(tabela, BigInt(ctx.escritorioId)),
     q ? contem(rotulo, q) : undefined,
+    nome ? contem(rotulo, nome) : undefined,
   );
   const [{ total }] = await ctx.db
     .select({ total: count() })
@@ -142,7 +144,7 @@ export async function listarCatalogo(
     .select({ id: tabela.id, nome: rotulo })
     .from(tabela)
     .where(filtro)
-    .orderBy(asc(rotulo), asc(tabela.id))
+    .orderBy(dir === "desc" ? desc(rotulo) : asc(rotulo), asc(tabela.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
   return { itens, total, page, pageSize };
@@ -573,7 +575,13 @@ export async function opcoesProcessuais(
           ? statusRequisicaoPagamento.codigo
           : sql<null>`null`;
   return ctx.db
-    .select({ id: tabela.id, nome: rotulo, codigo })
+    .select({
+      id: tabela.id,
+      nome: rotulo,
+      codigo,
+      cor: grupo === "status-da-requisicao" ? statusRequisicaoPagamento.cor
+        : grupo === "etapas-de-andamentos" ? publicacaoEtapa.cor : sql<null>`null`,
+    })
     .from(tabela)
     .where(
       and(escopo(tabela, esc), restricao, q ? contem(rotulo, q) : undefined),

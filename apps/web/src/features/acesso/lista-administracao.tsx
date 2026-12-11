@@ -1,24 +1,21 @@
 "use client";
 
-import { secoesAdmin, type SecaoAdmin } from "@curciol/shared/administracao";
+import {
+  colunasComDataAdmin,
+  secoesAdmin,
+  type SecaoAdmin,
+} from "@curciol/shared/administracao";
 import {
   Button,
   ConfigurableTable,
   ConfirmDialog,
   EmptyState,
   ErrorState,
-  Input,
-  Label,
   LoadingState,
   NoPermissionState,
   PageContainer,
   PageHeader,
   SearchInput,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Sheet,
   SheetContent,
   SheetDescription,
@@ -57,24 +54,49 @@ const nomes: Record<string, string> = {
   status: "Status",
   mensagem: "Mensagem",
 };
-const datas = new Set([
-  "ultimoUsoEm",
-  "loginEm",
-  "logoutEm",
-  "criadoEm",
-  "inicio",
-  "fim",
-]);
+const datas = new Set<string>(colunasComDataAdmin);
+const rotulosOperacao: Record<string, string> = {
+  criar: "Criação",
+  alterar: "Alteração",
+  excluir: "Exclusão",
+  estornar: "Estorno",
+  acao_especial: "Ação especial",
+};
+const rotulosStatus: Record<string, string> = {
+  ok: "Concluído",
+  erro: "Falhou",
+  executando: "Em execução",
+};
+function filtroDaColuna(coluna: string): ColunaDef<Linha>["filtro"] {
+  if (datas.has(coluna)) return { tipo: "periodo" };
+  const rotulos = {
+    acao: rotulosOperacao,
+    status: rotulosStatus,
+    ativo: { sim: "Ativo", nao: "Inativo" },
+    totpAtivo: { sim: "Ativado", nao: "Desativado" },
+  };
+  const opcoes = rotulos[coluna as keyof typeof rotulos];
+  return opcoes
+    ? {
+        tipo: "opcoes",
+        opcoes: Object.entries(opcoes).map(([valor, rotulo]) => ({
+          valor,
+          rotulo,
+        })),
+      }
+    : { tipo: "texto" };
+}
 const formatador = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
   timeZone: "America/Sao_Paulo",
 });
-const inicial: Lista = { itens: [], total: 0, page: 1, pageSize: 10 };
+const inicial: Lista = { itens: [], total: 0, page: 1, pageSize: 20 };
 
 function mostrar(coluna: string, linha: Linha) {
   const valor = linha[coluna];
   if (valor === null || valor === undefined) return "—";
+  if (coluna === "acao") return rotulosOperacao[String(valor)] ?? String(valor);
   if (coluna === "ativo" || coluna === "totpAtivo")
     return (
       <StatusBadge
@@ -142,16 +164,9 @@ export function ListaAdministracao({
   const [dados, setDados] = useState<Lista>(inicial);
   const [consulta, setConsulta] = useState<TableQuery>({
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   });
-  const [filtros, setFiltros] = useState({
-    q: "",
-    de: "",
-    ate: "",
-    entidade: "",
-    usuarioId: "",
-    ativo: "",
-  });
+  const [busca, buscar] = useState("");
   const [erro, setErro] = useState<ErroApi | Error | null>(null);
   const [erroAcao, setErroAcao] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -166,7 +181,10 @@ export function ListaAdministracao({
     setCarregando(true);
     setErro(null);
     const q = new URLSearchParams();
-    for (const [chave, valor] of Object.entries({ ...consulta, ...filtros }))
+    const { filters, ...pagina } = consulta;
+    for (const [chave, valor] of Object.entries(filters ?? {}))
+      q.set("f_" + chave, valor);
+    for (const [chave, valor] of Object.entries({ ...pagina, q: busca }))
       if (valor) q.set(chave, String(valor));
     requisitar<Lista>(url + "?" + q, { signal: controller.signal })
       .then((n) => {
@@ -179,10 +197,10 @@ export function ListaAdministracao({
         if (!controller.signal.aborted) setCarregando(false);
       });
     return () => controller.abort();
-  }, [consulta, filtros, url, versao]);
+  }, [consulta, busca, url, versao]);
 
-  function filtrar(chave: keyof typeof filtros, valor: string) {
-    setFiltros((f) => ({ ...f, [chave]: valor }));
+  function filtrar(valor: string) {
+    buscar(valor);
     setConsulta((q) => ({ ...q, page: 1 }));
   }
   async function acao(operacao: string, id: string, ativo?: boolean) {
@@ -205,15 +223,12 @@ export function ListaAdministracao({
     }
   }
 
-  const colunas: ColunaDef<Linha>[] = [
-    ...info.colunas,
-    ...(secao === "usuarios" ? ["totpAtivo"] : []),
-  ].map((id, index) => ({
+  const colunas: ColunaDef<Linha>[] = [...info.colunas].map((id, index) => ({
     id,
     header: nomes[id],
     accessorKey: id,
     identificadora: index === 0,
-    enableSorting: id !== "totpAtivo",
+    filtro: filtroDaColuna(id),
     cell: ({ row }) => mostrar(id, row.original),
   }));
   const comAcoes =
@@ -337,8 +352,6 @@ export function ListaAdministracao({
     });
   const acessoNegado =
     erro instanceof ErroApi && (erro.status === 401 || erro.status === 403);
-  const temData =
-    secao.startsWith("logs-") || secao === "log-de-tarefas-agendadas";
   return (
     <PageContainer>
       <PageHeader
@@ -376,7 +389,7 @@ export function ListaAdministracao({
           empty={
             <EmptyState
               title={
-                Object.values(filtros).some(Boolean)
+                busca || Object.keys(consulta.filters ?? {}).length
                   ? "Nenhum resultado para os filtros"
                   : "Nenhum registro"
               }
@@ -391,85 +404,9 @@ export function ListaAdministracao({
                     ? "Nome, usuário ou e-mail"
                     : "Buscar registros"
                 }
-                onSearch={(q) => filtrar("q", q)}
+                onSearch={filtrar}
                 loading={carregando}
               />
-              {secao === "usuarios" && (
-                <Select
-                  value={filtros.ativo || "todos"}
-                  onValueChange={(v) =>
-                    filtrar("ativo", v === "todos" ? "" : v)
-                  }
-                >
-                  <SelectTrigger aria-label="Status do usuário">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="todos">Todos</SelectItem>
-                    <SelectItem value="sim">Ativos</SelectItem>
-                    <SelectItem value="nao">Inativos</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-              {temData && (
-                <>
-                  <Label htmlFor="filtro-de">De</Label>
-                  <Input
-                    className="w-auto"
-                    type="date"
-                    id="filtro-de"
-                    value={filtros.de}
-                    onChange={(e) => filtrar("de", e.target.value)}
-                  />
-                  <Label htmlFor="filtro-ate">Até</Label>
-                  <Input
-                    className="w-auto"
-                    type="date"
-                    id="filtro-ate"
-                    value={filtros.ate}
-                    onChange={(e) => filtrar("ate", e.target.value)}
-                  />
-                </>
-              )}
-              {secao === "logs-de-alteracao" && (
-                <>
-                  <Label htmlFor="filtro-entidade">Entidade</Label>
-                  <Input
-                    className="w-36"
-                    id="filtro-entidade"
-                    value={filtros.entidade}
-                    onChange={(e) => filtrar("entidade", e.target.value)}
-                  />
-                  <Label htmlFor="filtro-usuario">ID do usuário</Label>
-                  <Input
-                    className="w-24"
-                    id="filtro-usuario"
-                    inputMode="numeric"
-                    value={filtros.usuarioId}
-                    onChange={(e) =>
-                      filtrar("usuarioId", e.target.value.replace(/\D/g, ""))
-                    }
-                  />
-                </>
-              )}
-              {Object.values(filtros).some(Boolean) && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setFiltros({
-                      q: "",
-                      de: "",
-                      ate: "",
-                      entidade: "",
-                      usuarioId: "",
-                      ativo: "",
-                    });
-                    setConsulta((q) => ({ ...q, page: 1 }));
-                  }}
-                >
-                  Limpar filtros
-                </Button>
-              )}
             </>
           }
         />

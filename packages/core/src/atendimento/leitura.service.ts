@@ -141,7 +141,7 @@ export async function listarOpcoesAtendimento(ctx: Contexto, busca?: string) {
       )
       .orderBy(procedimento.nome),
     db
-      .select({ id: estadoAgenda.id, nome: estadoAgenda.nome })
+      .select({ id: estadoAgenda.id, nome: estadoAgenda.nome, cor: estadoAgenda.cor })
       .from(estadoAgenda)
       .where(
         and(eq(estadoAgenda.escritorioId, e), isNull(estadoAgenda.excluidoEm)),
@@ -166,6 +166,7 @@ export async function listarOpcoesAtendimento(ctx: Contexto, busca?: string) {
     agendas: agendas.map(({ agenda }) => ({
       id: agenda.id,
       nome: agenda.nome,
+      cor: agenda.cor,
     })),
     clientes,
     profissionais,
@@ -182,7 +183,7 @@ export async function listarHistoricoCliente(
   clienteId: bigint,
   { page, pageSize }: { page: number; pageSize: number } = {
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   },
 ) {
   exigirPermissaoAtendimento(ctx, "ver");

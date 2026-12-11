@@ -35,7 +35,19 @@ export const filtroAtendimentos = filtroAgenda
   .omit({ origem: true, online: true })
   .extend({
     modo: z.enum(["todos", "proximos"]).default("todos"),
-    sort: z.enum(["id", "inicio", "fim", "cliente", "estado"]).optional(),
+    sort: z
+      .enum([
+        "id",
+        "inicio",
+        "fim",
+        "cliente",
+        "estado",
+        "agenda",
+        "especialidade",
+        "atendimento",
+      ])
+      .optional(),
+    dataFim: z.iso.date().optional(),
     dir: z.enum(["asc", "desc"]).optional(),
     agendamentoId: idAgenda.optional(),
     atendimentoId: idAgenda.optional(),

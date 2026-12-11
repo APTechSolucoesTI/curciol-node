@@ -4,7 +4,7 @@ import { idAgenda as id } from "./agenda.ts";
 const pagina = z
   .enum(["10", "20", "30", "50", "100"])
   .transform(Number)
-  .default(10);
+  .default(20);
 const texto = z.string().trim().max(255);
 const longo = z.string().max(50_000);
 const dinheiro = z
@@ -14,6 +14,10 @@ const dinheiro = z
 const dia = z.iso.date();
 const opcional = id.nullable().optional();
 export const idProcessual = id;
+const idsLista = z
+  .string()
+  .transform((valor) => valor.split(","))
+  .pipe(z.array(id).min(1).max(100));
 export const dadosPaginacaoProcessual = {
   page: z
     .string()
@@ -26,7 +30,19 @@ export const dadosPaginacaoProcessual = {
 };
 export const listaProcessosSchema = z.strictObject({
   ...dadosPaginacaoProcessual,
-  sort: z.enum(["numero", "tipo", "status", "area"]).optional(),
+  sort: z
+    .enum([
+      "numero",
+      "tipo",
+      "status",
+      "area",
+      "assunto",
+      "responsavel",
+      "situacao",
+      "clientes",
+      "contrapartes",
+    ])
+    .optional(),
   dir: z.enum(["asc", "desc"]).optional(),
   situacao: z.enum(["pre", "definitivo"]).optional(),
   tipo: id.optional(),
@@ -35,6 +51,14 @@ export const listaProcessosSchema = z.strictObject({
   status: id.optional(),
   responsavel: id.optional(),
   contraparte: id.optional(),
+  numero: dadosPaginacaoProcessual.q,
+  clientes: dadosPaginacaoProcessual.q,
+  tipos: idsLista.optional(),
+  areas: idsLista.optional(),
+  assuntos: idsLista.optional(),
+  statusIds: idsLista.optional(),
+  responsaveis: idsLista.optional(),
+  partesContrarias: idsLista.optional(),
 });
 export const cursorPublicacoesSchema = z
   .string()
@@ -54,7 +78,16 @@ export const cursorPublicacoesSchema = z
 export const listaPublicacoesSchema = z
   .strictObject({
     pageSize: pagina,
+    page: dadosPaginacaoProcessual.page.optional(),
+    sort: z.enum(["numero", "titulo", "data", "prazo", "etapa", "jornal", "responsavel", "status"]).optional(),
+    dir: z.enum(["asc", "desc"]).optional(),
     q: dadosPaginacaoProcessual.q,
+    numero: dadosPaginacaoProcessual.q,
+    titulo: dadosPaginacaoProcessual.q,
+    responsavel: dadosPaginacaoProcessual.q,
+    etapas: idsLista.optional(),
+    jornais: idsLista.optional(),
+    situacoes: z.string().transform((valor) => valor.split(",")).pipe(z.array(z.enum(["concluida", "andamento", "sem-prazo", "nao-tratado", "adicionar"])).min(1).max(5)).optional(),
     cursor: cursorPublicacoesSchema.optional(),
     tratamento: z
       .enum(["nao-tratado", "adicionar", "andamento", "expirados", "a-expirar"])
@@ -63,6 +96,8 @@ export const listaPublicacoesSchema = z
     jornal: id.optional(),
     de: dia.optional(),
     ate: dia.optional(),
+    prazoDe: dia.optional(),
+    prazoAte: dia.optional(),
   })
   .refine(({ de, ate }) => !de || !ate || de <= ate, {
     path: ["ate"],
@@ -70,11 +105,26 @@ export const listaPublicacoesSchema = z
   });
 export const listaRequisicoesSchema = z.strictObject({
   ...dadosPaginacaoProcessual,
+  sort: z.enum(["numero", "cliente", "devedor", "tipo", "status", "data", "valor"]).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
   processoId: id.optional(),
   tipoId: id.optional(),
   statusId: id.optional(),
+  numero: dadosPaginacaoProcessual.q,
+  cliente: dadosPaginacaoProcessual.q,
+  devedor: dadosPaginacaoProcessual.q,
+  tipos: idsLista.optional(),
+  estados: idsLista.optional(),
+  dataDe: dia.optional(),
+  dataAte: dia.optional(),
+  valor: dinheiro.optional(),
 });
-export const listaCatalogosSchema = z.strictObject(dadosPaginacaoProcessual);
+export const listaCatalogosSchema = z.strictObject({
+  ...dadosPaginacaoProcessual,
+  nome: dadosPaginacaoProcessual.q,
+  sort: z.literal("nome").optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
+});
 
 export const processoSchema = z.strictObject({
   tipoProcessoId: id,

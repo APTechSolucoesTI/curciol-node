@@ -18,6 +18,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { TransacaoAcesso } from "../acesso/token.service.ts";
+import { contemTexto } from "../busca-textual.ts";
 import { contratosProcessuais } from "../contratos/vinculos-processuais.ts";
 import { familiasDoCliente } from "../processos/familia.service.ts";
 import {
@@ -62,8 +63,10 @@ function dadosDosTopos(tx: TransacaoAcesso) {
       descricao: processo.descricaoPreProcesso,
       distribuidoEm: processo.dataDistribuicaoProtocolo,
       codigoTipo: tipoProcesso.codigo,
-      tipo: tipoProcesso.nome,
-      assunto: assunto.nome,
+      tipo: sql`${tipoProcesso.nome}`.mapWith(tipoProcesso.nome).as("tipo"),
+      tipoId: processo.tipoProcessoId,
+      assunto: sql<string | null>`${assunto.nome}`.as("assunto"),
+      assuntoId: processo.assuntoId,
     })
     .from(processo)
     .innerJoin(
@@ -101,17 +104,31 @@ export function listarProcessosPortal(
   return lerNoPortal(sessao, async (tx) => {
     const { escritorioId } = sessao;
     const familias = await toposDoCliente(tx, sessao);
-    if (!familias.size) return respostaPaginada(lista, [], 0);
+    if (!familias.size)
+      return { ...respostaPaginada(lista, [], 0), tipos: [], assuntos: [] };
     const busca = lista.q
       ? "%" + lista.q.replace(/[\\%_]/gu, "\\$&") + "%"
       : undefined;
-    const filtro = and(
+    const escopo = and(
       eq(processo.escritorioId, escritorioId),
       inArray(processo.id, [...familias.keys()]),
+    );
+    const filtro = and(
+      escopo,
       lista.tipo ? eq(tipoProcesso.codigo, lista.tipo) : undefined,
       lista.assunto === undefined
         ? undefined
         : eq(processo.assuntoId, lista.assunto),
+      lista.f_numero
+        ? contemTexto(
+            sql`coalesce(${numeroDoProcesso}, ${processo.descricaoPreProcesso})`,
+            lista.f_numero,
+          )
+        : undefined,
+      lista.f_tipo ? inArray(processo.tipoProcessoId, lista.f_tipo) : undefined,
+      lista.f_assunto
+        ? inArray(processo.assuntoId, lista.f_assunto)
+        : undefined,
       busca
         ? or(
             ilike(numeroDoProcesso, busca),
@@ -120,28 +137,44 @@ export function listarProcessosPortal(
           )
         : undefined,
     );
+    const usaEtapa = Boolean(lista.f_etapa) || lista.sort === "etapa";
     const coluna = {
       numero: numeroDoProcesso,
       assunto: assunto.nome,
       tipo: tipoProcesso.nome,
+      etapa: numeroDoProcesso,
     }[lista.sort ?? "numero"];
     const ordenar = lista.dir === "desc" ? desc : asc;
-    const total = await tx.$count(
-      dadosDosTopos(tx).where(filtro).as("topos_portal"),
-    );
-    const topos = await dadosDosTopos(tx)
-      .where(filtro)
-      .orderBy(ordenar(coluna), asc(processo.id))
-      .limit(lista.pageSize)
-      .offset(deslocamento(lista));
-    if (!topos.length) return respostaPaginada(lista, [], total);
+    const base = dadosDosTopos(tx).where(escopo).as("catalogos_portal");
+    const filtrados = dadosDosTopos(tx).where(filtro).as("topos_portal");
+    type Opcao = { id: string; nome: string };
+    const catalogo = (id: typeof base.tipoId | typeof base.assuntoId, nome: typeof base.tipo | typeof base.assunto) =>
+      sql<Opcao[]>`coalesce(jsonb_agg(distinct jsonb_build_object('id', ${id}::text, 'nome', ${nome})) filter (where ${id} is not null), '[]'::jsonb)`;
+    const consultaTopos = dadosDosTopos(tx).where(filtro)
+      .orderBy(ordenar(coluna), asc(processo.id));
+    const [[resumo], topos] = await Promise.all([
+      tx.select({
+        total: sql<number>`(${tx.select({ total: count() }).from(filtrados)})`.mapWith(Number),
+        tipos: catalogo(base.tipoId, base.tipo),
+        assuntos: catalogo(base.assuntoId, base.assunto),
+      }).from(base),
+      usaEtapa ? consultaTopos : consultaTopos.limit(lista.pageSize).offset(deslocamento(lista)),
+    ]);
+    const ordenarOpcoes = (opcoes: Opcao[]) => opcoes
+      .map(({ id, nome }) => ({ id: BigInt(id), nome }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const { total } = resumo;
+    const tipos = ordenarOpcoes(resumo.tipos);
+    const assuntos = ordenarOpcoes(resumo.assuntos);
+    if (!topos.length)
+      return { ...respostaPaginada(lista, [], total), tipos, assuntos };
     const ids = [...new Set(topos.flatMap(({ id }) => familias.get(id)!))];
     const { etapas, percorridas } = await estadoDasEtapas(
       tx,
       escritorioId,
       ids,
     );
-    const itens = topos.map((topo) => ({
+    const registros = topos.map((topo) => ({
       ...topo,
       etapaAtual: resumirEtapas(
         trilhaDoTopo(etapas, topo.codigoTipo),
@@ -150,7 +183,17 @@ export function listarProcessosPortal(
         topo.preProcesso,
       ).etapaAtual,
     }));
-    return respostaPaginada(lista, itens, total);
+    if (!usaEtapa) return { ...respostaPaginada(lista, registros, total), tipos, assuntos };
+    const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+    const termo = normalizar(lista.f_etapa ?? "");
+    const encontrados = registros.filter((registro) => normalizar(registro.etapaAtual?.nome ?? "").includes(termo));
+    if (lista.sort === "etapa") {
+      const comparar = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+      encontrados.sort((a, b) =>
+        (lista.dir === "desc" ? -1 : 1) * comparar.compare(a.etapaAtual?.nome ?? "", b.etapaAtual?.nome ?? ""));
+    }
+    const inicio = deslocamento(lista);
+    return { ...respostaPaginada(lista, encontrados.slice(inicio, inicio + lista.pageSize), encontrados.length), tipos, assuntos };
   });
 }
 

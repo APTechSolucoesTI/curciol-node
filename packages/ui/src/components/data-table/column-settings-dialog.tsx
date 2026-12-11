@@ -150,7 +150,7 @@ export function ColumnSettingsDialog({
               setDraft({
                 order: columns.map(({ id }) => id),
                 visibility: {},
-                pageSize: 10,
+                pageSize: 20,
               })
             }
           >

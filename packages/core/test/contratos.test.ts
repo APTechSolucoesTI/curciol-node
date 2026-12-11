@@ -356,13 +356,11 @@ it("05/RN-CTR-040: busca por cliente e parceiro com escopo, permissão e total p
   const parceiro = await criarPessoa(db, escritorioId, {
     nome: "Priscila Profissional",
   });
-  await db
-    .insert(contratoConfig)
-    .values({
-      escritorioId,
-      pessoaEscritorioId: parceiro.id,
-      clausulaPagamento: 1,
-    });
+  await db.insert(contratoConfig).values({
+    escritorioId,
+    pessoaEscritorioId: parceiro.id,
+    clausulaPagamento: 1,
+  });
   const contrato = await salvarContrato(ctx, {
     ...entrada,
     ano: 2026,
@@ -391,6 +389,18 @@ it("05/RN-CTR-040: busca por cliente e parceiro com escopo, permissão e total p
       },
     ],
   });
+  expect(
+    await listarContratos(ctx, {
+      buscaCliente: "ANA",
+      buscaNumero: contrato.numero,
+      estados: ["gerado", "assinado"],
+      ordenacao: "clientes",
+      direcao: "asc",
+    }),
+  ).toMatchObject({ total: 1, porPagina: 20, items: [{ id: contrato.id }] });
+  expect(await listarContratos(ctx, { ordenacao: "parceiros" })).toMatchObject({
+    total: 2,
+  });
   const restrito = {
     ...ctx,
     usuario: { ...ctx.usuario, isAdmin: false },
@@ -398,6 +408,9 @@ it("05/RN-CTR-040: busca por cliente e parceiro com escopo, permissão e total p
   };
   await expect(
     listarContratos(restrito, { buscaParceiro: "priscila" }),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    listarContratos(restrito, { ordenacao: "parceiros" }),
   ).rejects.toMatchObject({ status: 403 });
   expect(await listarContratos(restrito, { busca: "ANA" })).toMatchObject({
     total: 1,

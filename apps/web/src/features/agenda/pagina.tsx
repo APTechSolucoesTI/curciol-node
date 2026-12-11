@@ -15,8 +15,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
-  Input,
-  Label,
   PageContainer,
   PageHeader,
   SearchInput,
@@ -34,6 +32,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Eraser,
+  Printer,
+  UserPlus,
   List,
   Plus,
   RefreshCw,
@@ -50,7 +51,6 @@ import { GradeAgenda, LegendaAgenda } from "./calendario/grade";
 import { CorDaAgenda } from "./calendario/cor-da-agenda";
 import { FiltroSelecao } from "./filtro-selecao";
 import {
-  classeSelect,
   dataHoraBR,
   EstadoAgenda,
   postAgenda,
@@ -90,22 +90,26 @@ const visoes: Record<Visao, string> = {
   agenda: "Agenda",
 };
 const hoje = () => dataISOEmSP(new Date());
-const tabelaInicial: TableQuery = { page: 1, pageSize: 10 };
+const tabelaInicial: TableQuery = { page: 1, pageSize: 20 };
 const filtrosColunas = {
   cliente: "clienteBusca",
-  agenda: "agendaBuscaId",
+  agenda: "agendaBuscaIds",
   data: "data",
   inicio: "inicioExato",
   fim: "fimExato",
-  especialidade: "especialidadeId",
-  estado: "estadoId",
+  especialidade: "especialidadeIds",
+  estado: "estadoIds",
   online: "online",
 };
 
 function filtroPorOpcoes(opcoes: Opcao[]) {
   return {
     tipo: "opcoes" as const,
-    opcoes: opcoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+    opcoes: opcoes.map(({ id, nome, cor }) => ({
+      valor: id,
+      rotulo: nome,
+      cor,
+    })),
   };
 }
 
@@ -339,13 +343,6 @@ export function PaginaAgenda({
   );
   const colunas: ColunaDef<Item>[] = [
     {
-      id: "cliente",
-      header: "Cliente",
-      accessorKey: "cliente",
-      identificadora: true,
-      filtro: { tipo: "texto" },
-    },
-    {
       id: "data",
       header: "Data",
       accessorFn: (i) => formatarBR(i.registro.dtInicial),
@@ -362,6 +359,13 @@ export function PaginaAgenda({
       header: "Fim",
       accessorFn: (i) => horaEmSP(i.registro.dtFinal),
       filtro: { tipo: "hora" },
+    },
+    {
+      id: "cliente",
+      header: "Cliente",
+      accessorKey: "cliente",
+      identificadora: true,
+      filtro: { tipo: "texto" },
     },
     {
       id: "agenda",
@@ -401,6 +405,7 @@ export function PaginaAgenda({
         <StatusBadge
           status={row.original.estado === "confirmado" ? "success" : "default"}
           label={row.original.situacao}
+          cor={row.original.cor}
         />
       ),
     },
@@ -440,7 +445,9 @@ export function PaginaAgenda({
             {!listagem && acoes.criar && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline">Adicionar</Button>
+                  <Button variant="outline">
+                    <Plus aria-hidden /> Adicionar
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   {(["compromisso", "bloqueio", "excecao"] as const).map(
@@ -469,7 +476,7 @@ export function PaginaAgenda({
                 variant="outline"
                 onClick={() => abrir({ tipo: "cliente" })}
               >
-                Cliente
+                <UserPlus aria-hidden /> Cliente
               </Button>
             )}
             {listagem && acoes.exportar && (
@@ -482,12 +489,12 @@ export function PaginaAgenda({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Imprimir
+                  <Printer aria-hidden /> Imprimir
                 </a>
               </Button>
             )}
             <Button variant="outline" onClick={limparFiltros}>
-              Limpar filtros
+              <Eraser aria-hidden /> Limpar filtros
             </Button>
             <Button variant="outline" onClick={recarregar}>
               <RefreshCw aria-hidden /> Atualizar
@@ -560,60 +567,7 @@ export function PaginaAgenda({
                 />
               </div>
               {listagem && filtroAgenda}
-              {listagem ? (
-                <details className="sm:col-span-2 xl:col-span-4">
-                  <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
-                    Filtros avançados
-                  </summary>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <Label className="grid gap-1">
-                      Hora inicial
-                      <Input
-                        type="time"
-                        value={filtros.horaInicio ?? ""}
-                        onChange={(e) =>
-                          atualizarFiltro("horaInicio", e.target.value)
-                        }
-                      />
-                    </Label>
-                    <Label className="grid gap-1">
-                      Hora final
-                      <Input
-                        type="time"
-                        value={filtros.horaFim ?? ""}
-                        onChange={(e) =>
-                          atualizarFiltro("horaFim", e.target.value)
-                        }
-                      />
-                    </Label>
-
-                    <Label className="grid gap-1">
-                      Profissional
-                      <select
-                        className={classeSelect}
-                        value={filtros.profissionalId ?? ""}
-                        onChange={(e) =>
-                          atualizarFiltro("profissionalId", e.target.value)
-                        }
-                      >
-                        <option value="">Todos</option>
-                        {[
-                          ...new Map(
-                            opcoesAtuais.agendas.map((a) => [
-                              a.agenda.profissionalId,
-                              a.profissional,
-                            ]),
-                          ).entries(),
-                        ].map(([id, nome]) => (
-                          <option key={id} value={id}>
-                            {nome}
-                          </option>
-                        ))}
-                      </select>
-                    </Label>
-                  </div>
-                </details>
-              ) : (
+              {!listagem && (
                 <details
                   className="sm:col-span-2 xl:col-span-4"
                   open={legenda}

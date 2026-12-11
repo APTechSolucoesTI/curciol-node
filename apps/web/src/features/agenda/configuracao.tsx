@@ -9,6 +9,7 @@ import {
   Button,
   Checkbox,
   ConfigurableTable,
+  consultarTabelaLocal,
   Input,
   Label,
   PageContainer,
@@ -18,6 +19,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  StatusBadge,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
@@ -268,7 +270,9 @@ function FormAgenda({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            Salvar
+          </Button>
         </div>
       )}
     </form>
@@ -331,7 +335,9 @@ function FormEstado({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            Salvar
+          </Button>
         </div>
       )}
     </form>
@@ -368,7 +374,9 @@ function FormTipo({
       )}
       {!desabilitado && (
         <div className="flex justify-end">
-          <Button type="submit" disabled={form.formState.isSubmitting}>Salvar</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            Salvar
+          </Button>
         </div>
       )}
     </form>
@@ -388,7 +396,7 @@ export function ConfiguracaoAgenda({
   const [selecionada, setSelecionada] = useState<Linha | "nova">();
   const [consulta, setConsulta] = useState<TableQuery>({
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   });
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState("");
@@ -418,40 +426,63 @@ export function ConfiguracaoAgenda({
     }
   }
   const colunas: ColunaDef<Linha>[] = [
-    { id: "nome", header: "Nome", accessorKey: "nome", identificadora: true },
+    {
+      id: "nome",
+      header: "Nome",
+      accessorKey: "nome",
+      identificadora: true,
+      filtro: { tipo: "texto" },
+      cell: ({ row }) =>
+        row.original.cor ? (
+          <StatusBadge label={row.original.nome} cor={row.original.cor} />
+        ) : (
+          row.original.nome
+        ),
+    },
     ...(recurso === "agendas"
       ? [
           {
             id: "horarioInicial",
             header: "Início",
             accessorKey: "horarioInicial",
+            filtro: { tipo: "hora" as const },
           },
-          { id: "horarioFinal", header: "Fim", accessorKey: "horarioFinal" },
+          {
+            id: "horarioFinal",
+            header: "Fim",
+            accessorKey: "horarioFinal",
+            filtro: { tipo: "hora" as const },
+          },
           {
             id: "duracao",
             header: "Duração (min)",
             accessorKey: "duracao",
             numerica: true,
+            filtro: { tipo: "identificador" as const },
           },
         ]
       : []),
     ...(recurso === "estados"
       ? [
-          { id: "codigo", header: "Código", accessorKey: "codigo" },
           {
-            id: "inicial",
-            header: "Inicial",
-            cell: ({ row }: { row: { original: Linha } }) =>
-              row.original.inicial ? "Sim" : "Não",
-            enableSorting: false,
+            id: "codigo",
+            header: "Código",
+            accessorKey: "codigo",
+            filtro: { tipo: "texto" as const },
           },
-          {
-            id: "final",
-            header: "Final",
-            cell: ({ row }: { row: { original: Linha } }) =>
-              row.original.final ? "Sim" : "Não",
-            enableSorting: false,
-          },
+          ...(["inicial", "final"] as const).map((campo): ColunaDef<Linha> => ({
+            id: campo,
+            header: campo === "inicial" ? "Inicial" : "Final",
+            accessorKey: campo,
+            cell: ({ row }) => (row.original[campo] ? "Sim" : "Não"),
+            filtro: {
+              tipo: "opcoes",
+              opcoes: [
+                { valor: "true", rotulo: "Sim" },
+                { valor: "false", rotulo: "Não" },
+              ],
+            },
+          })),
         ]
       : []),
     {
@@ -493,17 +524,6 @@ export function ConfiguracaoAgenda({
           const lista = d.itens.filter((item) =>
             texto(item.nome).includes(texto(busca)),
           );
-          const coluna = consulta.sort as keyof Linha | undefined;
-          if (coluna)
-            lista.sort(
-              (a, b) =>
-                String(a[coluna] ?? "").localeCompare(
-                  String(b[coluna] ?? ""),
-                  "pt-BR",
-                  { numeric: true },
-                ) * (consulta.dir === "desc" ? -1 : 1),
-            );
-          const inicio = (consulta.page - 1) * consulta.pageSize;
           return (
             <>
               <ConfigurableTable
@@ -512,12 +532,7 @@ export function ConfiguracaoAgenda({
                 ariaLabel={titulo}
                 getRowId={(r) => r.id}
                 loading={dados.carregando}
-                data={{
-                  itens: lista.slice(inicio, inicio + consulta.pageSize),
-                  total: lista.length,
-                  page: consulta.page,
-                  pageSize: consulta.pageSize,
-                }}
+                data={consultarTabelaLocal(lista, colunas, consulta)}
                 onChange={setConsulta}
                 toolbar={
                   <Label className="grid max-w-80 gap-1">

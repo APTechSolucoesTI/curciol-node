@@ -11,7 +11,7 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Eye, Printer } from "lucide-react";
+import { Columns3, Eraser, Eye, Plus, Printer, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
@@ -30,7 +30,11 @@ export type FiltrosTarefas = Record<string, string | undefined>;
 export function parametrosTarefas(filtros: FiltrosTarefas) {
   const query = new URLSearchParams();
   for (const [chave, valor] of Object.entries(filtros))
-    if (valor) query.set(chave, valor);
+    if (valor) {
+      if (chave === "statusIds" || chave === "destinatarios")
+        for (const id of valor.split(",")) query.append(chave, id);
+      else query.set(chave, valor);
+    }
   return query;
 }
 
@@ -180,23 +184,60 @@ export function TarefasLista({
   const padrao = vinculo ?? { destinatarios: usuario };
   const [filtros, filtrar] = useState<FiltrosTarefas>(padrao);
   const [busca, buscar] = useState("");
-  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
   const [selecionados, selecionar] = useState<string[]>([]);
   const [versao, atualizar] = usarVersao();
   const [revisaoBusca, limparBusca] = useState(0);
-  const parametros = parametrosTarefas({ ...filtros, q: busca });
+  const filtrosColunas: FiltrosTarefas = {};
+  const colunasTexto = {
+    titulo: "titulo",
+    destinatario: "destinatarios",
+    prazoProcessual: "prazoProcessual",
+    processo: "processoBusca",
+    cliente: "clienteBusca",
+    status: "statusIds",
+  };
+  for (const [coluna, filtro] of Object.entries(colunasTexto)) {
+    const valor = consulta.filters?.[coluna];
+    if (valor) filtrosColunas[filtro] = valor;
+  }
+  const colunasPeriodo = {
+    prazoEntrega: "prazo",
+    dataEntrega: "entrega",
+    dataDisponibilizacao: "inicio",
+    prazoValidacao: "validacao",
+  };
+  for (const [coluna, chave] of Object.entries(colunasPeriodo)) {
+    const valor = consulta.filters?.[coluna];
+    if (valor) {
+      const [de, ate] = valor.split(",");
+      filtrosColunas[chave + "De"] = de;
+      filtrosColunas[chave + "Ate"] = ate;
+    }
+  }
+  const opcoes = usarDados<OpcoesTarefa>(apiTarefas + "opcoes", versao);
+  const statusFinalSelecionado = opcoes.dados?.colunas.some(
+    ({ id, fim }) => fim && filtrosColunas.statusIds?.split(",").includes(id),
+  );
+  const filtrosAtivos: FiltrosTarefas = {
+    ...filtros,
+    ...filtrosColunas,
+    q: busca,
+  };
+  if (statusFinalSelecionado && !filtros.arquivadas)
+    filtrosAtivos.arquivadas = "todas";
+  const parametros = parametrosTarefas(filtrosAtivos);
   const endereco =
     apiTarefas +
     "?" +
     parametrosTarefas({
-      ...Object.fromEntries(parametros),
+      ...filtrosAtivos,
       page: String(consulta.page),
       pageSize: String(consulta.pageSize),
       sort: consulta.sort,
       dir: consulta.dir,
     });
   const resultado = usarDados<ListaTarefas>(endereco, versao, true);
-  const opcoes = usarDados<OpcoesTarefa>(apiTarefas + "opcoes", versao);
   const { dados, erro, carregando } = resultado;
   const registros = dados?.itens ?? [];
   const ultima = Math.max(
@@ -217,7 +258,7 @@ export function TarefasLista({
     buscar("");
     limparBusca((n) => n + 1);
     selecionar([]);
-    mudar((anterior) => ({ ...anterior, page: 1 }));
+    mudar((anterior) => ({ page: 1, pageSize: anterior.pageSize }));
   }
   const idsPagina = registros.map(({ id }) => id);
   const todosSelecionados = Boolean(
@@ -280,6 +321,7 @@ export function TarefasLista({
     {
       id: "titulo",
       header: "Título",
+      filtro: { tipo: "texto" },
       accessorKey: "titulo",
       identificadora: true,
       cell: ({ row }) => (
@@ -298,42 +340,67 @@ export function TarefasLista({
       id: "destinatario",
       header: "Destinatário",
       accessorKey: "destinatario",
-      enableSorting: false,
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (opcoes.dados?.destinatarios ?? []).map(({ id, nome }) => ({
+          valor: id,
+          rotulo: nome,
+        })),
+      },
     },
     {
       id: "prazoEntrega",
       header: "Prazo",
       accessorKey: "prazoEntrega",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.prazoEntrega),
     },
     {
       id: "prazoProcessual",
-      header: "Processual",
-      enableSorting: false,
+      header: "Prazo processual",
+      accessorKey: "prazoProcessual",
+      enableSorting: true,
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "sim", rotulo: "Sim" },
+          { valor: "nao", rotulo: "Não" },
+        ],
+      },
       cell: ({ row }) => (row.original.prazoProcessual ? "Sim" : "Não"),
     },
     {
       id: "processo",
       header: "Processo",
       accessorKey: "numeroProcesso",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "cliente",
       header: "Cliente",
       accessorKey: "cliente",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
     },
     {
       id: "dataEntrega",
       header: "Entrega",
       accessorKey: "dataEntrega",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.dataEntrega),
     },
     {
       id: "status",
       header: "Status",
-      enableSorting: false,
+      accessorFn: (linha) => linha.status.nome,
+      enableSorting: true,
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (opcoes.dados?.colunas ?? []).map(({ id, nome, cor }) => ({
+          valor: id,
+          rotulo: nome,
+          cor,
+        })),
+      },
       cell: ({ row }) => (
         <StatusDaTarefa
           status={row.original.status}
@@ -341,6 +408,24 @@ export function TarefasLista({
         />
       ),
     },
+    {
+      id: "dataDisponibilizacao",
+      header: "Disponibilização",
+      accessorKey: "dataDisponibilizacao",
+      filtro: { tipo: "periodo" },
+      cell: ({ row }) => dataVisivel(row.original.dataDisponibilizacao),
+    },
+    ...(opcoes.dados?.temDtvalidacao
+      ? [
+          {
+            id: "prazoValidacao",
+            header: "Prazo de validação",
+            accessorKey: "prazoValidacao",
+            filtro: { tipo: "periodo" },
+            cell: ({ row }) => dataVisivel(row.original.prazoValidacao),
+          } satisfies ColunaDef<ItemTarefa>,
+        ]
+      : []),
   ];
   if (erro instanceof ErroApi && erro.status === 403)
     return <NoPermissionState />;
@@ -349,13 +434,6 @@ export function TarefasLista({
     : parametros;
   return (
     <div className="grid gap-3">
-      {!vinculo && (
-        <FiltrosTarefa
-          filtros={filtros}
-          alterar={alterar}
-          opcoes={opcoes.dados}
-        />
-      )}
       {!vinculo && (
         <div className="flex flex-wrap gap-2">
           {atalhos.map(([chave, rotulo]) => (
@@ -374,6 +452,7 @@ export function TarefasLista({
         </div>
       )}
       <ConfigurableTable
+        key={revisaoBusca}
         listKey={
           vinculo
             ? "tarefas-vinculadas-" + Object.keys(vinculo).join("-")
@@ -397,7 +476,7 @@ export function TarefasLista({
         empty={
           <EmptyState
             title={
-              busca || filtros.rapido
+              busca || filtros.rapido || Object.keys(filtrosColunas).length
                 ? "Nenhum resultado para os filtros"
                 : "Nenhuma tarefa encontrada"
             }
@@ -415,14 +494,34 @@ export function TarefasLista({
                 selecionar([]);
               }}
             />
+            {!vinculo && (
+              <Label className="flex items-center gap-2">
+                Ver tarefas
+                <SeletorTarefa
+                  value={
+                    filtros.arquivadas ??
+                    (statusFinalSelecionado ? "todas" : "ocultar")
+                  }
+                  onChange={(e) => alterar("arquivadas", e.target.value)}
+                >
+                  <option value="ocultar">Não arquivadas</option>
+                  <option value="somente">Arquivadas</option>
+                  <option value="todas">Todas</option>
+                </SeletorTarefa>
+              </Label>
+            )}
             {criar && (
               <Button asChild>
-                <Link href="/tarefas/nova">Cadastrar</Link>
+                <Link href="/tarefas/nova">
+                  <Plus aria-hidden /> Cadastrar
+                </Link>
               </Button>
             )}
             {kanban && (
               <Button variant="outline" asChild>
-                <Link href="/tarefas/kanban">Kanban</Link>
+                <Link href="/tarefas/kanban">
+                  <Columns3 aria-hidden /> Kanban
+                </Link>
               </Button>
             )}
             {imprimir && (
@@ -436,11 +535,11 @@ export function TarefasLista({
               </Button>
             )}
             <Button variant="outline" onClick={atualizar}>
-              Atualizar
+              <RefreshCw aria-hidden /> Atualizar
             </Button>
             {!vinculo && (
               <Button variant="ghost" onClick={limpar}>
-                Limpar filtros
+                <Eraser aria-hidden /> Limpar filtros
               </Button>
             )}
           </>

@@ -27,6 +27,7 @@ import {
 import { Eye, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
+import { usarDados } from "../processos/comum";
 import { campos, rotulos, urlCadastro, type Linha } from "./dados";
 import { FormularioCadastro } from "./formulario";
 
@@ -37,7 +38,7 @@ type Dados = {
   pageSize: number;
   acoes: { criar: boolean; editar: boolean; excluir: boolean };
 };
-const inicial: TableQuery = { page: 1, pageSize: 10 };
+const inicial: TableQuery = { page: 1, pageSize: 20 };
 const negado = (erro: unknown) =>
   erro instanceof ErroApi && (erro.status === 401 || erro.status === 403);
 
@@ -54,6 +55,9 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
   const [mensagem, setMensagem] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const gatilho = useRef<HTMLElement | null>(null);
+  const estados = usarDados<{ id: string; nome: string }[]>(
+    secao === "cidades" ? url + "/opcoes" : undefined,
+  );
 
   const abrir = useCallback((id: string, elemento: HTMLElement) => {
     gatilho.current = elemento;
@@ -70,6 +74,8 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
     if (busca) query.set("q", busca);
     if (consulta.sort) query.set("sort", consulta.sort);
     if (consulta.dir) query.set("dir", consulta.dir);
+    for (const [chave, valor] of Object.entries(consulta.filters ?? {}))
+      query.set(chave, valor);
     setCarregando(true);
     setErro(undefined);
     requisitar<Dados>(url + "?" + query, { signal: ctrl.signal })
@@ -88,13 +94,35 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
   const podeEditar = Boolean(dados?.acoes.editar);
   const colunas = useMemo<ColunaDef<Linha>[]>(
     () => [
-      { id: "id", accessorKey: "id", header: "Código" },
+      {
+        id: "id",
+        accessorKey: "id",
+        header: "Código",
+        filtro: { tipo: "identificador" },
+      },
       ...campos[secao].map<ColunaDef<Linha>>((campo) => ({
         id: campo,
         accessorKey: campo,
         header: rotulos[campo],
         identificadora: campo === config.coluna,
-        enableSorting: campo === config.coluna,
+        filtro:
+          campo === "estadoId"
+            ? {
+                tipo: "opcoes",
+                opcoes: (estados.dados ?? []).map(({ id, nome }) => ({
+                  valor: id,
+                  rotulo: nome,
+                })),
+              }
+            : campo === "exigeRegistro"
+              ? {
+                  tipo: "opcoes",
+                  opcoes: [
+                    { valor: "true", rotulo: "Sim" },
+                    { valor: "false", rotulo: "Não" },
+                  ],
+                }
+              : { tipo: campo === "pessoaId" ? "identificador" : "texto" },
         cell: ({ row }) => {
           const registro = row.original;
           const valor = registro[campo];
@@ -112,6 +140,12 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
             );
           if (typeof valor === "boolean") return valor ? "Sim" : "Não";
           if (campo === "cidadeId") return registro.cidade ?? valor ?? "—";
+          if (campo === "estadoId")
+            return (
+              estados.dados?.find(({ id }) => id === valor)?.nome ??
+              valor ??
+              "—"
+            );
           if (campo === "percentual")
             return valor ? String(valor).replace(".", ",") + "%" : "—";
           return valor ?? "—";
@@ -140,7 +174,7 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
         ),
       },
     ],
-    [abrir, config.coluna, podeEditar, secao],
+    [abrir, config.coluna, estados.dados, podeEditar, secao],
   );
   return (
     <PageContainer>

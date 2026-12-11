@@ -57,6 +57,7 @@ type Consulta = {
   sort?: string;
   dir?: "asc" | "desc";
   q?: string;
+  codigo?: string;
   nome?: string;
   cpfCnpj?: string;
   telefone?: string;
@@ -122,7 +123,7 @@ export async function listarPessoas(
   consulta: Consulta,
 ) {
   const escritorioId = BigInt(ctx.escritorioId);
-  const { q, nome, cpfCnpj, telefone, email, tipo, sort, dir, page, pageSize } =
+  const { q, codigo, nome, cpfCnpj, telefone, email, tipo, sort, dir, page, pageSize } =
     consulta;
   const porTelefone = filtroTelefonePessoa(
     ctx.db,
@@ -132,6 +133,7 @@ export async function listarPessoas(
   const filtro = and(
     filtroPessoa(ctx),
     filtroPapelPessoa(ctx.db, escritorioId, papel),
+    codigo ? eq(pessoa.id, BigInt(codigo)) : undefined,
     q
       ? or(
           ilike(pessoa.nomeBusca, busca(nomeNormalizado(q))),
@@ -159,7 +161,7 @@ export async function listarPessoas(
       ? colunas[sort as keyof typeof colunas]
       : pessoa.nome;
   const ordenacao = dir === "desc" ? desc(coluna) : asc(coluna);
-  const soTelefone = telefone && !q && !nome && !cpfCnpj && !email && !tipo;
+  const soTelefone = telefone && !q && !codigo && !nome && !cpfCnpj && !email && !tipo;
   const itens = await ctx.db
     .select(colunas)
     .from(pessoa)

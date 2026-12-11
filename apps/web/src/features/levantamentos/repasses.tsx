@@ -10,19 +10,17 @@ import {
   PageHeader,
   type ColunaDef,
 } from "@curciol/ui";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, Eraser, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
+import { normalizarMoedaTexto } from "@curciol/shared/money";
 import { dataVisivel } from "../processos/comum";
 import {
   apiLevantamentos,
   CampoLev,
   dinheiro,
-  SeletorLev,
-  usarLevantamentos,
   usarListaLevantamentos,
-  type Opcao,
 } from "./comum";
 
 type Repasse = {
@@ -37,82 +35,59 @@ type Repasse = {
   valor: string;
   contaReceberId: string;
   contaPagarId: string;
+  processoId: string | null;
+  contratoId: string | null;
 };
 const situacoes = [
   { id: "a_pagar", nome: "A pagar" },
   { id: "pago", nome: "Pago" },
 ];
-const periodos = [
-  { id: "recebimento", nome: "Recebimento" },
-  { id: "vencimento", nome: "Vencimento" },
-  { id: "pagamento", nome: "Pagamento" },
-];
-
-function FiltroRepasse({
-  tipo,
-  rotulo,
-  valor,
-  filtrar,
-}: {
-  tipo: "pessoas" | "processos" | "contratos";
-  rotulo: string;
-  valor: string;
-  filtrar: (valor: string) => void;
-}) {
-  const [busca, mudarBusca] = useState("");
-  const [termo, mudarTermo] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => mudarTermo(busca.trim()), 350);
-    return () => clearTimeout(timer);
-  }, [busca]);
-  const consulta = usarLevantamentos<Opcao[]>(
-    "repasses/opcoes/" + tipo + "?q=" + encodeURIComponent(termo),
-  );
-  const opcoes = consulta.dados ?? [];
-  const selecionada =
-    valor && !opcoes.some((opcao) => opcao.id === valor)
-      ? [{ id: valor, nome: "#" + valor }, ...opcoes]
-      : opcoes;
-  return (
-    <div className="grid min-w-0 gap-2">
-      <CampoLev
-        rotulo={"Buscar " + rotulo.toLocaleLowerCase("pt-BR")}
-        type="search"
-        value={busca}
-        onChange={(evento) => mudarBusca(evento.target.value)}
-      />
-      <SeletorLev
-        rotulo={rotulo}
-        opcoes={selecionada}
-        value={valor}
-        onChange={(evento) => filtrar(evento.target.value)}
-      />
-      {consulta.erro ? (
-        <p role="status" className="text-xs text-destructive">
-          Não foi possível carregar as opções.
-        </p>
-      ) : null}
-    </div>
-  );
+function filtrosPorColuna(filtros: Record<string, string>) {
+  const {
+    recebimento,
+    vencimento,
+    dataPagamento,
+    valor,
+    processo,
+    contrato,
+    ...outros
+  } = filtros;
+  const parametros: Record<string, string> = { ...outros, processoId: processo, contratoId: contrato };
+  for (const [chave, periodo] of Object.entries({
+    recebimento,
+    vencimento,
+    pagamento: dataPagamento,
+  })) {
+    if (periodo) {
+      const [de, ate] = periodo.split(",");
+      parametros[chave + "De"] = de;
+      parametros[chave + "Ate"] = ate;
+    }
+  }
+  if (valor) parametros.valor = normalizarMoedaTexto(valor) ?? valor;
+  return parametros;
 }
 
 export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
   const [busca, mudarBusca] = useState("");
   const [filtros, mudarFiltros] = useState<Record<string, string>>({});
-  const [filtrosAbertos, mudarFiltrosAbertos] = useState(false);
+  const [versaoFiltros, mudarVersaoFiltros] = useState(0);
   const [versao, mudarVersao] = useState(0);
   const lista = usarListaLevantamentos<Repasse>(
     "repasses",
     filtros,
     busca,
     versao,
+    filtrosPorColuna,
   );
   const dados = lista.consulta.dados;
   const atualizar = () => mudarVersao((n) => n + 1);
   const filtrar = (campo: string, valor: string) =>
     mudarFiltros((v) => ({ ...v, [campo]: valor }));
   const ativos =
-    Object.values(filtros).filter(Boolean).length + (busca.trim() ? 1 : 0);
+    Object.values(filtros).filter(Boolean).length +
+    Object.keys(lista.query.filters ?? {}).length +
+    (busca.trim() ? 1 : 0);
   const url = (formato: string) =>
     apiLevantamentos +
     "repasses/relatorio/" +
@@ -142,12 +117,13 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
       accessorKey: "pessoaNome",
       header: "Colaborador",
       identificadora: true,
+      filtro: { tipo: "texto" },
     },
     {
       id: "origem",
       accessorKey: "origem",
       header: "Origem",
-      enableSorting: false,
+      filtro: { tipo: "texto" },
       cell: ({ row }) => (
         <Link
           className="underline-offset-4 hover:underline"
@@ -164,12 +140,14 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
       id: "recebimento",
       accessorKey: "recebimento",
       header: "Recebido em",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.recebimento),
     },
     {
       id: "vencimento",
       accessorKey: "vencimento",
       header: "Vencimento",
+      filtro: { tipo: "periodo" },
       cell: ({ row }) => dataVisivel(row.original.vencimento),
     },
     {
@@ -177,12 +155,17 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
       accessorKey: "valor",
       header: "Valor",
       numerica: true,
+      filtro: { tipo: "monetario" },
       cell: ({ row }) => dinheiro(row.original.valor),
     },
     {
-      id: "pagamento",
+      id: "situacao",
       accessorKey: "pagamento",
       header: "Situação",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: situacoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+      },
       cell: ({ row }) => (
         <Badge variant={row.original.pagamento ? "success" : "warning"}>
           {row.original.pagamento
@@ -192,6 +175,25 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
             : "A pagar"}
         </Badge>
       ),
+    },
+    {
+      id: "dataPagamento",
+      accessorKey: "pagamento",
+      header: "Data de pagamento",
+      filtro: { tipo: "periodo" },
+      cell: ({ row }) => dataVisivel(row.original.pagamento),
+    },
+    {
+      id: "processo",
+      accessorKey: "processoId",
+      header: "Processo e incidentes",
+      filtro: { tipo: "identificador" },
+    },
+    {
+      id: "contrato",
+      accessorKey: "contratoId",
+      header: "Contrato",
+      filtro: { tipo: "identificador" },
     },
   ];
   const semPermissao =
@@ -243,6 +245,8 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
             </dl>
           )}
           <ConfigurableTable
+            key={versaoFiltros}
+            limpezaExterna
             listKey="repasses-colaboradores"
             columns={colunas}
             data={dados ?? { itens: [], total: 0, ...lista.query }}
@@ -269,14 +273,8 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
                     onChange={(e) => mudarBusca(e.target.value)}
                     placeholder="Buscar colaborador ou origem"
                   />
-                  <SeletorLev
-                    rotulo="Situação"
-                    opcoes={situacoes}
-                    value={filtros.situacao ?? ""}
-                    onChange={(e) => filtrar("situacao", e.target.value)}
-                  />
                   <Button variant="outline" onClick={atualizar}>
-                    Atualizar
+                    <RefreshCw aria-hidden /> Atualizar
                   </Button>
                   {ativos > 0 && (
                     <Button
@@ -284,68 +282,17 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
                       onClick={() => {
                         mudarBusca("");
                         mudarFiltros({});
+                        lista.mudar({
+                          page: 1,
+                          pageSize: lista.query.pageSize,
+                        });
+                        mudarVersaoFiltros((v) => v + 1);
                       }}
                     >
-                      Limpar filtros ({ativos})
+                      <Eraser aria-hidden /> Limpar filtros ({ativos})
                     </Button>
                   )}
                 </div>
-                <details
-                  className="rounded-lg border border-border p-2"
-                  onToggle={(evento) =>
-                    mudarFiltrosAbertos(evento.currentTarget.open)
-                  }
-                >
-                  <summary className="cursor-pointer text-sm font-medium">
-                    Mais filtros
-                  </summary>
-                  {filtrosAbertos && (
-                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                      <FiltroRepasse
-                        tipo="pessoas"
-                        rotulo="Colaborador"
-                        valor={filtros.pessoaId ?? ""}
-                        filtrar={(valor) => filtrar("pessoaId", valor)}
-                      />
-                      <FiltroRepasse
-                        tipo="processos"
-                        rotulo="Processo e incidentes"
-                        valor={filtros.processoId ?? ""}
-                        filtrar={(valor) => filtrar("processoId", valor)}
-                      />
-                      <FiltroRepasse
-                        tipo="contratos"
-                        rotulo="Contrato"
-                        valor={filtros.contratoId ?? ""}
-                        filtrar={(valor) => filtrar("contratoId", valor)}
-                      />
-                      <SeletorLev
-                        rotulo="Período por"
-                        opcoes={periodos}
-                        value={filtros.periodo ?? "recebimento"}
-                        onChange={(e) => filtrar("periodo", e.target.value)}
-                      />
-                      <CampoLev
-                        rotulo="De"
-                        type="date"
-                        value={filtros.de ?? ""}
-                        onChange={(e) => filtrar("de", e.target.value)}
-                      />
-                      <CampoLev
-                        rotulo="Até"
-                        type="date"
-                        value={filtros.ate ?? ""}
-                        onChange={(e) => filtrar("ate", e.target.value)}
-                      />
-                      <CampoLev
-                        rotulo="Valor exato"
-                        inputMode="decimal"
-                        value={filtros.valor ?? ""}
-                        onChange={(e) => filtrar("valor", e.target.value)}
-                      />
-                    </div>
-                  )}
-                </details>
               </div>
             }
           />

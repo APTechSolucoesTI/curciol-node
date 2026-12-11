@@ -6,11 +6,11 @@ import type { consultarTarefa } from "@curciol/core/tarefas";
 import {
   Badge,
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
 } from "@curciol/ui";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -101,15 +101,15 @@ export function DialogoTarefa({
   children: ReactNode;
 }) {
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && fechar()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>{descricao}</DialogDescription>
-        </DialogHeader>
+    <Sheet open onOpenChange={(aberto) => !aberto && fechar()}>
+      <SheetContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>{titulo}</SheetTitle>
+          <SheetDescription>{descricao}</SheetDescription>
+        </SheetHeader>
         {children}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 

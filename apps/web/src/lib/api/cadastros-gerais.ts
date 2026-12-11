@@ -20,11 +20,27 @@ import { paginacao, rota } from "./rota";
 
 type Params = { secao: string; id?: string };
 type Chamada = { params: Promise<Params> } | undefined;
-const filtros = paginacao(z.strictObject({}), [
+const textoColuna = z.string().trim().max(120).optional();
+const filtros = paginacao(z.strictObject({
+  id: idPessoa.optional(),
+  nome: textoColuna,
+  descricao: textoColuna,
+  exigeRegistro: z.enum(["true", "false"]).optional(),
+  pessoaId: idPessoa.optional(),
+  percentual: textoColuna,
+  sigla: textoColuna,
+  codigoIbge: textoColuna,
+  estadoId: z.string().transform((s) => s.split(",")).pipe(z.array(idPessoa).min(1).max(100)).optional(),
+  cidadeId: textoColuna,
+  cep: textoColuna,
+  rua: textoColuna,
+  bairro: textoColuna,
+}), [
   "nome",
   "id",
   "descricao",
   "cep",
+  "exigeRegistro", "pessoaId", "percentual", "sigla", "codigoIbge", "estadoId", "cidadeId", "rua", "bairro",
 ]).refine(({ q }) => !q || q.length <= 120, {
   path: ["q"],
   message: "Busca muito longa.",

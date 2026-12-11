@@ -38,7 +38,7 @@ import {
 } from "./dados";
 import { FormularioPessoa } from "./formulario";
 
-const paginaInicial: TableQuery = { page: 1, pageSize: 10 };
+const paginaInicial: TableQuery = { page: 1, pageSize: 20 };
 const semPermissao = (erro: unknown) =>
   erro instanceof ErroApi && [401, 403].includes(erro.status);
 
@@ -80,6 +80,7 @@ export function ListaPessoas({
     if (busca) params.set("q", busca);
     if (consulta.sort) params.set("sort", consulta.sort);
     if (consulta.dir) params.set("dir", consulta.dir);
+    if (consulta.filters?.id) params.set("codigo", consulta.filters.id);
     for (const campo of ["nome", "cpfCnpj", "telefone", "email", "tipo"]) {
       const valor = consulta.filters?.[campo];
       if (valor) params.set(campo, valor);
@@ -113,6 +114,7 @@ export function ListaPessoas({
         id: "id",
         accessorKey: "id",
         header: "Código",
+        filtro: { tipo: "identificador" },
         cell: ({ row }) => <span className="font-mono">{row.original.id}</span>,
       },
       {
@@ -162,7 +164,7 @@ export function ListaPessoas({
       {
         id: "tipo",
         accessorKey: "tipo",
-        header: "Tipo",
+        header: "Tipo de pessoa",
         filtro: {
           tipo: "opcoes",
           opcoes: [
@@ -217,9 +219,9 @@ export function ListaPessoas({
       />
       <div
         role="status"
-        className={mensagem ? "text-sm font-medium" : "sr-only"}
+        className={mensagem && !selecao ? "text-sm font-medium" : "sr-only"}
       >
-        {mensagem}
+        {!selecao && mensagem}
       </div>
       {semPermissao(erro) ? (
         <NoPermissionState />

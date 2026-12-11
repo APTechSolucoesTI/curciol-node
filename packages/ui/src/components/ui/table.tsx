@@ -34,7 +34,7 @@ export function TableHead({
     <th
       scope={scope}
       className={cn(
-        "h-8 border-b border-border bg-card px-2 text-[11px] font-semibold uppercase tracking-wide",
+        "h-8 border-b border-border bg-card px-2 text-[11px] font-semibold",
         className,
       )}
       {...props}

@@ -118,7 +118,7 @@ const columns: ColunaDef<(typeof records)[number]>[] = [
 export function DesignShowcase() {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<string[]>([]);
-  const [query, setQuery] = useState<TableQuery>({ page: 1, pageSize: 10 });
+  const [query, setQuery] = useState<TableQuery>({ page: 1, pageSize: 20 });
   const form = useForm({ defaultValues: { assunto: "" } });
 
   const results = records.filter(({ id, pessoa, tipo }) => {

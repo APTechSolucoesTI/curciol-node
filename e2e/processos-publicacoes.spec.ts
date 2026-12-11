@@ -62,6 +62,11 @@ test("04/RN-VIN-008: mostra o principal histórico sem oferecer desvinculação"
       processoPrincipalId: historico.id,
     });
     await page.goto("/processos?processo=" + incidente.id);
+    const lista = await page.request.get(
+      "/api/processos/registro?tipos=" + tipo.id + "&sort=clientes&dir=asc",
+    );
+    expect(lista.ok()).toBe(true);
+    expect(await lista.json()).toMatchObject({ pageSize: 20, total: 3 });
     await page.getByRole("tab", { name: "Vínculos" }).click();
     const painel = page.getByRole("tabpanel", { name: "Vínculos" });
     const anterior = painel.getByRole("listitem").filter({ hasText: numeros[2] });
@@ -187,6 +192,13 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
     await expect(
       page.getByText("Intimação fictícia para defesa", { exact: true }),
     ).toBeVisible({ timeout: 25_000 });
+    const ordenadas = await page.request.get(
+      "/api/processos/publicacoes?page=1&sort=titulo&dir=asc&situacoes=nao-tratado,sem-prazo",
+    );
+    expect(ordenadas.ok()).toBe(true);
+    expect(await ordenadas.json()).toMatchObject({
+      itens: [{ titulo: "Intimação fictícia para defesa" }],
+    });
     const linha = page.getByRole("row").filter({ hasText: nucleo });
     await linha.getByRole("button", { name: "Visualizar publicação" }).click();
     const painel = page.getByRole("dialog");
@@ -250,7 +262,7 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
     await expect(
       ficha.getByRole("button", { name: nucleo + "/01", exact: true }),
     ).toBeVisible({ timeout: 25_000 });
-    await ficha.getByRole("button", { name: "Fechar painel" }).click();
+    await ficha.getByRole("button", { name: "Fechar janela" }).click();
     await page.getByRole("button", { name: "Novo processo" }).click();
     const novo = page.getByRole("dialog", { name: "Novo processo" });
     await novo

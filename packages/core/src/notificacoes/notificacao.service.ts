@@ -1,6 +1,7 @@
 import { notificacao, usuario, usuarioEscritorio } from "@curciol/db/schema";
 import { ErroNegocio } from "@curciol/shared/erros";
-import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { inicioDoDiaSP, somarDiasEmSP } from "@curciol/shared/datas";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { contemTexto } from "../busca-textual.ts";
 import type { Contexto } from "../contexto";
 
@@ -108,8 +109,15 @@ export type TopoDados = Awaited<ReturnType<typeof consultarTopo>>;
 export async function listarNotificacoes(
   ctx: Contexto,
   entrada: {
+    q?: string;
     titulo?: string;
     mensagem?: string;
+    remetente?: string;
+    inicio?: string;
+    fim?: string;
+    lida?: "sim" | "nao";
+    sort?: "titulo" | "mensagem" | "remetente" | "criadoEm" | "lida";
+    dir?: "asc" | "desc";
     page: number;
     pageSize: number;
   },
@@ -117,6 +125,15 @@ export async function listarNotificacoes(
   const escritorioId = BigInt(ctx.escritorioId);
   const filtro = and(
     doDestinatario(ctx),
+    entrada.q ? or(
+      contemTexto(notificacao.titulo, entrada.q),
+      contemTexto(notificacao.mensagem, entrada.q),
+      contemTexto(usuario.nome, entrada.q),
+    ) : undefined,
+    entrada.remetente ? contemTexto(usuario.nome, entrada.remetente) : undefined,
+    entrada.inicio ? gte(notificacao.criadoEm, inicioDoDiaSP(entrada.inicio)) : undefined,
+    entrada.fim ? lt(notificacao.criadoEm, somarDiasEmSP(entrada.fim, 1)) : undefined,
+    entrada.lida === "sim" ? isNotNull(notificacao.lidaEm) : entrada.lida === "nao" ? isNull(notificacao.lidaEm) : undefined,
     entrada.titulo
       ? contemTexto(notificacao.titulo, entrada.titulo)
       : undefined,
@@ -124,6 +141,20 @@ export async function listarNotificacoes(
       ? contemTexto(notificacao.mensagem, entrada.mensagem)
       : undefined,
   );
+  const vinculo = and(
+    eq(usuarioEscritorio.escritorioId, escritorioId),
+    eq(usuarioEscritorio.usuarioId, notificacao.criadoPor),
+  );
+  const colunas = {
+    titulo: notificacao.titulo,
+    mensagem: notificacao.mensagem,
+    remetente: usuario.nome,
+    criadoEm: notificacao.criadoEm,
+    lida: sql`${notificacao.lidaEm} is not null`,
+  };
+  const ordem = entrada.sort
+    ? (entrada.dir === "desc" ? desc : asc)(colunas[entrada.sort])
+    : desc(notificacao.criadoEm);
   const [itens, [resumo]] = await Promise.all([
     ctx.db
       .select({
@@ -136,19 +167,16 @@ export async function listarNotificacoes(
         remetente: usuario.nome,
       })
       .from(notificacao)
-      .leftJoin(
-        usuarioEscritorio,
-        and(
-          eq(usuarioEscritorio.escritorioId, escritorioId),
-          eq(usuarioEscritorio.usuarioId, notificacao.criadoPor),
-        ),
-      )
+      .leftJoin(usuarioEscritorio, vinculo)
       .leftJoin(usuario, eq(usuario.id, usuarioEscritorio.usuarioId))
       .where(filtro)
-      .orderBy(desc(notificacao.criadoEm), desc(notificacao.id))
+      .orderBy(ordem, desc(notificacao.id))
       .limit(entrada.pageSize)
       .offset((entrada.page - 1) * entrada.pageSize),
-    ctx.db.select({ total: count() }).from(notificacao).where(filtro),
+    ctx.db.select({ total: count() }).from(notificacao)
+      .leftJoin(usuarioEscritorio, vinculo)
+      .leftJoin(usuario, eq(usuario.id, usuarioEscritorio.usuarioId))
+      .where(filtro),
   ]);
   return {
     itens: itens.map((item) => ({ ...item, link: linkInterno(item.link) })),

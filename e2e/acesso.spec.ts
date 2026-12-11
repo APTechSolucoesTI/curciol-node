@@ -84,10 +84,13 @@ test("11/RN-ACE-008 e 11/RN-ACE-025: grupo, escolha de escritório e retorno à 
     timeout: 30_000,
   });
   const menu = page.getByRole("navigation", { name: "Menu principal" });
-  await expect(menu.getByRole("heading", { level: 2 })).toHaveText([
-    "Financeiro",
-  ]);
-  await expect(menu.getByRole("link")).toHaveText(["Contas a receber"]);
+  const secoes = menu.getByRole("heading", { level: 2 });
+  await expect(secoes).toHaveCount(1);
+  await expect(secoes.first()).toHaveAccessibleName("Financeiro");
+  const links = menu.getByRole("link");
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAccessibleName("Contas a receber");
+  await expect(links.last()).toHaveAccessibleName("Preferências");
   await expect(
     page.getByRole("button", { name: "Trocar escritório" }),
   ).toBeVisible();

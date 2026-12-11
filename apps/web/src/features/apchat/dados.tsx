@@ -32,7 +32,7 @@ export type ListaApchat<T> = {
   page: number;
   pageSize: number;
 };
-export const consultaInicial = { page: 1, pageSize: 10 };
+export const consultaInicial = { page: 1, pageSize: 20 };
 
 export function queryApchat(
   consulta: TableQuery,

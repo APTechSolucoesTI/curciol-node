@@ -78,10 +78,18 @@ export async function listarEscritorios(
     page,
     pageSize,
     q,
+    nome,
+    cnpj,
+    codigo,
+    email,
   }: {
     page: number;
     pageSize: number;
     q?: string;
+    nome?: string;
+    cnpj?: string;
+    codigo?: string;
+    email?: string;
   },
 ) {
   const [registro] = await ctx.db
@@ -100,7 +108,11 @@ export async function listarEscritorios(
     (/^[\d./-]+$/.test(busca) &&
       documento.length > 0 &&
       registro.cnpj.includes(documento));
-  const total = Number(encontro);
+  const filtros = { nome, codigo, email, cnpj: cnpj?.replace(/\D/g, "") };
+  const atendeFiltros = (Object.keys(filtros) as (keyof typeof filtros)[]).every(
+    (coluna) => !filtros[coluna] || normalizar(registro[coluna]).includes(normalizar(filtros[coluna])),
+  );
+  const total = Number(encontro && atendeFiltros);
   return {
     itens: total && page === 1 ? [dadosPublicos(registro)] : [],
     total,

@@ -8,13 +8,7 @@ import {
   Button,
   Checkbox,
   ConfigurableTable,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
-  Label,
   NoPermissionState,
   PageContainer,
   PageHeader,
@@ -25,11 +19,10 @@ import {
   SheetHeader,
   SheetTitle,
   StatusBadge,
-  Input,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Eye, Filter, Plus, Undo2 } from "lucide-react";
+import { Download, Eraser, Eye, Plus, Undo2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -40,7 +33,6 @@ import {
 } from "react";
 import { ContaDetalhes, ContaFormulario, moeda, type Acoes } from "./contas";
 import {
-  classesSelect,
   decimal,
   eraNegado,
   EstadoFinanceiro,
@@ -59,7 +51,7 @@ type Dados = {
   acoes: Acoes;
 };
 type Filtros = Record<string, string | string[]>;
-const inicial: TableQuery = { page: 1, pageSize: 10 };
+const inicial: TableQuery = { page: 1, pageSize: 20 };
 const rotulosStatus: Record<string, string> = {
   aberta: "Em aberto",
   vencida: "Vencidas",
@@ -69,11 +61,6 @@ const rotulosStatus: Record<string, string> = {
   compensado: "Compensado",
   pendente: "Pendente",
   estornado: "Estornado",
-};
-const datas = {
-  compensacao: "Compensação",
-  lancamento: "Lançamento",
-  previsao: "Previsão",
 };
 function representarData(dado: unknown) {
   return typeof dado === "string" && dado
@@ -96,164 +83,62 @@ function parametros(consulta: TableQuery, busca: string, filtros: Filtros) {
   return q.toString();
 }
 
-function FiltroFinanceiro({
-  extrato,
-  valores,
-  opcoes,
-  aoAplicar,
-  aoFechar,
-}: {
-  extrato: boolean;
-  valores: Filtros;
-  opcoes: OpcoesFinanceiras;
-  aoAplicar: (f: Filtros) => void;
-  aoFechar: () => void;
-}) {
-  const [filtros, setFiltros] = useState(valores);
-  const campos = extrato
-    ? [
-        {
-          chave: "porData",
-          label: "Tipo de data",
-          opcoes: Object.entries(datas).map(([id, nome]) => ({ id, nome })),
-        },
-        {
-          chave: "caixaId",
-          label: "Contas-caixa",
-          opcoes: opcoes.caixas,
-          multiplo: true,
-        },
-        {
-          chave: "tipoId",
-          label: "Tipos de movimento",
-          opcoes: opcoes.tiposExtrato,
-          multiplo: true,
-        },
-        { chave: "entrada", label: "Valor da entrada" },
-        { chave: "saida", label: "Valor da saída" },
-      ]
-    : [
-        { chave: "categoriaId", label: "Categoria", opcoes: opcoes.categorias },
-        { chave: "caixaId", label: "Conta-caixa", opcoes: opcoes.caixas },
-        { chave: "requisicaoId", label: "Número da requisição" },
-      ];
-  const lista: {
-    chave: string;
-    label: string;
-    opcoes?: { id: string; nome: string }[];
-    multiplo?: boolean;
-    tipo?: string;
-  }[] = [
-    ...campos,
-    { chave: "pessoaId", label: "Pessoa", opcoes: opcoes.pessoas },
-    { chave: "processoId", label: "Código do processo" },
-    { chave: "inicio", label: "Data inicial", tipo: "date" },
-    { chave: "fim", label: "Data final", tipo: "date" },
-  ];
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const finais = Object.fromEntries(
-          Object.entries(filtros).map(([k, v]) => [
-            k,
-            (k === "entrada" || k === "saida") && typeof v === "string"
-              ? decimal(v)
-              : v,
-          ]),
-        );
-        aoAplicar(finais);
-      }}
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {lista.map(({ chave, label, opcoes, tipo, multiplo }) => {
-          const atual = filtros[chave];
-          if (opcoes && multiplo)
-            return (
-              <fieldset key={chave} className="rounded-md border p-2">
-                <legend className="px-1 text-sm font-medium">{label}</legend>
-                <div className="max-h-32 space-y-1 overflow-y-auto">
-                  {opcoes.map((o) => (
-                    <label
-                      key={o.id}
-                      className="flex min-h-8 items-center gap-2 text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={(Array.isArray(atual)
-                          ? atual
-                          : atual
-                            ? [atual]
-                            : []
-                        ).includes(o.id)}
-                        onChange={(e) => {
-                          const base = Array.isArray(atual)
-                            ? atual
-                            : atual
-                              ? [atual]
-                              : [];
-                          setFiltros({
-                            ...filtros,
-                            [chave]: e.target.checked
-                              ? [...base, o.id]
-                              : base.filter((id) => id !== o.id),
-                          });
-                        }}
-                      />
-                      {o.nome}
-                    </label>
-                  ))}
-                  {!opcoes.length && (
-                    <p className="text-xs text-muted-foreground">
-                      Nenhuma opção disponível.
-                    </p>
-                  )}
-                </div>
-              </fieldset>
-            );
-          return (
-            <Label key={chave} className="grid gap-1">
-              <span>{label}</span>
-              {opcoes ? (
-                <select
-                  value={typeof atual === "string" ? atual : ""}
-                  className={classesSelect}
-                  onChange={(e) =>
-                    setFiltros({ ...filtros, [chave]: e.target.value })
-                  }
-                >
-                  <option value="">
-                    {chave === "porData" ? "Compensação" : "Todas"}
-                  </option>
-                  {opcoes.map((o) => (
-                    <option value={o.id} key={o.id}>
-                      {o.nome}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  type={tipo ?? "text"}
-                  value={typeof atual === "string" ? atual : ""}
-                  className="min-h-11 lg:min-h-8"
-                  onChange={(e) =>
-                    setFiltros({ ...filtros, [chave]: e.target.value })
-                  }
-                />
-              )}
-            </Label>
-          );
-        })}
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={aoFechar}>
-          Cancelar
-        </Button>
-        <Button type="submit">Aplicar filtros</Button>
-      </div>
-    </form>
-  );
+function filtroCatalogo(opcoes: { id: string; nome: string }[] = []) {
+  return {
+    tipo: "opcoes" as const,
+    opcoes: opcoes.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+  };
+}
+
+function filtrosDaTabela(
+  consulta: TableQuery,
+  extrato: boolean,
+  caixaInicial?: string,
+) {
+  const filtros: Filtros = caixaInicial ? { caixaId: caixaInicial } : {};
+  const chaves = {
+    id: "codigo",
+    descricao: extrato ? "historico" : "descricao",
+    pessoa: "pessoas",
+    totalConta: "total",
+    caixa: extrato ? "caixaId" : "caixas",
+    tipo: "tipoId",
+    tipoPagamento: "pagamentoIds",
+    categoria: "categorias",
+    entrada: "entrada",
+    saida: "saida",
+    situacao: "estados",
+    processo: "processoId",
+    requisicao: "requisicaoId",
+    nome: "nome",
+    codigo: "codigo",
+    saldo: "saldo",
+    saldoNaoCompensado: "saldoNaoCompensado",
+    ativo: "ativo",
+  };
+  for (const [coluna, chave] of Object.entries(chaves)) {
+    const valor = consulta.filters?.[coluna];
+    if (!valor) continue;
+    filtros[chave] = [
+      "pessoa",
+      "caixa",
+      "tipo",
+      "tipoPagamento",
+      "categoria",
+      "situacao",
+    ].includes(coluna)
+      ? valor.split(",")
+      : ["totalConta", "entrada", "saida", "saldo", "saldoNaoCompensado"].includes(coluna)
+        ? decimal(valor)
+        : valor;
+  }
+  const periodo = consulta.filters?.[extrato ? "data" : "vencimento"];
+  if (periodo) {
+    const [inicio, fim] = periodo.split(",");
+    filtros.inicio = inicio;
+    filtros.fim = fim;
+  }
+  return filtros;
 }
 
 function acaoParaRegistro(row: Registro): AcaoLista {
@@ -284,11 +169,12 @@ export function ListaFinanceira({
   const caixa = recurso === "contas-caixa";
   const [consulta, setConsulta] = useState(inicial);
   const [buscaAtiva, setBuscaAtiva] = useState("");
-  const [filtros, setFiltros] = useState<Filtros>(
-    caixaInicial ? { caixaId: caixaInicial } : {},
+  const [filtroCaixa, setFiltroCaixa] = useState(caixaInicial);
+  const [versaoFiltros, setVersaoFiltros] = useState(0);
+  const filtros = filtrosDaTabela(consulta, extrato, filtroCaixa);
+  const [acao, setAcao] = useState<AcaoLista | undefined>(
+    contaInicial ? { nome: "detalhe", id: contaInicial } : undefined,
   );
-  const [filtroAberto, setFiltroAberto] = useState(false);
-  const [acao, setAcao] = useState<AcaoLista | undefined>(contaInicial ? { nome: "detalhe", id: contaInicial } : undefined);
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [versao, setVersao] = useState(0);
   const [mensagem, setMensagem] = useState("");
@@ -306,9 +192,16 @@ export function ListaFinanceira({
     versao,
   );
   const opcoes = useFinanceiro<OpcoesFinanceiras>(
-    acao || filtroAberto ? url + "/opcoes" : undefined,
+    acao || tipo || extrato ? url + "/opcoes" : undefined,
     versao,
   );
+  const filtroSituacao = filtroCatalogo(
+    (extrato
+      ? ["compensado", "pendente", "estornado"]
+      : ["aberta", "vencida", "a_vencer", "quitada", "cancelada"]
+    ).map((id) => ({ id, nome: rotulosStatus[id] })),
+  );
+  const filtroPessoa = filtroCatalogo(opcoes.dados?.pessoas);
   const ultimo = useFinanceiro<{
     lote: { id: string; criadoEm: string; acao: "quitar" | "compensar" };
     minutosRestantes: number;
@@ -329,10 +222,13 @@ export function ListaFinanceira({
     (tipo && (acoes.quitar || acoes.compensar)) ||
     (extrato && (acoes.compensar || acoes.descompensar)),
   );
-  const abrir = useCallback((evento: MouseEvent<HTMLElement>, nova: AcaoLista) => {
-    gatilho.current = evento.currentTarget;
-    setAcao(nova);
-  }, []);
+  const abrir = useCallback(
+    (evento: MouseEvent<HTMLElement>, nova: AcaoLista) => {
+      gatilho.current = evento.currentTarget;
+      setAcao(nova);
+    },
+    [],
+  );
   function restaurarFoco() {
     const anterior = gatilho.current;
     if (!anterior) return;
@@ -354,14 +250,14 @@ export function ListaFinanceira({
     setSelecionados([]);
     setMensagem("Alteração salva.");
   };
-  const trocarFiltros = (novos: Filtros) => {
-    setFiltros(novos);
-    setFiltroAberto(false);
-    setConsulta((atual) => ({ ...atual, page: 1 }));
-    setSelecionados([]);
-  };
   const celulaRegistro = useCallback(
-    ({ row, getValue }: { row: { original: Registro }; getValue: () => unknown }) => {
+    ({
+      row,
+      getValue,
+    }: {
+      row: { original: Registro };
+      getValue: () => unknown;
+    }) => {
       const valor = getValue();
       return (
         <button
@@ -440,32 +336,58 @@ export function ListaFinanceira({
     });
   if (tipo)
     colunas.push(
-      { id: "id", accessorKey: "id", header: "Código" },
+      {
+        id: "id",
+        accessorKey: "id",
+        header: "Código",
+        filtro: { tipo: "identificador" },
+      },
       {
         id: "descricao",
         accessorKey: "descricao",
         header: "Descrição",
+        filtro: { tipo: "texto" },
         identificadora: true,
         cell: celulaRegistro,
       },
-      { id: "pessoa", accessorKey: "pessoa", header: "Pessoa" },
+      {
+        id: "pessoa",
+        accessorKey: "pessoa",
+        header: "Pessoa",
+        filtro: filtroPessoa,
+      },
+      {
+        id: "categoria",
+        accessorKey: "categoria",
+        header: "Categoria",
+        filtro: filtroCatalogo(opcoes.dados?.categorias),
+      },
       {
         id: "vencimento",
         accessorKey: "vencimento",
         header: "Vencimento",
+        filtro: { tipo: "periodo" },
         cell: ({ getValue }) => representarData(getValue()),
       },
       {
         id: "totalConta",
         accessorKey: "totalConta",
         header: "Total",
+        filtro: { tipo: "monetario" },
         numerica: true,
         cell: ({ getValue }) => moeda(getValue()),
       },
       {
         id: "situacao",
         header: "Situação",
-        enableSorting: false,
+        accessorFn: (linha) =>
+          linha.cancelada
+            ? "Cancelada"
+            : linha.quitada
+              ? "Quitada"
+              : "Em aberto",
+        enableSorting: true,
+        filtro: filtroSituacao,
         cell: ({ row }) => (
           <div className="flex flex-col items-start gap-1">
             <StatusBadge
@@ -490,35 +412,75 @@ export function ListaFinanceira({
           </div>
         ),
       },
+      {
+        id: "caixa",
+        accessorKey: "caixa",
+        header: "Conta-caixa",
+        enableSorting: true,
+        filtro: filtroCatalogo(opcoes.dados?.caixas),
+      },
+      {
+        id: "processo",
+        accessorKey: "processoId",
+        header: "Código do processo",
+        enableSorting: true,
+        filtro: { tipo: "identificador" },
+      },
+      {
+        id: "requisicao",
+        accessorKey: "requisicaoId",
+        header: "Código da requisição",
+        enableSorting: true,
+        filtro: { tipo: "identificador" },
+      },
     );
-  else if (extrato)
+  else if (extrato) {
     colunas.push(
       {
         id: "data",
         accessorKey: "data",
-        header: "Data",
+        header: "Data da compensação",
+        filtro: { tipo: "periodo" },
         cell: ({ getValue }) => representarData(getValue()),
       },
       {
         id: "descricao",
         accessorKey: "historico",
         header: "Histórico",
+        filtro: { tipo: "texto" },
         identificadora: true,
         cell: celulaRegistro,
       },
-      { id: "pessoa", accessorKey: "pessoa", header: "Pessoa" },
+      {
+        id: "pessoa",
+        accessorKey: "pessoa",
+        header: "Pessoa",
+        filtro: filtroPessoa,
+      },
       {
         id: "caixa",
         accessorKey: "caixa",
         header: "Conta-caixa",
-        enableSorting: false,
+        filtro: filtroCatalogo(opcoes.dados?.caixas),
+      },
+      {
+        id: "tipo",
+        accessorKey: "tipoNome",
+        header: "Tipo de extrato",
+        filtro: filtroCatalogo(opcoes.dados?.tiposExtrato),
+      },
+      {
+        id: "tipoPagamento",
+        accessorKey: "tipoPagamento",
+        header: "Tipo de pagamento",
+        filtro: filtroCatalogo(opcoes.dados?.pagamentos),
       },
       {
         id: "entrada",
         accessorKey: "entrada",
         header: "Entrada",
         numerica: true,
-        enableSorting: false,
+        filtro: { tipo: "monetario" },
         cell: ({ getValue }) => moeda(getValue()),
       },
       {
@@ -526,14 +488,14 @@ export function ListaFinanceira({
         accessorKey: "saida",
         header: "Saída",
         numerica: true,
-        enableSorting: false,
+        filtro: { tipo: "monetario" },
         cell: ({ getValue }) => moeda(getValue()),
       },
       {
         id: "situacao",
         accessorKey: "situacao",
         header: "Situação",
-        enableSorting: false,
+        filtro: filtroSituacao,
         cell: ({ row }) => (
           <StatusBadge
             status={
@@ -547,13 +509,22 @@ export function ListaFinanceira({
           />
         ),
       },
+      {
+        id: "processo",
+        accessorKey: "processoId",
+        header: "Código do processo",
+        filtro: { tipo: "identificador" },
+      },
     );
-  else {
+    const ordem = ["selecao", "situacao", "data", "caixa", "tipoPagamento", "tipo", "descricao", "entrada", "saida", "pessoa", "processo"];
+    colunas.sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id));
+  } else {
     colunas.push({
       id: "nome",
       accessorKey: "nome",
       header: "Nome",
       identificadora: true,
+      filtro: { tipo: "texto" },
       cell: celulaRegistro,
     });
     if (caixa)
@@ -563,6 +534,7 @@ export function ListaFinanceira({
           accessorKey: "saldo",
           header: "Saldo compensado",
           numerica: true,
+          filtro: { tipo: "monetario" },
           cell: ({ getValue }) => moeda(getValue()),
         },
         {
@@ -570,13 +542,14 @@ export function ListaFinanceira({
           accessorKey: "saldoNaoCompensado",
           header: "Pendente",
           numerica: true,
-          enableSorting: false,
+          filtro: { tipo: "monetario" },
           cell: ({ getValue }) => moeda(getValue()),
         },
         {
           id: "ativo",
           header: "Situação",
-          enableSorting: false,
+          accessorKey: "ativo",
+          filtro: filtroCatalogo([{ id: "sim", nome: "Ativa" }, { id: "nao", nome: "Inativa" }]),
           cell: ({ row }) => (
             <StatusBadge
               label={row.original.ativo ? "Ativa" : "Inativa"}
@@ -585,12 +558,12 @@ export function ListaFinanceira({
           ),
         },
       );
-    else if (catalogoFinanceiro(recurso))
+    else if (catalogoFinanceiro(recurso) && recurso !== "beneficiarios-do-credito")
       colunas.push({
         id: "codigo",
         accessorKey: "codigo",
         header: "Código",
-        enableSorting: false,
+        filtro: { tipo: "texto" },
       });
   }
   colunas.push({
@@ -651,6 +624,8 @@ export function ListaFinanceira({
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          key={versaoFiltros}
+          limpezaExterna
           listKey={"financeiro." + recurso}
           columns={colunas}
           data={
@@ -661,7 +636,15 @@ export function ListaFinanceira({
               pageSize: consulta.pageSize,
             }
           }
-          onChange={setConsulta}
+          onChange={(proxima) => {
+            if (proxima.filters?.caixa) setFiltroCaixa(undefined);
+            if (
+              JSON.stringify(proxima.filters) !==
+              JSON.stringify(consulta.filters)
+            )
+              setSelecionados([]);
+            setConsulta(proxima);
+          }}
           loading={carregando}
           error={erro}
           onRetry={tentarNovamente}
@@ -688,66 +671,33 @@ export function ListaFinanceira({
                       : "Buscar por nome…"
                 }
               />
-              {(tipo || extrato) && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setFiltroAberto(true)}
-                  >
-                    <Filter aria-hidden="true" /> Filtros
-                    {quantidadeFiltros ? " (" + quantidadeFiltros + ")" : ""}
-                  </Button>
-                  {Object.entries(rotulosStatus)
-                    .filter(([k]) =>
-                      extrato
-                        ? ["compensado", "pendente", "estornado"].includes(k)
-                        : [
-                            "aberta",
-                            "vencida",
-                            "a_vencer",
-                            "quitada",
-                            "cancelada",
-                          ].includes(k),
-                    )
-                    .map(([id, rotulo]) => {
-                      const chave = extrato ? "situacao" : "status";
-                      return (
-                        <Button
-                          key={id}
-                          size="sm"
-                          variant="outline"
-                          aria-pressed={filtros[chave] === id}
-                          onClick={() =>
-                            trocarFiltros({
-                              ...filtros,
-                              [chave]: filtros[chave] === id ? "" : id,
-                            })
-                          }
-                        >
-                          {rotulo}
-                        </Button>
-                      );
-                    })}
-                  {quantidadeFiltros > 0 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => trocarFiltros({})}
-                    >
-                      Limpar filtros ({quantidadeFiltros})
-                    </Button>
-                  )}
-                </>
+              {quantidadeFiltros > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setFiltroCaixa(undefined);
+                    setConsulta((atual) => ({
+                      page: 1,
+                      pageSize: atual.pageSize,
+                    }));
+                    setSelecionados([]);
+                    setVersaoFiltros((v) => v + 1);
+                  }}
+                >
+                  <Eraser aria-hidden /> Limpar filtros ({quantidadeFiltros})
+                </Button>
               )}
               {extrato && acoes.exportar && (
                 <>
                   <Button size="sm" variant="outline" asChild>
-                    <a href={url + "/relatorio/pdf?" + query}>Relatório PDF</a>
+                    <a href={url + "/relatorio/pdf?" + query}>
+                      <Download aria-hidden /> Relatório PDF
+                    </a>
                   </Button>
                   <Button size="sm" variant="outline" asChild>
                     <a href={url + "/relatorio/xlsx?" + query}>
-                      Relatório Excel
+                      <Download aria-hidden /> Relatório Excel
                     </a>
                   </Button>
                 </>
@@ -817,31 +767,6 @@ export function ListaFinanceira({
           }
         />
       )}
-      <Dialog open={filtroAberto} onOpenChange={setFiltroAberto}>
-        {filtroAberto && (
-          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Filtros</DialogTitle>
-              <DialogDescription>{titulo}</DialogDescription>
-            </DialogHeader>
-            <EstadoFinanceiro
-              erro={opcoes.erro}
-              carregar={!opcoes.dados && !opcoes.erro}
-              tentar={opcoes.tentarNovamente}
-            >
-              {opcoes.dados && (
-                <FiltroFinanceiro
-                  extrato={extrato}
-                  valores={filtros}
-                  opcoes={opcoes.dados}
-                  aoAplicar={trocarFiltros}
-                  aoFechar={() => setFiltroAberto(false)}
-                />
-              )}
-            </EstadoFinanceiro>
-          </DialogContent>
-        )}
-      </Dialog>
       <Sheet
         open={Boolean(acao)}
         onOpenChange={(aberto) => {

@@ -120,22 +120,26 @@ export type FiltroAgenda = {
   fim?: string;
   agendas?: string | string[];
   agendaBuscaId?: string;
+  agendaBuscaIds?: string[];
   q?: string;
   clienteId?: string;
   clientes?: string | string[];
   clienteBusca?: string;
   data?: string;
+  dataFim?: string;
   inicioExato?: string;
   fimExato?: string;
   profissionalId?: string;
   especialidadeId?: string;
   estadoId?: string;
+  especialidadeIds?: string[];
+  estadoIds?: string[];
   online?: "true" | "false";
   horaInicio?: string;
   horaFim?: string;
   page: number;
   pageSize: number;
-  sort: "id" | "data" | "inicio" | "fim" | "cliente" | "estado" | "agenda" | "especialidade" | "online";
+  sort: "id" | "data" | "inicio" | "fim" | "cliente" | "estado" | "agenda" | "especialidade" | "online" | "atendimento";
   dir: "asc" | "desc";
 };
 type Filtro = FiltroAgenda;
@@ -235,6 +239,7 @@ function filtroComum(
     ? somarDiasEmSP(combinarDataHoraSP(filtros.fim, "00:00"), 1)
     : null;
   const dia = filtros.data ? combinarDataHoraSP(filtros.data, "00:00") : null;
+  const diaFim = filtros.dataFim ? combinarDataHoraSP(filtros.dataFim, "00:00") : null;
   return and(
     eq(agendamento.escritorioId, escritorioId),
     isNull(agendamento.excluidoEm),
@@ -276,6 +281,7 @@ function filtroComum(
         )
       : inArray(agendamento.agendaId, ids),
     filtros.agendaBuscaId ? eq(agendamento.agendaId, BigInt(filtros.agendaBuscaId)) : undefined,
+    filtros.agendaBuscaIds ? inArray(agendamento.agendaId, filtros.agendaBuscaIds.map(BigInt)) : undefined,
     inicio
       ? cruzarPeriodo
         ? gt(agendamento.dtFinal, inicio)
@@ -283,6 +289,7 @@ function filtroComum(
       : undefined,
     fim ? lt(agendamento.dtInicial, fim) : undefined,
     dia ? and(gte(agendamento.dtInicial, dia), lt(agendamento.dtInicial, somarDiasEmSP(dia, 1))) : undefined,
+    diaFim ? and(gte(agendamento.dtFinal, diaFim), lt(agendamento.dtFinal, somarDiasEmSP(diaFim, 1))) : undefined,
     filtros.clienteId
       ? eq(agendamento.clienteId, BigInt(filtros.clienteId))
       : undefined,
@@ -296,6 +303,8 @@ function filtroComum(
     filtros.estadoId
       ? eq(agendamento.estadoAgendaId, BigInt(filtros.estadoId))
       : undefined,
+    filtros.especialidadeIds ? inArray(agendamento.especialidadeId, filtros.especialidadeIds.map(BigInt)) : undefined,
+    filtros.estadoIds ? inArray(agendamento.estadoAgendaId, filtros.estadoIds.map(BigInt)) : undefined,
     filtros.online === undefined
       ? undefined
       : eq(agendamento.online, filtros.online === "true"),
@@ -339,6 +348,7 @@ export async function listarAgendamentos(
     agenda: agenda.nome,
     especialidade: especialidade.descricao,
     online: agendamento.online,
+    atendimento: sql`(select min(${atendimento.id}) from ${atendimento} where ${atendimento.escritorioId} = ${agendamento.escritorioId} and ${atendimento.agendamentoId} = ${agendamento.id})`,
   }[filtros.sort];
   const itens = await consultarAgendamentos(ctx)
     .where(selecao)

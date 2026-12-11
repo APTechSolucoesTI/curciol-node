@@ -143,7 +143,7 @@ it("13/RN-SEG-003 e 11/RN-INF-002: ordenação e tamanho de página usam lista f
   expect(await (await handler(request("?sort=nome"))).json()).toEqual({
     sort: "nome",
     page: 1,
-    pageSize: 10,
+    pageSize: 20,
   });
 });
 
@@ -185,8 +185,9 @@ it("13/RN-SEG-006: mutações protegidas exigem origem e token da sessão", asyn
 
 it("uma rota pública recebe apenas o contexto de rastreio", async () => {
   const resolverSessao = vi.fn();
-  const handler = rota({ permissao: null, publica: true, resolverSessao }, async (ctx) =>
-    Object.keys(ctx).sort(),
+  const handler = rota(
+    { permissao: null, publica: true, resolverSessao },
+    async (ctx) => Object.keys(ctx).sort(),
   );
   const response = await handler(request());
   expect(await response.json()).toEqual(["agora", "requestId"]);
