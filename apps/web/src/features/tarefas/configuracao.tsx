@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   configuracaoTarefasSchema,
   preferenciaSistemaSchema,
@@ -151,8 +152,11 @@ export function ListaStatusTarefa({
   const [versao, atualizar] = usarVersao();
   const consulta = usarDados<OpcoesTarefa>(apiTarefas + "opcoes", versao);
   const [painel, abrir] = useState<StatusTarefa | "novo">();
-  const [busca, buscar] = useState("");
-  const [query, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
+  const [busca, buscar] = useEstadoListagem("busca", "", true);
+  const [query, mudar] = useEstadoListagem<TableQuery>("consulta", {
+    page: 1,
+    pageSize: 20,
+  });
   const colunas: ColunaDef<StatusTarefa>[] = [
     {
       id: "nome",
@@ -212,6 +216,7 @@ export function ListaStatusTarefa({
         return (
           <>
             <ConfigurableTable
+              consultaInicial={query}
               listKey="tarefas-status"
               columns={colunas}
               getRowId={({ id }) => id}
@@ -229,6 +234,7 @@ export function ListaStatusTarefa({
               toolbar={
                 <>
                   <SearchInput
+                    defaultValue={busca}
                     label="Buscar status"
                     placeholder="Buscar nome ou posição…"
                     onSearch={(valor) => {

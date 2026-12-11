@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem, useFiltrosDaListagem } from "@curciol/ui";
 import {
   adicionarMeses,
   dataISOEmSP,
@@ -166,12 +167,20 @@ export function PaginaAgenda({
 }) {
   const [data, setData] = useState(hoje);
   const [visao, setVisao] = useState<Visao>("semana");
-  const [agendas, setAgendas] = useState<string[]>();
-  const [clientes, setClientes] = useState<Opcao[]>([]);
-  const [busca, setBusca] = useState("");
-  const [buscaVersao, setBuscaVersao] = useState(0);
-  const [filtros, setFiltros] = useState<Filtros>({});
-  const [consulta, setConsulta] = useState(tabelaInicial);
+  const [agendas, setAgendas] = useEstadoListagem<string[] | undefined>(
+    "agendas",
+    undefined,
+    true,
+  );
+  const [clientes, setClientes] = useEstadoListagem<Opcao[]>(
+    "clientes",
+    [],
+    true,
+  );
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
+  const filtrosDaTela = useFiltrosDaListagem();
+  const [filtros, setFiltros] = useEstadoListagem<Filtros>("datas", {}, true);
+  const [consulta, setConsulta] = useEstadoListagem("consulta", tabelaInicial);
   const [versao, setVersao] = useState(0);
   const [painel, setPainel] = useState<Painel>();
   const [legenda, setLegenda] = useState(false);
@@ -304,14 +313,6 @@ export function PaginaAgenda({
     setFiltros((f) => ({ ...f, inicio: intervalo[0], fim }));
     setConsulta((q) => ({ ...q, page: 1 }));
   }
-  function limparFiltros() {
-    setAgendas([]);
-    setClientes([]);
-    setBusca("");
-    setBuscaVersao((n) => n + 1);
-    setFiltros({});
-    setConsulta(tabelaInicial);
-  }
   const filtroAgenda = (
     <FiltroSelecao
       rotulo="Agendas"
@@ -319,7 +320,10 @@ export function PaginaAgenda({
       selecionados={selecionadas}
       versao={versao}
       alterar={(novas) => {
-        setAgendas(novas.map(({ id }) => id));
+        const ids = novas.map(({ id }) => id);
+        setAgendas(
+          !listagem && ids.length === 1 && ids[0] === propria ? undefined : ids,
+        );
         setConsulta((q) => ({ ...q, page: 1 }));
       }}
     />
@@ -430,6 +434,59 @@ export function PaginaAgenda({
     <PageContainer>
       <PageHeader
         title={titulo}
+        icon={<CalendarDays aria-hidden />}
+        filtros={
+          <div className="grid items-start gap-3 border-t border-border pt-3 sm:grid-cols-2 xl:grid-cols-4">
+            {!listagem && (
+              <>
+                <FiltroSelecao
+                  rotulo="Clientes"
+                  selecionados={clientes}
+                  alterar={setClientes}
+                  versao={versao}
+                />
+                {filtroAgenda}
+              </>
+            )}
+            <div className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2">
+              <CampoDataAgenda
+                rotulo="Data inicial"
+                valor={filtros.inicio}
+                alterar={(valor) => atualizarFiltro("inicio", valor)}
+              />
+              <CampoDataAgenda
+                rotulo="Data final"
+                valor={filtros.fim}
+                alterar={(valor) => atualizarFiltro("fim", valor)}
+              />
+            </div>
+            {listagem && filtroAgenda}
+            {!listagem && (
+              <details
+                className="sm:col-span-2 xl:col-span-4"
+                open={legenda}
+                onToggle={(evento) => {
+                  const aberta = evento.currentTarget.open;
+                  setLegenda(aberta);
+                  localStorage.setItem(
+                    "curciol_agenda_legenda",
+                    String(aberta),
+                  );
+                }}
+              >
+                <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
+                  Legenda
+                </summary>
+                <LegendaAgenda
+                  estados={opcoes.dados?.estados ?? []}
+                  corAgenda={
+                    selecionadas[0]?.cor ?? agendasVisiveis[0]?.agenda.cor
+                  }
+                />
+              </details>
+            )}
+          </div>
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild>
@@ -493,9 +550,11 @@ export function PaginaAgenda({
                 </a>
               </Button>
             )}
-            <Button variant="outline" onClick={limparFiltros}>
-              <Eraser aria-hidden /> Limpar filtros
-            </Button>
+            {!listagem && filtrosDaTela.ativos > 0 && (
+              <Button variant="outline" onClick={filtrosDaTela.limpar}>
+                <Eraser aria-hidden /> Limpar filtros ({filtrosDaTela.ativos})
+              </Button>
+            )}
             <Button variant="outline" onClick={recarregar}>
               <RefreshCw aria-hidden /> Atualizar
             </Button>
@@ -525,78 +584,12 @@ export function PaginaAgenda({
       <EstadoAgenda consulta={opcoes}>
         {(opcoesAtuais) => (
           <>
-            <div className="grid items-start gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-2 xl:grid-cols-4">
-              {listagem ? (
-                <div className="grid content-end gap-1">
-                  <span className="text-sm font-semibold">Cliente</span>
-                  <SearchInput
-                    key={buscaVersao}
-                    label="Cliente"
-                    placeholder="Buscar pelo nome…"
-                    className="max-w-full sm:w-full"
-                    onSearch={(q) => {
-                      setBusca(q);
-                      setConsulta((c) => ({ ...c, page: 1 }));
-                    }}
-                  />
-                </div>
-              ) : (
-                <>
-                  <FiltroSelecao
-                    rotulo="Clientes"
-                    selecionados={clientes}
-                    alterar={setClientes}
-                    versao={versao}
-                  />
-                  {filtroAgenda}
-                </>
-              )}
-              <div
-                key={buscaVersao}
-                className="grid min-w-0 grid-cols-2 gap-2 sm:col-span-2"
-              >
-                <CampoDataAgenda
-                  rotulo="Data inicial"
-                  valor={filtros.inicio}
-                  alterar={(valor) => atualizarFiltro("inicio", valor)}
-                />
-                <CampoDataAgenda
-                  rotulo="Data final"
-                  valor={filtros.fim}
-                  alterar={(valor) => atualizarFiltro("fim", valor)}
-                />
-              </div>
-              {listagem && filtroAgenda}
-              {!listagem && (
-                <details
-                  className="sm:col-span-2 xl:col-span-4"
-                  open={legenda}
-                  onToggle={(evento) => {
-                    const aberta = evento.currentTarget.open;
-                    setLegenda(aberta);
-                    localStorage.setItem(
-                      "curciol_agenda_legenda",
-                      String(aberta),
-                    );
-                  }}
-                >
-                  <summary className="min-h-11 w-fit cursor-pointer rounded-md px-2 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring lg:min-h-8 lg:py-1">
-                    Legenda
-                  </summary>
-                  <LegendaAgenda
-                    estados={opcoesAtuais.estados}
-                    corAgenda={
-                      selecionadas[0]?.cor ?? agendasVisiveis[0]?.agenda.cor
-                    }
-                  />
-                </details>
-              )}
-            </div>
             {listagem ? (
               <EstadoAgenda consulta={consultaLista}>
                 {(d) => (
                   <ConfigurableTable
-                    key={buscaVersao}
+                    consultaInicial={consulta}
+
                     listKey="agenda.agendamentos"
                     ariaLabel="Agendamentos"
                     columns={colunas}
@@ -606,6 +599,15 @@ export function PaginaAgenda({
                     loading={consultaLista.carregando}
                     toolbar={
                       <div className="flex flex-wrap gap-2">
+                        <SearchInput
+                          defaultValue={busca}
+                          label="Cliente"
+                          placeholder="Buscar pelo nome…"
+                          onSearch={(q) => {
+                            setBusca(q);
+                            setConsulta((c) => ({ ...c, page: 1 }));
+                          }}
+                        />
                         {(["dia", "semana", "mes"] as const).map((modo) => (
                           <Button
                             key={modo}

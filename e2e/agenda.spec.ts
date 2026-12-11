@@ -65,6 +65,10 @@ test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", asy
     await expect(relatorio.getByRole("list", { name: "Relatório de bloqueios" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(cadeado).toBeFocused();
+    const titulo = await page.getByRole("heading", { name: "Agendamentos", level: 1 }).boundingBox();
+    const atalho = await page.getByRole("link", { name: "Visualizar como listagem" }).boundingBox();
+    expect(titulo && atalho).toBeTruthy();
+    expect(atalho!.y >= titulo!.y + titulo!.height || atalho!.x >= titulo!.x + titulo!.width).toBe(true);
     if (process.env.CURCIOL_VISUAL_AGENDA === "1") {
       await page.setViewportSize({ width: 1440, height: 900 });
       await filtro.hover();
@@ -91,7 +95,10 @@ test("agrupa os bloqueios de um dia e mantém o horário real dos cartões", asy
     const cartao = cards.first();
     await cartao.scrollIntoViewIfNeeded();
     const previa = page.getByRole("tooltip");
-    await cartao.focus();
+    await cartao.evaluate((elemento: HTMLButtonElement) => {
+      elemento.blur();
+      elemento.focus({ preventScroll: true });
+    });
     await expect(previa).toContainText("Treinamento Agenda Azul");
     await page.keyboard.press("Escape");
     await expect(previa).toHaveCount(0);
@@ -287,7 +294,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     await page.keyboard.press("Escape");
     await expect(filtroClientes).toBeFocused();
     await expect(page.getByRole("list", { name: "Seleção de clientes" }).getByRole("listitem")).toHaveCount(2);
-    await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+    await page.getByRole("button", { name: /^Limpar filtros \(\d+\)$/ }).click();
     await expect(page.getByRole("list", { name: "Seleção de clientes" })).toHaveCount(0);
     await page.getByRole("button", { name: "Novo agendamento" }).click();
     const painel = page.getByRole("dialog", { name: "Novo agendamento" });
@@ -419,7 +426,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
     await filtroColuna.getByLabel("Filtrar por Cliente").fill("Não existe");
     await filtroColuna.getByRole("button", { name: "Aplicar filtro" }).click();
     await expect(page.getByText("Nenhum agendamento para os filtros")).toBeVisible();
-    await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
+    await page.getByRole("button", { name: /^Limpar filtros \(\d+\)$/ }).click();
     await expect(page.getByRole("cell", { name: cliente.nome, exact: true })).toBeVisible();
     const pdf = await page.request.get("/api/agenda/agendamentos/relatorio");
     expect(pdf.ok()).toBe(true);
@@ -436,7 +443,7 @@ test("02/RN-AG-010 02/RN-AG-071 11/RN-PUB-005 11/RN-PUB-006: busca horário, age
       .boundingBox();
     expect(busca).not.toBeNull();
     expect(dataInicial).not.toBeNull();
-    expect(busca!.x + busca!.width).toBeLessThan(dataInicial!.x);
+    expect(busca!.y).toBeLessThan(dataInicial!.y);
     const visualizar = page.getByRole("button", { name: "Visualizar agendamento de Cliente de Agenda E2E" });
     await visualizar.press("Enter");
     const painelAgendamento = page.getByRole("dialog", { name: "Detalhes do agendamento" });

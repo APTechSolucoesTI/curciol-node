@@ -1,5 +1,7 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
+
 import { tamanhoEmail } from "@curciol/shared/email";
 import {
   Button,
@@ -833,9 +835,11 @@ export function PaginaTemplatesApchat({
   acoes: Acoes;
 }) {
   const url = apiApchat(escritorioId, "templates");
-  const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
-  const [busca, setBusca] = useState("");
-  const [versaoBusca, renovarBusca] = useState(0);
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>(
+    "consulta",
+    consultaInicial,
+  );
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [form, setForm] = useState<Modelo | "novo">();
   const [resultado, setResultado] = useState("");
   const [erroAcao, setErroAcao] = useState("");
@@ -1032,8 +1036,7 @@ export function PaginaTemplatesApchat({
         <EstadoApchat {...estado} />
       ) : (
         <ConfigurableTable
-          key={versaoBusca}
-          limpezaExterna
+          consultaInicial={consulta}
           listKey="apchat-templates"
           columns={colunas}
           data={estado.dados ?? { ...consulta, itens: [], total: 0 }}
@@ -1053,27 +1056,11 @@ export function PaginaTemplatesApchat({
           toolbar={
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
-                key={versaoBusca}
                 defaultValue={busca}
                 placeholder="Buscar nome do template…"
                 label="Buscar nome do template"
                 onSearch={(valor) => filtrar(setBusca, valor)}
               />
-              {filtrosAtivos > 0 && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setConsulta((atual) => ({
-                      page: 1,
-                      pageSize: atual.pageSize,
-                    }));
-                    setBusca("");
-                    renovarBusca((versao) => versao + 1);
-                  }}
-                >
-                  Limpar filtros ({filtrosAtivos})
-                </Button>
-              )}
             </div>
           }
         />

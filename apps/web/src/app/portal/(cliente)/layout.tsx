@@ -11,7 +11,7 @@ export default async function LayoutClientePortal({
 }) {
   const sessao = await exigirPortalPagina();
   const preferencia = createHash("sha256")
-    .update(sessao.escritorioId + ":" + sessao.pessoaId)
+    .update("listagens:" + sessao.csrfToken)
     .digest("hex");
   return (
     <>

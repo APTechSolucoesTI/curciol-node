@@ -5,6 +5,7 @@ import type {
   listarPublicacoes,
 } from "@curciol/core/processos/leitura";
 import type { listarSugestoesPrazo } from "@curciol/core/publicacoes/prazos";
+import { useEstadoListagem } from "@curciol/ui";
 import {
   complementoSchema,
   dataPrazoSchema,
@@ -124,7 +125,11 @@ export function Publicacoes({
   inicial?: string;
 }) {
   const [selecionada, selecionar] = useState(inicial);
-  const [filtros, filtrar] = useState<Record<string, string>>({});
+  const [filtros, filtrar] = useEstadoListagem<Record<string, string>>(
+    "botoes",
+    {},
+    true,
+  );
   const [versao, atualizar] = usarVersao();
   const fonte = usarConsulta("publicacoes", filtros, true, filtrosColunas);
   const lista = usarDados<Lista>(fonte.endereco, versao, true);
@@ -132,7 +137,10 @@ export function Publicacoes({
     selecionada ? api + "publicacoes/" + selecionada : undefined,
     versao,
   );
-  const etapas = usarDados<(Opcao & { cor?: string | null })[]>(opcoesPublicacao + "etapas-de-andamentos", versao);
+  const etapas = usarDados<(Opcao & { cor?: string | null })[]>(
+    opcoesPublicacao + "etapas-de-andamentos",
+    versao,
+  );
   const jornais = usarDados<Opcao[]>(opcoesPublicacao + "jornais", versao);
   const colunas: ColunaDef<Lista["itens"][number]>[] = [
     {
@@ -186,16 +194,32 @@ export function Publicacoes({
       id: "etapa",
       rotulo: "Etapa",
       accessorKey: "etapa",
-      filtro: { tipo: "opcoes", opcoes: (etapas.dados ?? []).map(({ id, nome, cor }) => ({ valor: id, rotulo: nome, cor })) },
-      cell: ({ row }) => row.original.etapa
-        ? <StatusBadge label={row.original.etapa} cor={row.original.etapaCor} />
-        : "—",
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (etapas.dados ?? []).map(({ id, nome, cor }) => ({
+          valor: id,
+          rotulo: nome,
+          cor,
+        })),
+      },
+      cell: ({ row }) =>
+        row.original.etapa ? (
+          <StatusBadge label={row.original.etapa} cor={row.original.etapaCor} />
+        ) : (
+          "—"
+        ),
     },
     {
       id: "jornal",
       rotulo: "Jornal",
       accessorKey: "jornal",
-      filtro: { tipo: "opcoes", opcoes: (jornais.dados ?? []).map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (jornais.dados ?? []).map(({ id, nome }) => ({
+          valor: id,
+          rotulo: nome,
+        })),
+      },
     },
     {
       id: "responsavel",
@@ -242,28 +266,6 @@ export function Publicacoes({
       {periodo && (
         <SincronizacaoPublicacoes valores={periodo} aoSincronizar={atualizar} />
       )}
-      {contadores && (
-        <div className="flex flex-wrap gap-2" aria-label="Resumo de prazos">
-          {(
-            [
-              ["nao-tratado", contadores.naoTratado],
-              ["expirados", contadores.expirados],
-              ["a-expirar", contadores.aExpirar],
-            ] as const
-          ).map(([id, total]) => (
-            <Button
-              key={id}
-              variant={filtros.tratamento === id ? "default" : "outline"}
-              aria-pressed={filtros.tratamento === id}
-              onClick={() =>
-                filtro("tratamento").mudar(filtros.tratamento === id ? "" : id)
-              }
-            >
-              {tratamentos.find((item) => item.id === id)?.nome} ({total})
-            </Button>
-          ))}
-        </div>
-      )}
       <TabelaProcessual
         nome="Publicações"
         colunas={colunas}
@@ -271,6 +273,32 @@ export function Publicacoes({
         consulta={lista}
         versao={atualizar}
         cursor
+        ferramentas={
+          contadores && (
+            <div className="flex flex-wrap gap-2" aria-label="Resumo de prazos">
+              {(
+                [
+                  ["nao-tratado", contadores.naoTratado],
+                  ["expirados", contadores.expirados],
+                  ["a-expirar", contadores.aExpirar],
+                ] as const
+              ).map(([id, total]) => (
+                <Button
+                  key={id}
+                  variant={filtros.tratamento === id ? "default" : "outline"}
+                  aria-pressed={filtros.tratamento === id}
+                  onClick={() =>
+                    filtro("tratamento").mudar(
+                      filtros.tratamento === id ? "" : id,
+                    )
+                  }
+                >
+                  {tratamentos.find((item) => item.id === id)?.nome} ({total})
+                </Button>
+              ))}
+            </div>
+          )
+        }
         limpar={
           Object.values(filtros).some(Boolean) ? () => filtrar({}) : undefined
         }

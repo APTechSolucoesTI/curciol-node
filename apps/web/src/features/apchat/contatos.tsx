@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   formatarDocumentoPessoa,
   papeisPessoa,
@@ -30,7 +31,14 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Download, Eye, Link2, RefreshCw, RotateCcw, UserMinus } from "lucide-react";
+import {
+  Download,
+  Eye,
+  Link2,
+  RefreshCw,
+  RotateCcw,
+  UserMinus,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -69,10 +77,20 @@ const select =
   "h-10 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const filtrosRemotos: Record<string, string> = {
-  name: "nome", number: "numero", ultima_mensagem: "mensagem", atendente: "atendente", fila: "fila",
+  name: "nome",
+  number: "numero",
+  ultima_mensagem: "mensagem",
+  atendente: "atendente",
+  fila: "fila",
 };
 const filtrosLocais: Record<string, string> = {
-  id: "codigo", nome: "nome", cpfCnpj: "documento", email: "email", telefone: "telefone", situacao: "situacoes", detalhe: "detalhe",
+  id: "codigo",
+  nome: "nome",
+  cpfCnpj: "documento",
+  email: "email",
+  telefone: "telefone",
+  situacao: "situacoes",
+  detalhe: "detalhe",
 };
 function filtrosDoApchat(
   consulta: TableQuery,
@@ -180,6 +198,7 @@ function FormularioVinculo({
       onSubmit={handleSubmit((dados) => concluir(dados))}
     >
       <SearchInput
+        defaultValue={busca}
         label="Buscar cadastro"
         placeholder="Buscar por nome ou telefone…"
         onSearch={(valor) => {
@@ -585,10 +604,22 @@ export function PaginaContatosApchat({
   cadastrosPermitidos: SecaoPessoa[];
 }) {
   const url = apiApchat(escritorioId, "contatos");
-  const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
-  const [q, setBusca] = useState("");
-  const filtros = filtrosDoApchat(consulta, filtrosRemotos, "criado_em", "criado");
-  const [situacao, setSituacao] = useState("SEM_VINCULO");
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>(
+    "consulta",
+    consultaInicial,
+  );
+  const [q, setBusca] = useEstadoListagem("busca", "", true);
+  const filtros = filtrosDoApchat(
+    consulta,
+    filtrosRemotos,
+    "criado_em",
+    "criado",
+  );
+  const [situacao, setSituacao] = useEstadoListagem(
+    "vinculo",
+    "SEM_VINCULO",
+    true,
+  );
   const [contato, setContato] = useState<Contato>();
   const [modo, setModo] = useState<"conversa" | "vincular" | "trocar">(
     "conversa",
@@ -663,7 +694,8 @@ export function PaginaContatosApchat({
                 )
               }
             >
-              <RotateCcw aria-hidden /> {mutacao === row.original.id ? "Salvando…" : "Restaurar"}
+              <RotateCcw aria-hidden />{" "}
+              {mutacao === row.original.id ? "Salvando…" : "Restaurar"}
             </Button>
           )}
           {editar && situacao !== "IGNORADOS" && (
@@ -736,8 +768,18 @@ export function PaginaContatosApchat({
         );
       },
     },
-    { id: "atendente", header: "Atendente", accessorKey: "atendente", filtro: { tipo: "texto" } },
-    { id: "fila", header: "Fila", accessorKey: "fila", filtro: { tipo: "texto" } },
+    {
+      id: "atendente",
+      header: "Atendente",
+      accessorKey: "atendente",
+      filtro: { tipo: "texto" },
+    },
+    {
+      id: "fila",
+      header: "Fila",
+      accessorKey: "fila",
+      filtro: { tipo: "texto" },
+    },
   ];
   return (
     <PageContainer>
@@ -746,7 +788,9 @@ export function PaginaContatosApchat({
         actions={
           exportar && (
             <Button asChild variant="outline">
-              <a href={url + "/exportar" + query}><Download aria-hidden /> Exportar CSV</a>
+              <a href={url + "/exportar" + query}>
+                <Download aria-hidden /> Exportar CSV
+              </a>
             </Button>
           )
         }
@@ -765,6 +809,7 @@ export function PaginaContatosApchat({
         <EstadoApchat {...estado} />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey="apchat-contatos"
           columns={colunas}
           data={estado.dados ?? { ...consulta, itens: [], total: 0 }}
@@ -784,6 +829,7 @@ export function PaginaContatosApchat({
           toolbar={
             <div className="flex flex-wrap gap-2">
               <SearchInput
+                defaultValue={q}
                 label="Buscar contato"
                 placeholder="Buscar contato ou telefone…"
                 onSearch={(valor) => {
@@ -1031,10 +1077,18 @@ export function PaginaSincronizacaoApchat({
   const url = apiApchat(escritorioId, "sincronizacao");
   const chaveLote =
     "curciol:apchat:sincronizacao:" + escritorioId + ":" + usuarioId;
-  const [consulta, setConsulta] = useState<TableQuery>(consultaInicial);
-  const [busca, setBusca] = useState("");
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>(
+    "consulta",
+    consultaInicial,
+  );
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [progresso, setProgresso] = useState<string>();
-  const filtros = filtrosDoApchat(consulta, filtrosLocais, "ultimaSincronizacao", "ultima");
+  const filtros = filtrosDoApchat(
+    consulta,
+    filtrosLocais,
+    "ultimaSincronizacao",
+    "ultima",
+  );
   const [falha, setFalha] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const emCurso = useRef(false);
@@ -1185,7 +1239,13 @@ export function PaginaSincronizacaoApchat({
       filtro: { tipo: "identificador" },
       numerica: true,
     },
-    { id: "nome", header: "Pessoa", accessorKey: "nome", identificadora: true, filtro: { tipo: "texto" } },
+    {
+      id: "nome",
+      header: "Pessoa",
+      accessorKey: "nome",
+      identificadora: true,
+      filtro: { tipo: "texto" },
+    },
     {
       id: "cpfCnpj",
       header: "CPF/CNPJ",
@@ -1194,7 +1254,12 @@ export function PaginaSincronizacaoApchat({
       cell: ({ row }) =>
         formatarDocumentoPessoa(row.original.cpfCnpj ?? "") || "—",
     },
-    { id: "telefone", header: "Telefone", accessorKey: "telefone", filtro: { tipo: "texto" } },
+    {
+      id: "telefone",
+      header: "Telefone",
+      accessorKey: "telefone",
+      filtro: { tipo: "texto" },
+    },
     {
       id: "email",
       header: "E-mail",
@@ -1205,10 +1270,16 @@ export function PaginaSincronizacaoApchat({
       id: "situacao",
       header: "Situação no APChat",
       accessorKey: "situacao",
-      filtro: { tipo: "opcoes", opcoes: [
-        { valor: "NUNCA", rotulo: "Nunca sincronizado" },
-        ...Object.entries(situacoesSincronizacao).map(([valor, item]) => ({ valor, rotulo: item.label })),
-      ] },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "NUNCA", rotulo: "Nunca sincronizado" },
+          ...Object.entries(situacoesSincronizacao).map(([valor, item]) => ({
+            valor,
+            rotulo: item.label,
+          })),
+        ],
+      },
       cell: ({ row }) => (
         <StatusBadge
           {...(row.original.situacao
@@ -1333,6 +1404,7 @@ export function PaginaSincronizacaoApchat({
         <EstadoApchat {...estado} />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey="apchat-sincronizacao"
           columns={colunas}
           data={estado.dados ?? { ...consulta, itens: [], total: 0 }}
@@ -1352,6 +1424,7 @@ export function PaginaSincronizacaoApchat({
           toolbar={
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
+                defaultValue={busca}
                 label="Buscar cadastro"
                 placeholder="Buscar nome, telefone, documento ou e-mail…"
                 onSearch={(valor) => {

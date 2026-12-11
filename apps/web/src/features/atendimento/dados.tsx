@@ -99,6 +99,7 @@ export type ItemLista = {
   cliente: string;
   especialidade: string | null;
   agenda: string;
+  corAgenda: string | null;
   estado: string;
   situacao: string;
 };

@@ -197,8 +197,14 @@ test("sincroniza publicação fictícia e confirma prazo antes de preparar taref
     );
     expect(ordenadas.ok()).toBe(true);
     expect(await ordenadas.json()).toMatchObject({
+      total: 1,
       itens: [{ titulo: "Intimação fictícia para defesa" }],
     });
+    await expect(page.getByRole("navigation", { name: "Paginação da listagem" }))
+      .toContainText("1–1 de 1");
+    await page.getByRole("button", { name: /^Não tratado \(1\)$/ }).click();
+    await expect(page.getByRole("button", { name: "Limpar filtros (1)" })).toBeVisible();
+    await page.getByRole("button", { name: "Limpar filtros (1)" }).click();
     const linha = page.getByRole("row").filter({ hasText: nucleo });
     await linha.getByRole("button", { name: "Visualizar publicação" }).click();
     const painel = page.getByRole("dialog");

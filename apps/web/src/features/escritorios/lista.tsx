@@ -4,6 +4,7 @@ import type {
   EscritorioDadosPublicos,
   EscritorioDetalhe,
 } from "@curciol/core/escritorio";
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -54,11 +55,11 @@ export function EscritoriosLista({
   const [dados, setDados] = useState<Listagem>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(true);
-  const [consulta, setConsulta] = useState<TableQuery>({
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>("consulta", {
     page: 1,
     pageSize: 20,
   });
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [versao, setVersao] = useState(0);
   const [selecao, setSelecao] = useState<string>();
   const [mutacao, setMutacao] = useState(false);
@@ -204,6 +205,7 @@ export function EscritoriosLista({
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey="escritorios"
           ariaLabel="Escritórios ativos"
           columns={colunas}
@@ -222,6 +224,7 @@ export function EscritoriosLista({
           onRetry={() => setVersao((valor) => valor + 1)}
           toolbar={
             <SearchInput
+              defaultValue={busca}
               label="Buscar escritórios"
               placeholder="Nome, CNPJ, código, e-mail"
               loading={carregando}

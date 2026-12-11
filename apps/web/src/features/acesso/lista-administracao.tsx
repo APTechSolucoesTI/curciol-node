@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   colunasComDataAdmin,
   secoesAdmin,
@@ -162,11 +163,11 @@ export function ListaAdministracao({
 }: Props) {
   const info = secoesAdmin[secao];
   const [dados, setDados] = useState<Lista>(inicial);
-  const [consulta, setConsulta] = useState<TableQuery>({
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>("consulta", {
     page: 1,
     pageSize: 20,
   });
-  const [busca, buscar] = useState("");
+  const [busca, buscar] = useEstadoListagem("busca", "", true);
   const [erro, setErro] = useState<ErroApi | Error | null>(null);
   const [erroAcao, setErroAcao] = useState("");
   const [carregando, setCarregando] = useState(true);
@@ -377,6 +378,7 @@ export function ListaAdministracao({
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey={"administracao-" + secao}
           ariaLabel={info.titulo}
           columns={colunas}
@@ -398,6 +400,7 @@ export function ListaAdministracao({
           toolbar={
             <>
               <SearchInput
+                defaultValue={busca}
                 label="Buscar registros"
                 placeholder={
                   secao === "usuarios"

@@ -1,12 +1,24 @@
 import { PreferenciasTabelaProvider } from "../src/components/data-table/preferencias-tabela";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../src/components/ui/sheet";
+import {
+  limparSessaoListagens,
+  SessaoListagens,
+  useEstadoListagem,
+} from "../src/components/data-table/sessao-listagens";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "../src/components/ui/sheet";
 import { page } from "@vitest/browser/context";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { SearchInput } from "../src/components/search-input";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   ConfigurableTable,
   type ColunaDef,
+  type TableQuery,
 } from "../src/components/data-table/configurable-table";
 
 const columns: ColunaDef<{ nome: string; cidade: string }>[] = [
@@ -19,6 +31,119 @@ const columns: ColunaDef<{ nome: string; cidade: string }>[] = [
   },
   { id: "acoes", header: "Ações", enableSorting: false, cell: () => "Ver" },
 ];
+
+function ListagemDaSessao() {
+  const [situacao, filtrar] = useEstadoListagem("situacao", "Ativos", true);
+  const [busca, buscar] = useEstadoListagem("busca", "", true);
+  const [consulta, mudar] = useEstadoListagem<TableQuery>("consulta", {
+    page: 1,
+    pageSize: 20,
+  });
+  return (
+    <ConfigurableTable
+      listKey="sessao"
+      columns={columns}
+      consultaInicial={consulta}
+      data={{ ...consulta, itens: [], total: 75 }}
+      onChange={mudar}
+      toolbar={
+        <>
+          <SearchInput
+            label="Buscar clientes"
+            defaultValue={busca}
+            onSearch={buscar}
+            delay={30_000}
+          />
+          <button type="button" onClick={() => filtrar("Arquivados")}>
+            Situação: {situacao}
+          </button>
+        </>
+      }
+    />
+  );
+}
+
+it("conta filtros rápidos, restaura a tela na mesma sessão e limpa no logout", async () => {
+  function abrir(pagina: string, escopo = "teste-um") {
+    return act(() =>
+      root.render(
+        <SessaoListagens escopo={escopo} pagina={pagina}>
+          <ListagemDaSessao key={pagina} />
+        </SessaoListagens>,
+      ),
+    );
+  }
+  const limpar = page.getByRole("button", { name: /Limpar filtros/ });
+  await abrir("/clientes");
+  await expect.element(limpar).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Situação: Ativos" }).click();
+  await expect.element(limpar).toHaveTextContent("Limpar filtros (1)");
+  await page.getByRole("button", { name: "Ordenar por Nome" }).click();
+  await expect.element(limpar).toHaveTextContent("Limpar filtros (2)");
+
+  await abrir("/fornecedores");
+  await expect.element(limpar).not.toBeInTheDocument();
+  await abrir("/clientes");
+  await expect.element(limpar).toHaveTextContent("Limpar filtros (2)");
+  const busca = page.getByRole("searchbox", { name: "Buscar clientes" });
+  await busca.fill("Busca ainda em digitação");
+  await limpar.click();
+  await expect.element(busca).toHaveValue("");
+  await expect
+    .element(page.getByRole("button", { name: "Situação: Ativos" }))
+    .toBeVisible();
+  await expect.element(limpar).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Situação: Ativos" }).click();
+
+  limparSessaoListagens("equipe");
+  await abrir("/clientes", "teste-dois");
+  await expect
+    .element(page.getByRole("button", { name: "Situação: Ativos" }))
+    .toBeVisible();
+  await expect.element(limpar).not.toBeInTheDocument();
+});
+
+it("sincroniza as barras horizontais nos dois sentidos", async () => {
+  host.style.width = "210px";
+  const estilos = document.createElement("style");
+  estilos.textContent = `
+    [data-list-key="rolagem"] table { width: 450px; }
+    [data-list-key="rolagem"] .overflow-x-scroll,
+    [data-list-key="rolagem"] .overflow-x-auto { width: 210px; overflow-x: auto; }
+    [data-list-key="rolagem"] .overflow-x-scroll > div { height: 8px; }
+  `;
+  host.append(estilos);
+  await act(() =>
+    root.render(
+      <ConfigurableTable
+        listKey="rolagem"
+        ariaLabel="Registros"
+        columns={columns}
+        data={{ itens: [], total: 0, page: 1, pageSize: 20 }}
+        onChange={onChange}
+      />,
+    ),
+  );
+  const superior = page.getByRole("region", {
+    name: "Registros — rolagem horizontal superior",
+  });
+  const inferior = page.getByRole("region", {
+    name: "Registros — rolagem horizontal",
+    exact: true,
+  });
+  await expect.element(superior).toBeInTheDocument();
+  await expect.element(inferior).toBeInTheDocument();
+  const barraSuperior = superior.element();
+  const barraInferior = inferior.element();
+  expect(barraSuperior.scrollWidth).toBeGreaterThan(barraSuperior.clientWidth);
+  expect(barraInferior.scrollWidth).toBeGreaterThan(barraInferior.clientWidth);
+  barraSuperior.scrollLeft = 20;
+  barraSuperior.dispatchEvent(new Event("scroll"));
+  await expect.poll(() => inferior.element().scrollLeft).toBe(20);
+  barraInferior.scrollLeft = 5;
+  barraInferior.dispatchEvent(new Event("scroll"));
+  await expect.poll(() => superior.element().scrollLeft).toBe(5);
+});
 
 it("aplica várias opções fixas e limpa pelo seletor Todos", async () => {
   await act(() =>
@@ -71,11 +196,20 @@ let root: Root;
 let onChange: ReturnType<typeof vi.fn>;
 
 it("minimiza, maximiza e restaura a janela preservando o formulário", async () => {
-  await act(() => root.render(<Sheet defaultOpen><SheetContent>
-    <SheetTitle>Editar cadastro</SheetTitle>
-    <SheetDescription>Dados do cadastro</SheetDescription>
-    <label>Nome<input defaultValue="Ana" /></label>
-  </SheetContent></Sheet>));
+  await act(() =>
+    root.render(
+      <Sheet defaultOpen>
+        <SheetContent>
+          <SheetTitle>Editar cadastro</SheetTitle>
+          <SheetDescription>Dados do cadastro</SheetDescription>
+          <label>
+            Nome
+            <input defaultValue="Ana" />
+          </label>
+        </SheetContent>
+      </Sheet>,
+    ),
+  );
   const dialogo = page.getByRole("dialog");
   const nome = dialogo.getByRole("textbox", { name: "Nome" });
   await nome.fill("Novo nome");
@@ -85,7 +219,9 @@ it("minimiza, maximiza e restaura a janela preservando o formulário", async () 
   await expect.element(nome).toHaveValue("Novo nome");
   await dialogo.getByRole("button", { name: "Maximizar janela" }).click();
   await expect.element(dialogo).toHaveAttribute("data-modo", "maximizada");
-  await dialogo.getByRole("button", { name: "Restaurar tamanho da janela" }).click();
+  await dialogo
+    .getByRole("button", { name: "Restaurar tamanho da janela" })
+    .click();
   await expect.element(dialogo).toHaveAttribute("data-modo", "normal");
 });
 
@@ -168,13 +304,43 @@ it("aplica o funil na consulta, mantendo a ordenação e voltando à primeira p�
     dir: "asc",
     filters: { cidade: "Campinas" },
   });
-  await page.getByRole("button", { name: "Limpar filtros (1)" }).click();
+  await page.getByRole("button", { name: "Limpar filtros (2)" }).click();
   expect(onChange).toHaveBeenLastCalledWith({
     page: 1,
     pageSize: 10,
-    sort: "cidade",
-    dir: "asc",
   });
+});
+
+it("repete apenas a paginação no rodapé a partir de 50 registros", async () => {
+  await act(() =>
+    root.render(
+      <ConfigurableTable
+        listKey="paginacao"
+        columns={columns}
+        data={{
+          itens: [{ nome: "Ana", cidade: "Campinas" }],
+          total: 1900,
+          page: 1,
+          pageSize: 50,
+        }}
+        onChange={onChange}
+      />,
+    ),
+  );
+  const paginas = page.getByRole("navigation", {
+    name: "Paginação da listagem",
+  });
+  await expect.element(paginas.first()).toHaveTextContent("1–50 de 1900");
+  await expect.element(paginas.last()).toHaveTextContent("Página 1 de 38");
+  await expect
+    .poll(
+      () =>
+        document.querySelectorAll('nav[aria-label="Paginação da listagem"]')
+          .length,
+    )
+    .toBe(2);
+  await paginas.last().getByRole("button", { name: "Próxima" }).click();
+  expect(onChange).toHaveBeenLastCalledWith({ page: 2, pageSize: 50 });
 });
 
 it("carrega preferências e salva apenas ao aplicar", async () => {

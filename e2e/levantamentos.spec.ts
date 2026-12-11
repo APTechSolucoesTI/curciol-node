@@ -255,11 +255,7 @@ test("07/RN-LEV-030 07/RN-LEV-050: gera o financeiro do levantamento e baixa a p
       await page.emulateMedia({
         colorScheme: largura === 1440 ? "light" : "dark",
       });
-      const preferencia = page.waitForResponse((resposta) =>
-        resposta.url().includes("/api/preferencias/"),
-      );
       await page.goto("/processos/requisicoes-de-pagamento");
-      expect((await preferencia).ok()).toBe(true);
       await expect(page.getByText("Histórica", { exact: true })).toBeVisible();
       await page
         .getByRole("button", { name: "Visualizar requisição" })

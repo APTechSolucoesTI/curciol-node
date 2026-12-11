@@ -105,7 +105,11 @@ export function AppShell({
             />
           </aside>
         )}
-        <main id="conteudo" tabIndex={-1} className="min-w-0">
+        <main
+          id="conteudo"
+          tabIndex={-1}
+          className="min-w-0 [--listagem-topo:3.5rem]"
+        >
           {children}
         </main>
       </div>

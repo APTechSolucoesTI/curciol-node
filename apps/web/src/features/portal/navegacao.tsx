@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, cn, ThemeSelector } from "@curciol/ui";
+import { Button, cn, limparSessaoListagens, ThemeSelector } from "@curciol/ui";
 import {
   CalendarDays,
   FileText,
@@ -38,6 +38,7 @@ export function NavegacaoPortal({ csrfToken }: { csrfToken: string }) {
         headers: { [CABECALHO_CSRF]: csrfToken },
       });
       if (!resposta.ok && resposta.status !== 401) throw new Error();
+      limparSessaoListagens("portal");
       router.replace("/portal/login");
       router.refresh();
     } catch {

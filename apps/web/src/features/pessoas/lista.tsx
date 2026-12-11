@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   formatarDocumentoPessoa,
   papeisPessoa,
@@ -62,8 +63,8 @@ export function ListaPessoas({
   const [dados, setDados] = useState<PessoaListagem>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(true);
-  const [consulta, setConsulta] = useState(paginaInicial);
-  const [busca, setBusca] = useState("");
+  const [consulta, setConsulta] = useEstadoListagem("consulta", paginaInicial);
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [versao, setVersao] = useState(0);
   const [selecao, setSelecao] = useState(idInicial);
   const [aba, setAba] = useState(abaInicial);
@@ -227,6 +228,7 @@ export function ListaPessoas({
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey={papel.programa}
           ariaLabel={papel.plural}
           columns={colunas}
@@ -248,6 +250,7 @@ export function ListaPessoas({
           toolbar={
             <div className="flex flex-wrap items-start gap-2">
               <SearchInput
+                defaultValue={busca}
                 label="Buscar pessoas"
                 placeholder="Nome, CPF/CNPJ, telefone, e-mail"
                 loading={carregando}

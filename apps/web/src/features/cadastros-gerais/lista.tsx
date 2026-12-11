@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   cadastrosGerais,
   programaCadastro,
@@ -48,8 +49,8 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
   const [dados, setDados] = useState<Dados>();
   const [erro, setErro] = useState<unknown>();
   const [carregando, setCarregando] = useState(true);
-  const [busca, setBusca] = useState("");
-  const [consulta, setConsulta] = useState(inicial);
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
+  const [consulta, setConsulta] = useEstadoListagem("consulta", inicial);
   const [tentativa, setTentativa] = useState(0);
   const [selecionado, setSelecionado] = useState<string>();
   const [mensagem, setMensagem] = useState("");
@@ -198,6 +199,7 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
         <NoPermissionState />
       ) : (
         <ConfigurableTable
+          consultaInicial={consulta}
           listKey={programaCadastro(secao)}
           columns={colunas}
           data={dados ?? { itens: [], total: 0, ...inicial }}
@@ -218,6 +220,7 @@ export function ListaCadastrosGerais({ secao }: { secao: SecaoCadastro }) {
           }
           toolbar={
             <SearchInput
+              defaultValue={busca}
               label={"Buscar em " + config.titulo}
               placeholder={"Buscar " + config.singular}
               loading={carregando}

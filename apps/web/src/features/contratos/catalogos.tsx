@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -22,7 +23,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@curciol/ui";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   EstadoConsulta,
@@ -616,8 +617,14 @@ function ListaCatalogo({
   acoes: AcoesCatalogo;
 }) {
   const [versao, recarregar] = usarVersao();
-  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 20 });
-  const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useEstadoListagem<TableQuery>(
+    "consulta:" + recurso,
+    {
+      page: 1,
+      pageSize: 20,
+    },
+  );
+  const [busca, setBusca] = useEstadoListagem("busca:" + recurso, "", true);
   const [modal, setModal] = useState<Item | true | null>(null);
   const [remover, setRemover] = useState<Item>();
   const lista = usarDados<Item[]>(base + catalogoUrl(recurso), versao, true);
@@ -680,6 +687,7 @@ function ListaCatalogo({
   return (
     <div className="grid gap-3">
       <ConfigurableTable
+        consultaInicial={pagina}
         listKey={"config-contratos-" + recurso}
         ariaLabel="Cadastros"
         columns={colunas}
@@ -726,9 +734,7 @@ function ListaCatalogo({
               <SheetTitle>
                 {modal === true ? "Novo cadastro" : "Editar cadastro"}
               </SheetTitle>
-              <SheetDescription>
-                Informe os dados do cadastro.
-              </SheetDescription>
+              <SheetDescription>Informe os dados do cadastro.</SheetDescription>
             </SheetHeader>
             {recurso === "modelos-de-documento" && modal !== true ? (
               <EstadoConsulta consulta={detalhes} carregar={recarregar}>
@@ -809,7 +815,7 @@ export function PaginaCatalogoContrato({
   acoes: AcoesCatalogo;
 }) {
   const [versao, recarregar] = usarVersao();
-  const [unidades, setUnidades] = useState(false);
+  const [unidades, setUnidades] = useEstadoListagem("unidades", false);
   const unico = recurso === "configuracao" || recurso === "clones";
   const consulta = usarDados<Config>(
     unico ? base + catalogoUrl(recurso) : undefined,
@@ -817,7 +823,21 @@ export function PaginaCatalogoContrato({
   );
   return (
     <PageContainer>
-      <PageHeader title={titulo} />
+      <PageHeader
+        title={titulo}
+        actions={
+          recurso === "indexadores" && (
+            <Button
+              variant="outline"
+              aria-pressed={unidades}
+              onClick={() => setUnidades(!unidades)}
+            >
+              <Layers aria-hidden />
+              {unidades ? "Ver indexadores" : "Ver unidades do indexador"}
+            </Button>
+          )
+        }
+      />
       {unico ? (
         <EstadoConsulta consulta={consulta} carregar={recarregar}>
           {(dados) => (
@@ -831,17 +851,6 @@ export function PaginaCatalogoContrato({
         </EstadoConsulta>
       ) : (
         <>
-          {recurso === "indexadores" && (
-            <div>
-              <Button
-                variant="outline"
-                aria-pressed={unidades}
-                onClick={() => setUnidades(!unidades)}
-              >
-                {unidades ? "Ver indexadores" : "Ver unidades do indexador"}
-              </Button>
-            </div>
-          )}
           <ListaCatalogo
             key={unidades ? "unidades" : recurso}
             recurso={unidades ? "unidades" : recurso}

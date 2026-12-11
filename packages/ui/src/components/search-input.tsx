@@ -34,6 +34,10 @@ export function SearchInput({
     onSearchRef.current = onSearch;
   }, [onSearch]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    setValue(defaultValue);
+    clearTimeout(timer.current);
+  }, [defaultValue]);
 
   function update(next: string) {
     setValue(next);
@@ -57,7 +61,10 @@ export function SearchInput({
         type="search"
         value={value}
         placeholder={placeholder}
-        className="pl-9 pr-12 [&::-webkit-search-cancel-button]:hidden"
+        className={cn(
+          "pl-9 [&::-webkit-search-cancel-button]:hidden",
+          value && "pr-12",
+        )}
         onChange={(event) => update(event.target.value)}
       />
       {value && (

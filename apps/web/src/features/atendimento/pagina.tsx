@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -21,8 +22,9 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Download, Eraser, Eye, Play, Plus, RefreshCw } from "lucide-react";
+import { Download, Eye, Play, Plus, RefreshCw } from "lucide-react";
 import { dataISOEmSP } from "@curciol/shared/datas";
+import { CorDaAgenda } from "../agenda/calendario/cor-da-agenda";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
 import {
@@ -73,6 +75,12 @@ const colunasBase: ColunaDef<ItemLista>[] = [
     id: "agenda",
     header: "Agenda",
     accessorKey: "agenda",
+    cell: ({ row }) => (
+      <span className="inline-flex items-center gap-2">
+        <CorDaAgenda cor={row.original.corAgenda} />
+        {row.original.agenda}
+      </span>
+    ),
   },
   {
     id: "inicio",
@@ -290,9 +298,11 @@ export function PaginaAtendimento({
   clienteInicial?: string;
   acoes: Acoes;
 }) {
-  const [consulta, setConsulta] = useState(consultaInicial);
-  const [busca, setBusca] = useState("");
-  const [buscaVersao, setBuscaVersao] = useState(0);
+  const [consulta, setConsulta] = useEstadoListagem(
+    "consulta",
+    consultaInicial,
+  );
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [versao, setVersao] = useState(0);
   const [pendente, setPendente] = useState<string>();
   const [erroAcao, setErroAcao] = useState("");
@@ -338,11 +348,6 @@ export function PaginaAtendimento({
   }, []);
   function atualizar() {
     setVersao((n) => n + 1);
-  }
-  function limpar() {
-    setBusca("");
-    setBuscaVersao((n) => n + 1);
-    setConsulta((q) => ({ ...q, filters: undefined, page: 1 }));
   }
   const iniciar = useCallback(
     async (item: ItemLista) => {
@@ -460,7 +465,7 @@ export function PaginaAtendimento({
           : "Nova anotação";
   const corpoTabela = (
     <ConfigurableTable
-      key={buscaVersao}
+      consultaInicial={consulta}
       listKey="atendimento.todos"
       columns={colunas}
       ariaLabel="Todos os atendimentos"
@@ -484,13 +489,6 @@ export function PaginaAtendimento({
               ? "Nenhum atendimento para os filtros"
               : "Nenhum atendimento encontrado"
           }
-          action={
-            busca || Object.keys(consulta.filters ?? {}).length ? (
-              <Button variant="outline" onClick={limpar}>
-                <Eraser aria-hidden /> Limpar filtros
-              </Button>
-            ) : undefined
-          }
         />
       }
     />
@@ -511,7 +509,7 @@ export function PaginaAtendimento({
       <div className="mb-2 mt-3 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput
-            key={buscaVersao}
+            defaultValue={busca}
             label="Buscar cliente"
             placeholder="Buscar cliente…"
             onSearch={(valor) => {
@@ -523,11 +521,7 @@ export function PaginaAtendimento({
           <Button variant="outline" onClick={atualizar}>
             <RefreshCw aria-hidden /> Atualizar
           </Button>
-          {(busca || Object.keys(consulta.filters ?? {}).length > 0) && (
-            <Button variant="outline" onClick={limpar}>
-              <Eraser aria-hidden /> Limpar filtros
-            </Button>
-          )}
+
           {acoes.exportar && (
             <details className="relative">
               <summary className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium">

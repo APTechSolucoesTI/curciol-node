@@ -554,20 +554,54 @@ export async function listarPublicacoes(
   };
   const limiteCursor =
     entrada.sort || !cursor
-    ? undefined
-    : cursor.data === null
-      ? and(
-          isNull(publicacao.dataDisponibilizacao),
-          lt(publicacao.id, cursor.id),
-        )
-      : or(
-          lt(publicacao.dataDisponibilizacao, cursor.data),
-          and(
-            eq(publicacao.dataDisponibilizacao, cursor.data),
+      ? undefined
+      : cursor.data === null
+        ? and(
+            isNull(publicacao.dataDisponibilizacao),
             lt(publicacao.id, cursor.id),
-          ),
-          isNull(publicacao.dataDisponibilizacao),
-        );
+          )
+        : or(
+            lt(publicacao.dataDisponibilizacao, cursor.data),
+            and(
+              eq(publicacao.dataDisponibilizacao, cursor.data),
+              lt(publicacao.id, cursor.id),
+            ),
+            isNull(publicacao.dataDisponibilizacao),
+          );
+  const filtros = and(
+    eq(publicacao.escritorioId, esc),
+    q
+      ? coincide(
+          sql`concat_ws(' ', ${publicacao.numeroProcesso}, ${publicacao.numeroProcessoPrincipal}, ${publicacao.titulo}, ${pessoa.nome})`,
+          q,
+        )
+      : undefined,
+    tratamento ? tratamentos[tratamento] : undefined,
+    de ? gte(publicacao.dataDisponibilizacao, de) : undefined,
+    ate ? lte(publicacao.dataDisponibilizacao, ate) : undefined,
+    entrada.etapa
+      ? eq(publicacao.publicacaoEtapaId, BigInt(entrada.etapa))
+      : undefined,
+    entrada.jornal
+      ? eq(publicacao.jornalId, BigInt(entrada.jornal))
+      : undefined,
+    entrada.numero
+      ? coincide(publicacao.numeroProcesso, entrada.numero)
+      : undefined,
+    entrada.titulo ? coincide(publicacao.titulo, entrada.titulo) : undefined,
+    entrada.responsavel
+      ? coincide(pessoa.nome, entrada.responsavel)
+      : undefined,
+    entrada.etapas
+      ? inArray(publicacao.publicacaoEtapaId, entrada.etapas.map(BigInt))
+      : undefined,
+    entrada.jornais
+      ? inArray(publicacao.jornalId, entrada.jornais.map(BigInt))
+      : undefined,
+    entrada.situacoes ? inArray(situacao, entrada.situacoes) : undefined,
+    entrada.prazoDe ? gte(publicacao.prazo, entrada.prazoDe) : undefined,
+    entrada.prazoAte ? lte(publicacao.prazo, entrada.prazoAte) : undefined,
+  );
   const itens = await ctx.db
     .select({
       id: publicacao.id,
@@ -610,41 +644,30 @@ export async function listarPublicacoes(
       pessoa,
       and(eq(pessoa.escritorioId, esc), eq(pessoa.id, processo.responsavelId)),
     )
-    .where(
-      and(
-        eq(publicacao.escritorioId, esc),
-        limiteCursor,
-        q
-          ? coincide(
-              sql`concat_ws(' ', ${publicacao.numeroProcesso}, ${publicacao.numeroProcessoPrincipal}, ${publicacao.titulo}, ${pessoa.nome})`,
-              q,
-            )
-          : undefined,
-        tratamento ? tratamentos[tratamento] : undefined,
-        de ? gte(publicacao.dataDisponibilizacao, de) : undefined,
-        ate ? lte(publicacao.dataDisponibilizacao, ate) : undefined,
-        entrada.etapa
-          ? eq(publicacao.publicacaoEtapaId, BigInt(entrada.etapa))
-          : undefined,
-        entrada.jornal
-          ? eq(publicacao.jornalId, BigInt(entrada.jornal))
-          : undefined,
-        entrada.numero ? coincide(publicacao.numeroProcesso, entrada.numero) : undefined,
-        entrada.titulo ? coincide(publicacao.titulo, entrada.titulo) : undefined,
-        entrada.responsavel ? coincide(pessoa.nome, entrada.responsavel) : undefined,
-        entrada.etapas ? inArray(publicacao.publicacaoEtapaId, entrada.etapas.map(BigInt)) : undefined,
-        entrada.jornais ? inArray(publicacao.jornalId, entrada.jornais.map(BigInt)) : undefined,
-        entrada.situacoes ? inArray(situacao, entrada.situacoes) : undefined,
-        entrada.prazoDe ? gte(publicacao.prazo, entrada.prazoDe) : undefined,
-        entrada.prazoAte ? lte(publicacao.prazo, entrada.prazoAte) : undefined,
-      ),
-    )
+    .where(and(filtros, limiteCursor))
     .orderBy(
-      entrada.sort ? sql`${colunas[entrada.sort]} ${ordem} nulls last` : sql`${publicacao.dataDisponibilizacao} desc nulls last`,
+      entrada.sort
+        ? sql`${colunas[entrada.sort]} ${ordem} nulls last`
+        : sql`${publicacao.dataDisponibilizacao} desc nulls last`,
       desc(publicacao.id),
     )
     .limit(pageSize + 1)
     .offset(entrada.sort ? ((entrada.page ?? 1) - 1) * pageSize : 0);
+  const [{ total }] = await ctx.db
+    .select({ total: count() })
+    .from(publicacao)
+    .leftJoin(
+      processo,
+      and(
+        eq(processo.escritorioId, esc),
+        eq(processo.id, publicacao.processoId),
+      ),
+    )
+    .leftJoin(
+      pessoa,
+      and(eq(pessoa.escritorioId, esc), eq(pessoa.id, processo.responsavelId)),
+    )
+    .where(filtros);
   const pagina = itens.slice(0, pageSize);
   const ultimo = pagina.at(-1);
   return {
@@ -656,6 +679,7 @@ export async function listarPublicacoes(
       itens.length > pageSize && ultimo
         ? (ultimo.data ?? "n") + ":" + ultimo.id
         : null,
+    total,
     contadores: await contarPublicacoes(ctx),
   };
 }

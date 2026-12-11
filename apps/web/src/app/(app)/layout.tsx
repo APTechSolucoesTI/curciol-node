@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createHash } from "node:crypto";
 import { listarEscritoriosDoUsuario } from "@curciol/core/acesso";
 import { lerPreferenciaSistema } from "@curciol/core/preferencias/sistema";
 import { WorkspaceShell } from "../../components/layout/workspace-shell";
@@ -14,6 +15,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <WorkspaceShell
       preferencias={preferencias}
+      sessaoListagens={createHash("sha256")
+        .update("listagens:" + ctx.sessaoReferencia)
+        .digest("hex")}
       acesso={{
         ...ctx.usuario,
         escritorios: unidades,

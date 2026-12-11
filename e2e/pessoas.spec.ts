@@ -53,6 +53,11 @@ test("Clientes pesquisa por coluna em todas as páginas e mantém ações à esq
   await expect(
     page.getByText("Nenhum resultado para os filtros"),
   ).toBeVisible();
+  await page.goto("/pessoas/fornecedores");
+  await expect(page.getByRole("button", { name: /Limpar filtros/ })).toHaveCount(0);
+  await page.goto("/pessoas/clientes");
+  await expect(page.getByRole("button", { name: "Limpar filtros (2)" })).toBeVisible();
+  await expect(page.getByText("Nenhum resultado para os filtros")).toBeVisible();
   await page.getByRole("button", { name: "Limpar filtros (2)" }).click();
   await expect(page.getByText("1–20 de 22", { exact: true })).toBeVisible();
   await expect(tabela.locator("thead")).toHaveCSS("position", "sticky");
@@ -75,6 +80,27 @@ test("Clientes pesquisa por coluna em todas as páginas e mantém ações à esq
       });
     }
   }
+  const cabecalho = tabela.locator("thead");
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await expect.poll(async () => Math.abs(((await cabecalho.boundingBox())?.y ?? 0) - 56))
+    .toBeLessThanOrEqual(1.5);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole("button", { name: "Colunas" }).click();
+  await page.getByLabel("Registros por página").selectOption("50");
+  await page.getByRole("button", { name: "Aplicar", exact: true }).click();
+  const paginacao = page.getByRole("navigation", { name: "Paginação da listagem" });
+  await expect(paginacao).toHaveCount(2);
+  await page.reload();
+  await expect(paginacao).toHaveCount(2);
+  await expect(paginacao.first()).toContainText("1–22 de 22");
+  const temPreferencias = () => page.evaluate(() =>
+    Object.keys(sessionStorage).some((chave) => chave.startsWith("curciol:listagens:equipe:")),
+  );
+  expect(await temPreferencias()).toBe(true);
+  await page.getByRole("button", { name: "Menu da conta" }).click();
+  await page.getByRole("menuitem", { name: "Sair", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await temPreferencias()).toBe(false);
 });
 
 test("01/RN-PES-040, 01/RN-PES-050 e 01/RN-PES-091: cadastra cliente com contato principal e endereço por CEP", async ({

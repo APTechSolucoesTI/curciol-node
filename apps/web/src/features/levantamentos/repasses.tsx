@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   Badge,
@@ -8,9 +9,12 @@ import {
   NoPermissionState,
   PageContainer,
   PageHeader,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   type ColunaDef,
 } from "@curciol/ui";
-import { Download, Eraser, ExternalLink, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, ListFilter, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
@@ -52,7 +56,11 @@ function filtrosPorColuna(filtros: Record<string, string>) {
     contrato,
     ...outros
   } = filtros;
-  const parametros: Record<string, string> = { ...outros, processoId: processo, contratoId: contrato };
+  const parametros: Record<string, string> = {
+    ...outros,
+    processoId: processo,
+    contratoId: contrato,
+  };
   for (const [chave, periodo] of Object.entries({
     recebimento,
     vencimento,
@@ -69,9 +77,12 @@ function filtrosPorColuna(filtros: Record<string, string>) {
 }
 
 export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
-  const [busca, mudarBusca] = useState("");
-  const [filtros, mudarFiltros] = useState<Record<string, string>>({});
-  const [versaoFiltros, mudarVersaoFiltros] = useState(0);
+  const [busca, mudarBusca] = useEstadoListagem("busca", "", true);
+  const [filtros, mudarFiltros] = useEstadoListagem<Record<string, string>>(
+    "atalhos",
+    {},
+    true,
+  );
   const [versao, mudarVersao] = useState(0);
   const lista = usarListaLevantamentos<Repasse>(
     "repasses",
@@ -245,8 +256,7 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
             </dl>
           )}
           <ConfigurableTable
-            key={versaoFiltros}
-            limpezaExterna
+            consultaInicial={lista.query}
             listKey="repasses-colaboradores"
             columns={colunas}
             data={dados ?? { itens: [], total: 0, ...lista.query }}
@@ -276,51 +286,49 @@ export function RepassesLevantamento({ exportar }: { exportar: boolean }) {
                   <Button variant="outline" onClick={atualizar}>
                     <RefreshCw aria-hidden /> Atualizar
                   </Button>
-                  {ativos > 0 && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        mudarBusca("");
-                        mudarFiltros({});
-                        lista.mudar({
-                          page: 1,
-                          pageSize: lista.query.pageSize,
-                        });
-                        mudarVersaoFiltros((v) => v + 1);
-                      }}
-                    >
-                      <Eraser aria-hidden /> Limpar filtros ({ativos})
-                    </Button>
+                  {!!dados?.porPessoa?.length && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant={filtros.pessoaId ? "default" : "outline"}
+                        >
+                          <ListFilter aria-hidden /> Resumo por colaborador
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        aria-label="Resumo por colaborador"
+                        className="grid max-h-72 w-80 gap-1 overflow-y-auto"
+                      >
+                        {dados.porPessoa.map((p) => (
+                          <Button
+                            key={p.pessoaId}
+                            variant="ghost"
+                            className="h-auto flex-col items-start gap-1 whitespace-normal py-2 text-left"
+                            aria-pressed={filtros.pessoaId === p.pessoaId}
+                            onClick={() =>
+                              filtrar(
+                                "pessoaId",
+                                filtros.pessoaId === p.pessoaId
+                                  ? ""
+                                  : p.pessoaId,
+                              )
+                            }
+                          >
+                            {p.nome}
+                            <span className="text-xs text-muted-foreground">
+                              A pagar {dinheiro(p.aPagar)} · Pago{" "}
+                              {dinheiro(p.pago)}
+                            </span>
+                          </Button>
+                        ))}
+                      </PopoverContent>
+                    </Popover>
                   )}
                 </div>
               </div>
             }
           />
-          {!!dados?.porPessoa?.length && (
-            <section className="grid gap-2">
-              <h2 className="text-lg font-semibold">Resumo por colaborador</h2>
-              <div className="flex flex-wrap gap-2">
-                {dados.porPessoa.map((p) => (
-                  <Button
-                    key={p.pessoaId}
-                    variant="outline"
-                    aria-pressed={filtros.pessoaId === p.pessoaId}
-                    onClick={() =>
-                      filtrar(
-                        "pessoaId",
-                        filtros.pessoaId === p.pessoaId ? "" : p.pessoaId,
-                      )
-                    }
-                  >
-                    <span>{p.nome}</span>
-                    <span className="text-muted-foreground">
-                      A pagar {dinheiro(p.aPagar)} · Pago {dinheiro(p.pago)}
-                    </span>
-                  </Button>
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
     </PageContainer>

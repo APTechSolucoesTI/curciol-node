@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   cadastroAgenda,
   cadastroEstadoAgenda,
@@ -394,11 +395,11 @@ export function ConfiguracaoAgenda({
 }) {
   const [versao, setVersao] = useState(0);
   const [selecionada, setSelecionada] = useState<Linha | "nova">();
-  const [consulta, setConsulta] = useState<TableQuery>({
+  const [consulta, setConsulta] = useEstadoListagem<TableQuery>("consulta", {
     page: 1,
     pageSize: 20,
   });
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [erro, setErro] = useState("");
   const [confirmar, setConfirmar] = useState(false);
   const [pendente, setPendente] = useState(false);
@@ -527,6 +528,7 @@ export function ConfiguracaoAgenda({
           return (
             <>
               <ConfigurableTable
+                consultaInicial={consulta}
                 listKey={"agenda.config." + recurso}
                 columns={colunas}
                 ariaLabel={titulo}

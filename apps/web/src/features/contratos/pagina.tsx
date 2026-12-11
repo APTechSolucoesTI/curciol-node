@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -25,15 +26,7 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import {
-  Download,
-  Eraser,
-  Eye,
-  FilePlus2,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { Download, Eye, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -754,10 +747,12 @@ export function PaginaContratos({
   inicial?: string;
 }) {
   const [versao, recarregar] = usarVersao();
-  const [busca, setBusca] = useState("");
+  const [busca, setBusca] = useEstadoListagem("busca", "", true);
   const [termo, setTermo] = useState("");
-  const [versaoFiltros, setVersaoFiltros] = useState(0);
-  const [pagina, setPagina] = useState<TableQuery>({ page: 1, pageSize: 20 });
+  const [pagina, setPagina] = useEstadoListagem<TableQuery>("consulta", {
+    page: 1,
+    pageSize: 20,
+  });
   const [contratoId, setContratoId] = useState(inicial);
   const [novo, setNovo] = useState(false);
   const router = useRouter();
@@ -891,7 +886,12 @@ export function PaginaContratos({
         Object.entries(rotulosStatus).map(([id, nome]) => ({ id, nome })),
       ),
       enableSorting: true,
-      cell: ({ row }) => <StatusBadge label={visibilidadeStatus(row.original)} cor={row.original.statusCor} />,
+      cell: ({ row }) => (
+        <StatusBadge
+          label={visibilidadeStatus(row.original)}
+          cor={row.original.statusCor}
+        />
+      ),
     },
     {
       id: "criado",
@@ -961,8 +961,7 @@ export function PaginaContratos({
         }
       />
       <ConfigurableTable
-        key={versaoFiltros}
-        limpezaExterna
+        consultaInicial={pagina}
         listKey="contratos-registro"
         columns={colunas}
         onChange={setPagina}
@@ -994,19 +993,6 @@ export function PaginaContratos({
                 placeholder="Buscar nº, objeto ou cliente…"
               />
             </Campo>
-            {filtrosAtivos > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setBusca("");
-                  setTermo("");
-                  setPagina({ page: 1, pageSize: pagina.pageSize });
-                  setVersaoFiltros((v) => v + 1);
-                }}
-              >
-                <Eraser aria-hidden /> Limpar filtros ({filtrosAtivos})
-              </Button>
-            )}
           </div>
         }
       />

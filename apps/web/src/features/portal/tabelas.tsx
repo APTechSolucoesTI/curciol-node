@@ -6,21 +6,30 @@ import type {
   listarProcessosPortal,
 } from "@curciol/core/portal";
 import { formatarBR, horaEmSP } from "@curciol/shared/datas";
-import { preferenciaListaSchema } from "@curciol/shared/preferencias";
 import {
   Button,
   ConfigurableTable,
   EmptyState,
-  PreferenciasTabelaProvider,
+  CabecalhoListagemProvider,
+  SessaoListagens,
+  useEstadoListagem,
   SearchInput,
   StatusBadge,
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  FolderOpen,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useTransition, type ReactNode } from "react";
+import { useEffect, useTransition, type ReactNode } from "react";
 
 type Consulta<T> = {
   itens: T[];
@@ -38,6 +47,11 @@ type Documento = Awaited<
   ReturnType<typeof listarDocumentosPortal>
 >["itens"][number];
 
+const iconesPortal: Record<string, LucideIcon> = {
+  "/portal/processos": FolderOpen,
+  "/portal/agendamentos": CalendarDays,
+  "/portal/documentos": FileText,
+};
 export function PreferenciasPortal({
   escopo,
   children,
@@ -45,29 +59,14 @@ export function PreferenciasPortal({
   escopo: string;
   children: ReactNode;
 }) {
-  const value = useMemo(
-    () => ({
-      async ler(lista: string) {
-        const valor = localStorage.getItem(
-          "curciol:portal:" + escopo + ":" + lista,
-        );
-        if (!valor) return null;
-        return preferenciaListaSchema.safeParse(JSON.parse(valor)).data ?? null;
-      },
-      async salvar(lista: string, preferencia: unknown) {
-        const dados = preferenciaListaSchema.parse(preferencia);
-        localStorage.setItem(
-          "curciol:portal:" + escopo + ":" + lista,
-          JSON.stringify(dados),
-        );
-      },
-    }),
-    [escopo],
-  );
+  const pagina = usePathname();
+  const Icon = iconesPortal[pagina];
   return (
-    <PreferenciasTabelaProvider value={value}>
-      {children}
-    </PreferenciasTabelaProvider>
+    <SessaoListagens tipo="portal" escopo={escopo} pagina={pagina}>
+      <CabecalhoListagemProvider icone={Icon && <Icon aria-hidden />}>
+        {children}
+      </CabecalhoListagemProvider>
+    </SessaoListagens>
   );
 }
 
@@ -90,6 +89,11 @@ function TabelaPortal<T extends { id: bigint }>({
   const path = usePathname();
   const atual = useSearchParams();
   const [atualizando, atualizar] = useTransition();
+  const [salvo, salvar] = useEstadoListagem("parametros", "");
+  useEffect(() => {
+    if (!atual.size && salvo)
+      router.replace(path + "?" + salvo, { scroll: false });
+  }, [atual, path, router, salvo]);
   const consultaInicial: TableQuery = {
     page: data.page,
     pageSize: data.pageSize,
@@ -102,8 +106,16 @@ function TabelaPortal<T extends { id: bigint }>({
     ),
   };
 
-  function mudar(query: TableQuery, busca = atual.get("q") ?? "") {
+  function mudar(
+    query: TableQuery,
+    busca = atual.get("q") ?? "",
+    limpar = false,
+  ) {
     const params = new URLSearchParams(atual.toString());
+    if (limpar) {
+      params.delete("tipo");
+      params.delete("assunto");
+    }
     if (busca) params.set("q", busca);
     else params.delete("q");
     for (const chave of [...params.keys()])
@@ -115,8 +127,15 @@ function TabelaPortal<T extends { id: bigint }>({
       if (valor === undefined) params.delete(chave);
       else params.set(chave, String(valor));
     }
+    salvar(params.toString());
     atualizar(() => router.replace(path + "?" + params, { scroll: false }));
   }
+  const paginacao = (
+    <PaginacaoPortal
+      data={data}
+      mudar={(page) => mudar({ ...consultaInicial, page })}
+    />
+  );
 
   return (
     <section aria-label={nome} aria-busy={atualizando} className="min-w-0">
@@ -125,23 +144,8 @@ function TabelaPortal<T extends { id: bigint }>({
           Atualizando…
         </p>
       )}
-      <div className="mb-3 max-w-80">
-        <SearchInput
-          label={"Buscar em " + nome.toLocaleLowerCase("pt-BR")}
-          defaultValue={atual.get("q") ?? ""}
-          onSearch={(busca) => mudar({ ...consultaInicial, page: 1 }, busca)}
-        />
-      </div>
       <div className="md:hidden">
-        <PaginacaoPortal
-          data={data}
-          mudar={(page) =>
-            mudar({
-              ...consultaInicial,
-              page,
-            })
-          }
-        />
+        {paginacao}
         {data.itens.length ? (
           <ul className="my-3 grid gap-3">
             {data.itens.map((registro) => (
@@ -156,14 +160,10 @@ function TabelaPortal<T extends { id: bigint }>({
         ) : (
           vazio
         )}
+        {data.pageSize >= 50 && paginacao}
       </div>
       <div className="hidden md:block">
         <ConfigurableTable
-          key={JSON.stringify([
-            consultaInicial.sort,
-            consultaInicial.dir,
-            consultaInicial.filters,
-          ])}
           consultaInicial={consultaInicial}
           listKey={listKey}
           columns={columns}
@@ -171,6 +171,21 @@ function TabelaPortal<T extends { id: bigint }>({
           getRowId={({ id }) => String(id)}
           ariaLabel={nome}
           onChange={mudar}
+          filtrosExternos={
+            Number(Boolean(atual.get("q"))) +
+            Number(Boolean(atual.get("tipo"))) +
+            Number(Boolean(atual.get("assunto")))
+          }
+          aoLimparFiltros={(query) => mudar(query, "", true)}
+          toolbar={
+            <SearchInput
+              label={"Buscar em " + nome.toLocaleLowerCase("pt-BR")}
+              defaultValue={atual.get("q") ?? ""}
+              onSearch={(busca) =>
+                mudar({ ...consultaInicial, page: 1 }, busca)
+              }
+            />
+          }
           empty={vazio}
         />
       </div>

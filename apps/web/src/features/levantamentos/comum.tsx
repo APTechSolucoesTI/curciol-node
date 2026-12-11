@@ -9,6 +9,7 @@ import {
   type TableQuery,
 } from "@curciol/ui";
 import { Money } from "@curciol/shared/money";
+import { useEstadoListagem } from "@curciol/ui";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ErroApi, requisitar } from "../../lib/api-cliente";
 import { usarDados } from "../processos/comum";
@@ -117,7 +118,10 @@ export function usarListaLevantamentos<T>(
     return () => clearTimeout(timer);
   }, [busca]);
   const assinatura = JSON.stringify([filtros, q]);
-  const [estado, mudar] = useState<{ assinatura: string; query: TableQuery }>({
+  const [estado, mudar] = useEstadoListagem<{
+    assinatura: string;
+    query: TableQuery;
+  }>("consulta:" + recurso, {
     assinatura,
     query: { page: 1, pageSize: 20 },
   });

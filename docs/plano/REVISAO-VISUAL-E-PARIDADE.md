@@ -39,6 +39,10 @@ As ocorrências de acervo e dados históricos permanecem registradas em PEND-116
 
 A revisão das grades internas de fichas, dos ícones de ações secundárias e dos diálogos próprios de cadastro continua em PEND-117.
 
+Nas listagens operacionais, a consulta começa com 20 registros por página. A busca, os filtros rápidos e os funis de coluna se combinam com a ordenação. A paginação mostra o intervalo e o total filtrado e se repete no rodapé a partir de 50 registros por página. O botão de limpeza conta as alterações feitas pelo usuário, restaura os filtros padrão da tela e preserva o tamanho escolhido para a página.
+
+O navegador guarda a consulta por tela e as preferências por listagem durante a sessão autenticada na aba. A saída da conta elimina essas preferências. A busca e os atalhos ficam no cabeçalho com o ícone do menu. Na Agenda, o cabeçalho também inclui os filtros e a legenda. As tabelas largas têm rolagem horizontal sincronizada acima e abaixo. Atendimento usa a cor cadastrada da agenda na célula e nas opções do funil. Publicações calcula o total com os mesmos filtros usados na consulta paginada.
+
 ## Inventário inicial de grades
 
 Os caminhos abaixo são relativos a `apps/web/src/features`. O inventário estático identifica pontos de adoção e não comprova equivalência dos fluxos.

@@ -4,7 +4,8 @@ import { temPermissao } from "@curciol/core/autorizacao";
 
 import {
   AppShell,
-  PreferenciasTabelaProvider,
+  CabecalhoListagemProvider,
+  SessaoListagens,
   type NavigationGroup,
 } from "@curciol/ui";
 import { usePathname } from "next/navigation";
@@ -13,8 +14,7 @@ import { useState, type ReactNode } from "react";
 import { encerrarSessao } from "../../features/acesso/dados";
 import { HeaderAcesso } from "../../features/acesso/header-acesso";
 import { IconeFontAwesome } from "./icones-menu";
-import { menu, type MenuGrupo } from "./menu";
-import { preferenciasTabela } from "./preferencias-tabela";
+import { menu, menuPorHref, type MenuGrupo } from "./menu";
 import { Sino } from "./sino";
 
 function navigation(grupos: MenuGrupo[]): NavigationGroup[] {
@@ -110,10 +110,12 @@ export function WorkspaceShell({
   children,
   acesso,
   preferencias,
+  sessaoListagens,
 }: {
   children: ReactNode;
   acesso: Acesso;
   preferencias: { zoom: number; menuFixado: boolean };
+  sessaoListagens: string;
 }) {
   const usuario = {
     id: acesso.id,
@@ -128,30 +130,38 @@ export function WorkspaceShell({
     ),
   ).map((grupo, i) => ({ ...grupo, defaultOpen: i === 0 }));
   const caminhoAtual = usePathname();
+  const icone = menuPorHref.get(caminhoAtual)?.icone;
   return (
-    <PreferenciasTabelaProvider value={preferenciasTabela}>
-      <AppShell
-        zoom={preferencias.zoom}
-        menuFixo={preferencias.menuFixado}
-        groups={groups}
-        currentPath={caminhoAtual}
-        linkComponent={Link}
-        navigationFooter={(onNavigate) => (
-          <AtalhosDaConta atual={caminhoAtual} onNavigate={onNavigate} />
-        )}
-        actions={
-          <>
-            <HeaderAcesso
-              unidades={acesso.escritorios}
-              escritorioId={acesso.escritorioId}
-              nome={acesso.nome}
-            />
-            <Sino />
-          </>
-        }
+    <SessaoListagens
+      escopo={sessaoListagens + ":" + acesso.escritorioId}
+      pagina={caminhoAtual}
+    >
+      <CabecalhoListagemProvider
+        icone={icone && <IconeFontAwesome icone={icone} />}
       >
-        {children}
-      </AppShell>
-    </PreferenciasTabelaProvider>
+        <AppShell
+          zoom={preferencias.zoom}
+          menuFixo={preferencias.menuFixado}
+          groups={groups}
+          currentPath={caminhoAtual}
+          linkComponent={Link}
+          navigationFooter={(onNavigate) => (
+            <AtalhosDaConta atual={caminhoAtual} onNavigate={onNavigate} />
+          )}
+          actions={
+            <>
+              <HeaderAcesso
+                unidades={acesso.escritorios}
+                escritorioId={acesso.escritorioId}
+                nome={acesso.nome}
+              />
+              <Sino />
+            </>
+          }
+        >
+          {children}
+        </AppShell>
+      </CabecalhoListagemProvider>
+    </SessaoListagens>
   );
 }

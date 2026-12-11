@@ -1,6 +1,7 @@
 "use client";
 
 import type { listarNotificacoes } from "@curciol/core/notificacoes";
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -28,8 +29,11 @@ type Item = Resultado["itens"][number];
 export function Notificacoes() {
   const router = useRouter();
   const [versao, atualizar] = usarVersao();
-  const [busca, buscar] = useState("");
-  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
+  const [busca, buscar] = useEstadoListagem("busca", "", true);
+  const [consulta, mudar] = useEstadoListagem<TableQuery>("consulta", {
+    page: 1,
+    pageSize: 20,
+  });
   const { criadoEm = "", ...filtros } = consulta.filters ?? {};
   const [inicio, fim] = criadoEm.split(",");
   const acao = usarAcao();
@@ -83,7 +87,13 @@ export function Notificacoes() {
       id: "lida",
       header: "Leitura",
       accessorKey: "lidaEm",
-      filtro: { tipo: "opcoes", opcoes: [{ valor: "sim", rotulo: "Lida" }, { valor: "nao", rotulo: "Não lida" }] },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "sim", rotulo: "Lida" },
+          { valor: "nao", rotulo: "Não lida" },
+        ],
+      },
       cell: ({ row }) => (row.original.lidaEm ? "Lida" : "Não lida"),
     },
     {
@@ -131,6 +141,7 @@ export function Notificacoes() {
     <div className="grid gap-3">
       {acao.feedback}
       <ConfigurableTable
+        consultaInicial={consulta}
         listKey="notificacoes"
         columns={colunas}
         getRowId={({ id }) => id}
@@ -143,14 +154,17 @@ export function Notificacoes() {
         error={resultado.erro}
         onChange={mudar}
         onRetry={atualizar}
-        toolbar={<SearchInput
-          label="Buscar notificações"
-          placeholder="Buscar assunto, mensagem ou remetente…"
-          onSearch={(valor) => {
-            buscar(valor);
-            mudar((anterior) => ({ ...anterior, page: 1 }));
-          }}
-        />}
+        toolbar={
+          <SearchInput
+            defaultValue={busca}
+            label="Buscar notificações"
+            placeholder="Buscar assunto, mensagem ou remetente…"
+            onSearch={(valor) => {
+              buscar(valor);
+              mudar((anterior) => ({ ...anterior, page: 1 }));
+            }}
+          />
+        }
         empty={<EmptyState title="Nenhuma notificação encontrada" />}
       />
     </div>

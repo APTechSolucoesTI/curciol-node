@@ -16,9 +16,19 @@ import {
   Eraser,
   Filter,
 } from "lucide-react";
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ContextoPreferenciasTabela } from "./preferencias-tabela";
+import { useFiltrosDaListagem } from "./sessao-listagens";
+import { useCabecalhoListagem } from "../cabecalho-listagem";
 import { cn } from "../../lib/utils";
 import { EmptyState, ErrorState, LoadingState } from "../data-state";
 import { Button } from "../ui/button";
@@ -97,7 +107,9 @@ type ConfigurableTableProps<T> = {
   getRowId?: (row: T) => string;
   ariaLabel?: string;
   temProxima?: boolean;
-  limpezaExterna?: boolean;
+  grupoFiltros?: string;
+  filtrosExternos?: number;
+  aoLimparFiltros?: (query: TableQuery) => void;
 };
 
 function Pagination({
@@ -105,11 +117,9 @@ function Pagination({
   pageSize,
   total,
   onPage,
-  quantidade,
   temProxima,
 }: Omit<TableData<unknown>, "itens"> & {
   onPage: (page: number) => void;
-  quantidade: number;
   temProxima?: boolean;
 }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -122,11 +132,7 @@ function Pagination({
       className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs tabular-nums"
     >
       <span className="text-muted-foreground">
-        {temProxima === undefined
-          ? `${first}–${last} de ${total}`
-          : quantidade
-            ? `${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + quantidade}`
-            : "0 registros"}
+        {first}–{last} de {total}
       </span>
       <div className="flex items-center gap-2">
         <Button
@@ -142,7 +148,7 @@ function Pagination({
           aria-current="page"
           className="rounded-md bg-primary-action px-3 py-2 font-semibold text-primary-foreground shadow-sm"
         >
-          Página {page} {temProxima === undefined && `de ${totalPages}`}
+          Página {page} de {totalPages}
         </span>
         <Button
           variant="outline"
@@ -176,32 +182,81 @@ function TableContent<T>({
   getRowId,
   ariaLabel = "Resultados",
   temProxima,
-  limpezaExterna = false,
+  grupoFiltros,
+  filtrosExternos = 0,
+  aoLimparFiltros,
 }: ConfigurableTableProps<T>) {
   const [settings, setSettings] = useState<
     Pick<ColumnSettings, "order" | "visibility">
   >({ order: [], visibility: {} });
-  const [sorting, setSorting] = useState<SortingState>(
-    consultaInicial?.sort
+  const [ordenacaoLocal, setSorting] = useState<SortingState>([]);
+  const [filtrosLocais, setColumnFilters] = useState<Record<string, string>>(
+    {},
+  );
+  const sorting: SortingState = consultaInicial
+    ? consultaInicial.sort
       ? [{ id: consultaInicial.sort, desc: consultaInicial.dir === "desc" }]
-      : [],
-  );
-  const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
-    consultaInicial?.filters ?? {},
-  );
-  const [rolagemHorizontal, setRolagemHorizontal] = useState(false);
+      : []
+    : ordenacaoLocal;
+  const columnFilters = consultaInicial
+    ? (consultaInicial.filters ?? {})
+    : filtrosLocais;
+  const [largura, setLargura] = useState(0);
+  const rolagemHorizontal = largura > 0;
   const regiao = useRef<HTMLDivElement>(null);
+  const rolagemSuperior = useRef<HTMLDivElement>(null);
+  const cabecalhoTabela = useRef<HTMLTableSectionElement>(null);
+  const cabecalhoDaPagina = useCabecalhoListagem();
+  const cabecalho = grupoFiltros ? null : cabecalhoDaPagina;
+  const registrar = cabecalho?.registrarListagem;
+  useEffect(() => registrar?.(), [registrar]);
+  const filtrosDaTela = useFiltrosDaListagem(grupoFiltros);
+  const [versaoBusca, reiniciarBusca] = useState(0);
+  const totalFiltros =
+    filtrosExternos +
+    filtrosDaTela.ativos +
+    Object.keys(columnFilters).length +
+    Number(sorting.length > 0);
   useEffect(() => {
     const elemento = regiao.current;
     const tabela = elemento?.querySelector("table");
     if (!elemento || !tabela || typeof ResizeObserver === "undefined") return;
     const observar = new ResizeObserver(() =>
-      setRolagemHorizontal(tabela.offsetWidth > elemento.clientWidth),
+      setLargura(
+        tabela.offsetWidth > elemento.clientWidth ? tabela.offsetWidth : 0,
+      ),
     );
     observar.observe(elemento);
     observar.observe(tabela);
     return () => observar.disconnect();
   }, []);
+  useEffect(() => {
+    const elemento = regiao.current;
+    const cabecalho = cabecalhoTabela.current;
+    if (!rolagemHorizontal || !elemento || !cabecalho) return;
+
+    const acompanharRolagem = () => {
+      const { top, height } = elemento.getBoundingClientRect();
+      const escala =
+        height && elemento.offsetHeight ? height / elemento.offsetHeight : 1;
+      const limite = Math.max(
+        0,
+        elemento.clientHeight - cabecalho.offsetHeight,
+      );
+      // O contêiner horizontal impede que o sticky acompanhe a rolagem da página.
+      cabecalho.style.translate = `0 clamp(0px, calc(var(--listagem-topo, 0px) - ${top / escala}px), ${limite}px)`;
+    };
+    acompanharRolagem();
+    const observar = new ResizeObserver(acompanharRolagem);
+    observar.observe(elemento);
+    observar.observe(cabecalho);
+    window.addEventListener("scroll", acompanharRolagem, { passive: true });
+    return () => {
+      observar.disconnect();
+      window.removeEventListener("scroll", acompanharRolagem);
+      cabecalho.style.removeProperty("translate");
+    };
+  }, [rolagemHorizontal]);
   const preferencias = useContext(ContextoPreferenciasTabela);
   const alterada = useRef(false);
   const gravacoes = useRef(Promise.resolve());
@@ -304,11 +359,36 @@ function TableContent<T>({
       page={data.page}
       pageSize={data.pageSize}
       total={data.total}
-      quantidade={data.itens.length}
       temProxima={temProxima}
       onPage={(page) => goTo(page, data.pageSize, sorting)}
     />
   );
+  const ferramentas = (
+    <>
+      <Fragment key={versaoBusca}>{toolbar}</Fragment>
+      {totalFiltros > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            reiniciarBusca((atual) => atual + 1);
+            filtrosDaTela.limpar();
+            setSorting([]);
+            setColumnFilters({});
+            if (aoLimparFiltros)
+              aoLimparFiltros({ page: 1, pageSize: data.pageSize });
+            else goTo(1, data.pageSize, [], {});
+          }}
+        >
+          <Eraser aria-hidden /> Limpar filtros ({totalFiltros})
+        </Button>
+      )}
+    </>
+  );
+  function sincronizar(origem: HTMLDivElement, destino: HTMLDivElement | null) {
+    if (destino && destino.scrollLeft !== origem.scrollLeft)
+      destino.scrollLeft = origem.scrollLeft;
+  }
 
   return (
     <section
@@ -317,24 +397,11 @@ function TableContent<T>({
       data-list-key={listKey}
       className="grid min-w-0 gap-2 rounded-xl border border-border bg-card p-3 shadow-card"
     >
+      {cabecalho?.barra ? createPortal(ferramentas, cabecalho.barra) : null}
       <div className="flex flex-wrap items-center gap-2">
         {pagination}
         <div className="flex flex-1 flex-wrap items-center gap-2">
-          {toolbar && (
-            <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">
-              {toolbar}
-            </div>
-          )}
-          {!limpezaExterna && Object.keys(columnFilters).length > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => applyFilters({})}
-            >
-              <Eraser aria-hidden /> Limpar filtros (
-              {Object.keys(columnFilters).length})
-            </Button>
-          )}
+          {!cabecalho?.barra && ferramentas}
         </div>
         <ColumnSettingsDialog
           columns={options}
@@ -364,6 +431,20 @@ function TableContent<T>({
         </span>
       )}
       {Boolean(error) && <ErrorState onRetry={onRetry} />}
+      {rolagemHorizontal && (
+        <div
+          ref={rolagemSuperior}
+          role="region"
+          aria-label={ariaLabel + " — rolagem horizontal superior"}
+          tabIndex={0}
+          className="min-w-0 overflow-x-scroll overflow-y-hidden rounded-sm border border-border bg-muted"
+          onScroll={(evento) =>
+            sincronizar(evento.currentTarget, regiao.current)
+          }
+        >
+          <div aria-hidden className="h-2" style={{ width: largura }} />
+        </div>
+      )}
       <div
         ref={regiao}
         role={rolagemHorizontal ? "region" : undefined}
@@ -371,13 +452,22 @@ function TableContent<T>({
           rolagemHorizontal ? ariaLabel + " — rolagem horizontal" : undefined
         }
         tabIndex={rolagemHorizontal ? 0 : undefined}
+        onScroll={(evento) =>
+          sincronizar(evento.currentTarget, rolagemSuperior.current)
+        }
         className={cn(
           "min-w-0 max-w-full rounded-md border border-border bg-card [contain:inline-size]",
           rolagemHorizontal ? "overflow-x-auto" : "overflow-x-clip",
         )}
       >
-        <Table aria-label={ariaLabel} className="min-w-max">
-          <TableHeader className="sticky top-0 z-20">
+        <Table aria-label={ariaLabel} className="min-w-full">
+          <TableHeader
+            ref={cabecalhoTabela}
+            className={cn(
+              "sticky z-20",
+              rolagemHorizontal ? "top-0" : "top-[var(--listagem-topo,0px)]",
+            )}
+          >
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
                 {group.headers.map((header) => {
@@ -395,10 +485,12 @@ function TableContent<T>({
                   const column = columns.find(
                     ({ id }) => id === header.column.id,
                   );
-                  const content = flexRender(
-                    header.column.columnDef.header,
-                    header.getContext(),
-                  );
+                  const content =
+                    column?.rotulo ??
+                    flexRender(
+                      header.column.columnDef.header,
+                      header.getContext(),
+                    );
                   return (
                     <TableHead
                       key={header.id}
@@ -413,26 +505,23 @@ function TableContent<T>({
                           : undefined
                       }
                       className={cn(
-                        "whitespace-nowrap bg-muted text-primary-action-hover",
-                        isAction(header.column.id) && "sticky left-0 z-10 w-20",
-                        column?.numerica && "text-right",
+                        "min-w-24 break-normal whitespace-normal bg-muted text-center text-primary-action-hover",
+                        isAction(header.column.id) &&
+                          "sticky left-0 z-10 w-20 min-w-20",
                         !actions &&
                           column?.id === primary &&
                           "sticky left-0 z-10 lg:static",
                       )}
                     >
                       <div
-                        className={cn(
-                          "flex items-center gap-1",
-                          column?.numerica && "justify-end",
-                        )}
+                        className={cn("flex items-center justify-center gap-1")}
                       >
                         {sortable ? (
                           <button
                             type="button"
                             aria-label={"Ordenar por " + label}
                             onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-left hover:text-foreground hover:underline lg:min-h-8"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-center hover:text-foreground hover:underline lg:min-h-8 [&_svg]:shrink-0"
                           >
                             {content}
                             <Icon aria-hidden="true" size={12} />
@@ -473,8 +562,8 @@ function TableContent<T>({
                     <TableCell
                       key={cell.id}
                       className={cn(
-                        column?.numerica && "text-right tabular-nums",
-                        "border-b border-border px-2 py-1.5 text-xs",
+                        column?.numerica && "tabular-nums",
+                        "border-b border-border px-2 py-1.5 text-center text-xs whitespace-normal [overflow-wrap:anywhere]",
                         isAction(cell.column.id) &&
                           "sticky left-0 z-10 bg-card",
                         !actions &&
@@ -496,6 +585,7 @@ function TableContent<T>({
         {!data.itens.length &&
           (loading ? <LoadingState /> : !error && (empty ?? <EmptyState />))}
       </div>
+      {data.pageSize >= 50 && pagination}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import type {
   detalharRequisicao,
   listarRequisicoes,
 } from "@curciol/core/processos/leitura";
+import { useEstadoListagem } from "@curciol/ui";
 import { dataISOEmSP } from "@curciol/shared/datas";
 import { Money, normalizarMoedaTexto } from "@curciol/shared/money";
 import {
@@ -96,9 +97,12 @@ export function Requisicoes({
   gerarLevantamentos?: boolean;
 }) {
   const [painel, abrir] = useState<"nova" | Selecao>();
-  const [filtros, filtrar] = useState<Record<string, string>>({
-    processoId: processoInicial ?? "",
-  });
+  const [filtros, filtrar] = useEstadoListagem<Record<string, string>>(
+    "campos",
+    {
+      processoId: processoInicial ?? "",
+    },
+  );
   const [versao, atualizar] = usarVersao();
   const fonte = usarConsulta("requisicoes", filtros, false, filtrosColunas);
   const lista = usarDados<Lista>(fonte.endereco, versao, true);
@@ -111,8 +115,14 @@ export function Requisicoes({
     caminhoCredor ? api + caminhoCredor : undefined,
     versao,
   );
-  const tipos = usarDados<Opcao[]>(opcoesRequisicao + "tipos-de-requisicao", versao);
-  const estados = usarDados<(Opcao & { cor?: string | null })[]>(opcoesRequisicao + "status-da-requisicao", versao);
+  const tipos = usarDados<Opcao[]>(
+    opcoesRequisicao + "tipos-de-requisicao",
+    versao,
+  );
+  const estados = usarDados<(Opcao & { cor?: string | null })[]>(
+    opcoesRequisicao + "status-da-requisicao",
+    versao,
+  );
   const colunas: ColunaDef<Lista["itens"][number]>[] = [
     {
       id: "acoes",
@@ -158,16 +168,32 @@ export function Requisicoes({
       id: "tipo",
       rotulo: "Tipo",
       accessorKey: "tipo",
-      filtro: { tipo: "opcoes", opcoes: (tipos.dados ?? []).map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (tipos.dados ?? []).map(({ id, nome }) => ({
+          valor: id,
+          rotulo: nome,
+        })),
+      },
     },
     {
       id: "status",
       rotulo: "Status",
       accessorKey: "status",
-      filtro: { tipo: "opcoes", opcoes: (estados.dados ?? []).map(({ id, nome, cor }) => ({ valor: id, rotulo: nome, cor })) },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: (estados.dados ?? []).map(({ id, nome, cor }) => ({
+          valor: id,
+          rotulo: nome,
+          cor,
+        })),
+      },
       cell: ({ row }) => (
         <div className="flex flex-col items-start gap-1">
-          <StatusBadge label={row.original.status} cor={row.original.statusCor} />
+          <StatusBadge
+            label={row.original.status}
+            cor={row.original.statusCor}
+          />
           {row.original.historica && <Badge variant="info">Histórica</Badge>}
         </div>
       ),
@@ -715,11 +741,19 @@ function DetalheCredor({
                   ]}
                 />
                 <div className="flex flex-wrap gap-2">
-                  {verLevantamentos && (pagamento.financeiroGerado || (pagamento.elegivel && gerarLevantamentos)) && (
-                    <Button asChild variant="outline">
-                      <Link href={"/financeiro/levantamentos/" + pagamento.id}>{pagamento.financeiroGerado ? "Ver financeiro" : "Gerar financeiro"}</Link>
-                    </Button>
-                  )}
+                  {verLevantamentos &&
+                    (pagamento.financeiroGerado ||
+                      (pagamento.elegivel && gerarLevantamentos)) && (
+                      <Button asChild variant="outline">
+                        <Link
+                          href={"/financeiro/levantamentos/" + pagamento.id}
+                        >
+                          {pagamento.financeiroGerado
+                            ? "Ver financeiro"
+                            : "Gerar financeiro"}
+                        </Link>
+                      </Button>
+                    )}
                   {acoes.editar && (
                     <Button
                       variant="outline"

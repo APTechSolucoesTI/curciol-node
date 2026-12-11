@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -11,7 +12,7 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Columns3, Eraser, Eye, Plus, Printer, RefreshCw } from "lucide-react";
+import { Columns3, Eye, Plus, Printer, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ErroApi } from "../../lib/api-cliente";
@@ -182,12 +183,22 @@ export function TarefasLista({
   vinculo?: FiltrosTarefas;
 }) {
   const padrao = vinculo ?? { destinatarios: usuario };
-  const [filtros, filtrar] = useState<FiltrosTarefas>(padrao);
-  const [busca, buscar] = useState("");
-  const [consulta, mudar] = useState<TableQuery>({ page: 1, pageSize: 20 });
+  const grupo = vinculo ? ":tarefas:" + JSON.stringify(vinculo) : "";
+  const [filtros, filtrar] = useEstadoListagem<FiltrosTarefas>(
+    "campos",
+    padrao,
+    true,
+    grupo,
+  );
+  const [busca, buscar] = useEstadoListagem("busca", "", true, grupo);
+  const [consulta, mudar] = useEstadoListagem<TableQuery>(
+    "consulta",
+    { page: 1, pageSize: 20 },
+    false,
+    grupo,
+  );
   const [selecionados, selecionar] = useState<string[]>([]);
   const [versao, atualizar] = usarVersao();
-  const [revisaoBusca, limparBusca] = useState(0);
   const filtrosColunas: FiltrosTarefas = {};
   const colunasTexto = {
     titulo: "titulo",
@@ -252,13 +263,6 @@ export function TarefasLista({
     filtrar((anterior) => ({ ...anterior, [nome]: valor }));
     mudar((anterior) => ({ ...anterior, page: 1 }));
     selecionar([]);
-  }
-  function limpar() {
-    filtrar(padrao);
-    buscar("");
-    limparBusca((n) => n + 1);
-    selecionar([]);
-    mudar((anterior) => ({ page: 1, pageSize: anterior.pageSize }));
   }
   const idsPagina = registros.map(({ id }) => id);
   const todosSelecionados = Boolean(
@@ -434,25 +438,9 @@ export function TarefasLista({
     : parametros;
   return (
     <div className="grid gap-3">
-      {!vinculo && (
-        <div className="flex flex-wrap gap-2">
-          {atalhos.map(([chave, rotulo]) => (
-            <Button
-              key={chave}
-              size="sm"
-              variant={filtros.rapido === chave ? "default" : "outline"}
-              aria-pressed={filtros.rapido === chave}
-              onClick={() =>
-                alterar("rapido", filtros.rapido === chave ? undefined : chave)
-              }
-            >
-              {rotulo} ({dados?.contadores[chave] ?? 0})
-            </Button>
-          ))}
-        </div>
-      )}
       <ConfigurableTable
-        key={revisaoBusca}
+        grupoFiltros={grupo}
+        consultaInicial={consulta}
         listKey={
           vinculo
             ? "tarefas-vinculadas-" + Object.keys(vinculo).join("-")
@@ -484,8 +472,29 @@ export function TarefasLista({
         }
         toolbar={
           <>
+            {!vinculo && (
+              <div className="flex flex-wrap gap-2">
+                {atalhos.map(([chave, rotulo]) => (
+                  <Button
+                    key={chave}
+                    size="sm"
+                    variant={filtros.rapido === chave ? "default" : "outline"}
+                    aria-pressed={filtros.rapido === chave}
+                    onClick={() =>
+                      alterar(
+                        "rapido",
+                        filtros.rapido === chave ? undefined : chave,
+                      )
+                    }
+                  >
+                    {rotulo} ({dados?.contadores[chave] ?? 0})
+                  </Button>
+                ))}
+              </div>
+            )}
+
             <SearchInput
-              key={revisaoBusca}
+              defaultValue={busca}
               label="Buscar tarefas"
               placeholder="Buscar nº ou título…"
               onSearch={(valor) => {
@@ -537,11 +546,6 @@ export function TarefasLista({
             <Button variant="outline" onClick={atualizar}>
               <RefreshCw aria-hidden /> Atualizar
             </Button>
-            {!vinculo && (
-              <Button variant="ghost" onClick={limpar}>
-                <Eraser aria-hidden /> Limpar filtros
-              </Button>
-            )}
           </>
         }
       />

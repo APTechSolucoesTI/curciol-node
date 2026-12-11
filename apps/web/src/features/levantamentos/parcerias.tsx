@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Badge,
   Button,
@@ -12,7 +13,14 @@ import {
   type ColunaDef,
 } from "@curciol/ui";
 import { Money } from "@curciol/shared/money";
-import { ArrowDown, ArrowUp, Download, Eraser, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ErroApi } from "../../lib/api-cliente";
 import { Painel } from "../processos/comum";
@@ -402,8 +410,7 @@ function FormularioParceria({
 }
 
 export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
-  const [versaoFiltros, mudarVersaoFiltros] = useState(0);
-  const [busca, mudarBusca] = useState("");
+  const [busca, mudarBusca] = useEstadoListagem("busca", "", true);
   const [selecionada, selecionar] = useState<string>();
   const [versao, mudarVersao] = useState(0);
   const lista = usarListaLevantamentos<Parceria>(
@@ -413,7 +420,9 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
     versao,
     (filtros) => filtros,
   );
-  const filtrada = Boolean(busca.trim() || Object.keys(lista.query.filters ?? {}).length);
+  const filtrada = Boolean(
+    busca.trim() || Object.keys(lista.query.filters ?? {}).length,
+  );
   const detalhe = usarLevantamentos<Ficha>(
     selecionada && selecionada !== "nova"
       ? "parcerias/" + selecionada
@@ -438,12 +447,21 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
         </Button>
       ),
     },
-    { id: "nome", accessorKey: "nome", header: "Nome", identificadora: true, filtro: { tipo: "texto" } },
+    {
+      id: "nome",
+      accessorKey: "nome",
+      header: "Nome",
+      identificadora: true,
+      filtro: { tipo: "texto" },
+    },
     {
       id: "tipo",
       accessorKey: "tipo",
       header: "Tipo",
-      filtro: { tipo: "opcoes", opcoes: tipos.map(({ id, nome }) => ({ valor: id, rotulo: nome })) },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: tipos.map(({ id, nome }) => ({ valor: id, rotulo: nome })),
+      },
       cell: ({ row }) => (row.original.tipo === "FIXA" ? "Fixa" : "Por tempo"),
     },
     {
@@ -457,7 +475,13 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
       id: "ativo",
       accessorKey: "ativo",
       header: "Situação",
-      filtro: { tipo: "opcoes", opcoes: [{ valor: "sim", rotulo: "Ativa" }, { valor: "nao", rotulo: "Inativa" }] },
+      filtro: {
+        tipo: "opcoes",
+        opcoes: [
+          { valor: "sim", rotulo: "Ativa" },
+          { valor: "nao", rotulo: "Inativa" },
+        ],
+      },
       cell: ({ row }) => (
         <Badge variant={row.original.ativo ? "active" : "default"}>
           {row.original.ativo ? "Ativa" : "Inativa"}
@@ -477,7 +501,8 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
             {acoes.exportar && (
               <details className="rounded-md border border-border px-3 py-2 text-sm">
                 <summary className="cursor-pointer font-medium">
-                  <Download size={16} className="mr-2 inline" aria-hidden /> Exportar
+                  <Download size={16} className="mr-2 inline" aria-hidden />{" "}
+                  Exportar
                 </summary>
                 <ul className="mt-2 flex gap-3">
                   {["pdf", "xlsx", "csv"].map((formato) => (
@@ -511,8 +536,7 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
         <NoPermissionState />
       ) : (
         <ConfigurableTable
-          key={versaoFiltros}
-          limpezaExterna
+          consultaInicial={lista.query}
           listKey="parcerias-levantamento"
           columns={colunas}
           data={lista.consulta.dados ?? { itens: [], total: 0, ...lista.query }}
@@ -538,18 +562,6 @@ export function ParceriasLevantamento({ acoes }: { acoes: Acoes }) {
                 onChange={(e) => mudarBusca(e.target.value)}
                 placeholder="Buscar nome da parceria"
               />
-              {filtrada && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    mudarBusca("");
-                    lista.mudar({ page: 1, pageSize: lista.query.pageSize });
-                    mudarVersaoFiltros((v) => v + 1);
-                  }}
-                >
-                  <Eraser aria-hidden /> Limpar filtros
-                </Button>
-              )}
             </div>
           }
         />

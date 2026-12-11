@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   catalogoFinanceiro,
   type RecursoFinanceiro,
@@ -22,7 +23,7 @@ import {
   type ColunaDef,
   type TableQuery,
 } from "@curciol/ui";
-import { Download, Eraser, Eye, Plus, Undo2 } from "lucide-react";
+import { Download, Eye, Plus, Undo2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -128,7 +129,13 @@ function filtrosDaTabela(
       "situacao",
     ].includes(coluna)
       ? valor.split(",")
-      : ["totalConta", "entrada", "saida", "saldo", "saldoNaoCompensado"].includes(coluna)
+      : [
+            "totalConta",
+            "entrada",
+            "saida",
+            "saldo",
+            "saldoNaoCompensado",
+          ].includes(coluna)
         ? decimal(valor)
         : valor;
   }
@@ -167,10 +174,13 @@ export function ListaFinanceira({
         : undefined;
   const extrato = recurso === "extrato";
   const caixa = recurso === "contas-caixa";
-  const [consulta, setConsulta] = useState(inicial);
-  const [buscaAtiva, setBuscaAtiva] = useState("");
-  const [filtroCaixa, setFiltroCaixa] = useState(caixaInicial);
-  const [versaoFiltros, setVersaoFiltros] = useState(0);
+  const [consulta, setConsulta] = useEstadoListagem("consulta", inicial);
+  const [buscaAtiva, setBuscaAtiva] = useEstadoListagem("busca", "", true);
+  const [filtroCaixa, setFiltroCaixa] = useEstadoListagem(
+    "caixa",
+    caixaInicial,
+    true,
+  );
   const filtros = filtrosDaTabela(consulta, extrato, filtroCaixa);
   const [acao, setAcao] = useState<AcaoLista | undefined>(
     contaInicial ? { nome: "detalhe", id: contaInicial } : undefined,
@@ -516,7 +526,19 @@ export function ListaFinanceira({
         filtro: { tipo: "identificador" },
       },
     );
-    const ordem = ["selecao", "situacao", "data", "caixa", "tipoPagamento", "tipo", "descricao", "entrada", "saida", "pessoa", "processo"];
+    const ordem = [
+      "selecao",
+      "situacao",
+      "data",
+      "caixa",
+      "tipoPagamento",
+      "tipo",
+      "descricao",
+      "entrada",
+      "saida",
+      "pessoa",
+      "processo",
+    ];
     colunas.sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id));
   } else {
     colunas.push({
@@ -549,7 +571,10 @@ export function ListaFinanceira({
           id: "ativo",
           header: "Situação",
           accessorKey: "ativo",
-          filtro: filtroCatalogo([{ id: "sim", nome: "Ativa" }, { id: "nao", nome: "Inativa" }]),
+          filtro: filtroCatalogo([
+            { id: "sim", nome: "Ativa" },
+            { id: "nao", nome: "Inativa" },
+          ]),
           cell: ({ row }) => (
             <StatusBadge
               label={row.original.ativo ? "Ativa" : "Inativa"}
@@ -558,7 +583,10 @@ export function ListaFinanceira({
           ),
         },
       );
-    else if (catalogoFinanceiro(recurso) && recurso !== "beneficiarios-do-credito")
+    else if (
+      catalogoFinanceiro(recurso) &&
+      recurso !== "beneficiarios-do-credito"
+    )
       colunas.push({
         id: "codigo",
         accessorKey: "codigo",
@@ -624,8 +652,7 @@ export function ListaFinanceira({
         <NoPermissionState />
       ) : (
         <ConfigurableTable
-          key={versaoFiltros}
-          limpezaExterna
+          consultaInicial={consulta}
           listKey={"financeiro." + recurso}
           columns={colunas}
           data={
@@ -662,6 +689,7 @@ export function ListaFinanceira({
           toolbar={
             <div className="flex flex-wrap items-center gap-2">
               <SearchInput
+                defaultValue={buscaAtiva}
                 onSearch={buscar}
                 placeholder={
                   extrato
@@ -671,23 +699,7 @@ export function ListaFinanceira({
                       : "Buscar por nome…"
                 }
               />
-              {quantidadeFiltros > 0 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setFiltroCaixa(undefined);
-                    setConsulta((atual) => ({
-                      page: 1,
-                      pageSize: atual.pageSize,
-                    }));
-                    setSelecionados([]);
-                    setVersaoFiltros((v) => v + 1);
-                  }}
-                >
-                  <Eraser aria-hidden /> Limpar filtros ({quantidadeFiltros})
-                </Button>
-              )}
+
               {extrato && acoes.exportar && (
                 <>
                   <Button size="sm" variant="outline" asChild>

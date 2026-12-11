@@ -1,5 +1,6 @@
 "use client";
 
+import { useEstadoListagem } from "@curciol/ui";
 import {
   Button,
   ConfigurableTable,
@@ -84,19 +85,29 @@ export function usarConsulta(
   recurso: string,
   filtros: Record<string, string> = {},
   cursor = false,
-  filtrosColunas: Record<string, string | ((valor: string) => Record<string, string>)> = {},
+  filtrosColunas: Record<
+    string,
+    string | ((valor: string) => Record<string, string>)
+  > = {},
 ) {
-  const [busca, mudarBusca] = useState("");
+  const [busca, mudarBusca] = useEstadoListagem("busca", "", true);
   const q = busca.trim();
-  const [consulta, mudarConsulta] = useState<TableQuery>(consultaInicial);
-  const [cursores, mudarCursores] = useState<(string | null)[]>([null]);
+  const [consulta, mudarConsulta] = useEstadoListagem<TableQuery>(
+    "consulta",
+    consultaInicial,
+  );
+  const [cursores, mudarCursores] = useEstadoListagem<(string | null)[]>(
+    "cursores",
+    [null],
+  );
   const assinatura = JSON.stringify(filtros) + ":" + q;
-  const [anterior, mudarAnterior] = useState(assinatura);
-  if (anterior !== assinatura) {
-    mudarAnterior(assinatura);
-    mudarConsulta((atual) => ({ ...atual, page: 1 }));
+  const anterior = useRef(assinatura);
+  useEffect(() => {
+    if (anterior.current === assinatura) return;
+    anterior.current = assinatura;
     mudarCursores([null]);
-  }
+    mudarConsulta((atual) => ({ ...atual, page: 1 }));
+  }, [assinatura, mudarConsulta, mudarCursores]);
   const parametros = new URLSearchParams({
     pageSize: String(consulta.pageSize),
   });
@@ -107,8 +118,9 @@ export function usarConsulta(
     const valor = consulta.filters?.[coluna];
     if (!valor) continue;
     if (typeof nome === "string") parametros.set(nome, valor);
-    else for (const [campo, filtro] of Object.entries(nome(valor)))
-      if (filtro) parametros.set(campo, filtro);
+    else
+      for (const [campo, filtro] of Object.entries(nome(valor)))
+        if (filtro) parametros.set(campo, filtro);
   }
   if (cursor && !consulta.sort) {
     const atual = cursores[consulta.page - 1];
@@ -124,7 +136,12 @@ export function usarConsulta(
       mudarConsulta({ ...proxima, page: 1 });
       return;
     }
-    if (cursor && !proxima.sort && proxima.page > consulta.page && proximoCursor) {
+    if (
+      cursor &&
+      !proxima.sort &&
+      proxima.page > consulta.page &&
+      proximoCursor
+    ) {
       mudarCursores(cursores.slice(0, proxima.page - 1).concat(proximoCursor));
     }
     mudarConsulta(proxima);
@@ -163,7 +180,6 @@ export function TabelaProcessual<T extends { id: string }>({
 }) {
   const { dados, erro, carregando } = consulta;
   const { page, pageSize } = fonte.consulta;
-  const [buscaVersao, mudarBuscaVersao] = useState(0);
   const filtrosColunasAtivos = Object.keys(fonte.consulta.filters ?? {}).length;
   useEffect(() => {
     if (!cursor && !carregando && dados?.total !== undefined) {
@@ -175,8 +191,7 @@ export function TabelaProcessual<T extends { id: string }>({
     return <NoPermissionState />;
   return (
     <ConfigurableTable
-      key={buscaVersao}
-      limpezaExterna
+      consultaInicial={fonte.consulta}
       listKey={listKey}
       ariaLabel={nome}
       columns={colunas}
@@ -195,7 +210,6 @@ export function TabelaProcessual<T extends { id: string }>({
       toolbar={
         <>
           <SearchInput
-            key={buscaVersao}
             defaultValue={fonte.busca}
             onSearch={fonte.mudarBusca}
             label="Buscar registros"
@@ -203,18 +217,6 @@ export function TabelaProcessual<T extends { id: string }>({
             loading={carregando}
           />
           {ferramentas}
-          {(limpar || filtrosColunasAtivos > 0) && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                limpar?.();
-                fonte.alterar({ page: 1, pageSize: fonte.consulta.pageSize });
-                mudarBuscaVersao((v) => v + 1);
-              }}
-            >
-              Limpar filtros
-            </Button>
-          )}
         </>
       }
       empty={
@@ -223,20 +225,6 @@ export function TabelaProcessual<T extends { id: string }>({
             fonte.busca || limpar || filtrosColunasAtivos
               ? "Nenhum resultado para os filtros"
               : "Nenhum registro"
-          }
-          action={
-            fonte.busca || limpar ? (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  fonte.mudarBusca("");
-                  mudarBuscaVersao((n) => n + 1);
-                  limpar?.();
-                }}
-              >
-                Limpar filtros
-              </Button>
-            ) : undefined
           }
         />
       }

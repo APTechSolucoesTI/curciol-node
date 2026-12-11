@@ -107,6 +107,7 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
           escritorioId,
           profissionalId: profissional.id,
           nome: "Agenda Atendimento",
+          cor: "#7834ab",
         })
         .returning();
       const [estado] = await tx
@@ -199,6 +200,13 @@ test("03/RN-ATD-003 03/RN-ATD-006 03/RN-ATD-017: confirma a reserva, abre a fich
     expect((await lista).ok()).toBe(true);
     await expect(page.getByRole("table", { name: "Todos os atendimentos" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Próximos atendimentos" })).toHaveCount(0);
+    const agendaNaLista = page.getByRole("cell", { name: "Agenda Atendimento" });
+    await expect(agendaNaLista.locator("span[style]")).toHaveCSS("background-color", "rgb(120, 52, 171)");
+    await page.getByRole("button", { name: "Filtrar por Agenda", exact: true }).click();
+    const filtroAgenda = page.getByRole("dialog", { name: "Filtrar por Agenda" });
+    await expect(filtroAgenda.locator("label").filter({ hasText: "Agenda Atendimento" }).locator("span[style]"))
+      .toHaveCSS("background-color", "rgb(120, 52, 171)");
+    await page.keyboard.press("Escape");
     if (process.env.CURCIOL_VISUAL_ATENDIMENTO === "1") {
       await expect(
         page.getByRole("cell", { name: nome, exact: true }),
